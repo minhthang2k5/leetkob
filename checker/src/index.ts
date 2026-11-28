@@ -93,6 +93,7 @@ async function evaluateSemanticConstraints(
   originalLines: string[],
   opts: ExtendedCheckOptions
 ): Promise<{ verdicts: CheckVerdict[]; calls: ModelCallLog[] }> {
+  const strippedLines = splitLines(strippedCode);
   if (opts.modelOff) {
     return { verdicts: modelOffUnsureVerdicts(semanticConstraints), calls: [] };
   }
@@ -120,14 +121,26 @@ async function evaluateSemanticConstraints(
       prompt: ''
     };
     return {
-      verdicts: applyGuardrails(semanticConstraints, null, timeoutCall, originalLines),
+      verdicts: applyGuardrails(
+        semanticConstraints,
+        null,
+        timeoutCall,
+        originalLines,
+        strippedLines
+      ),
       calls: [timeoutCall]
     };
   }
 
   const { raw, call } = raced.value;
   return {
-    verdicts: applyGuardrails(semanticConstraints, raw, call, originalLines),
+    verdicts: applyGuardrails(
+      semanticConstraints,
+      raw,
+      call,
+      originalLines,
+      strippedLines
+    ),
     calls: [call]
   };
 }

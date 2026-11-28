@@ -88,17 +88,24 @@ function parseRawVerdicts(raw: unknown): Map<string, RawConstraintVerdict> | nul
   return byCode;
 }
 
+/**
+ * The model is shown the comment-stripped code, so it quotes a line without its trailing
+ * comment. Accept the quote when it equals that line as submitted or as shown to the model
+ * (same line number: stripping keeps line numbers). Anything else is a mismatch.
+ */
 function verifyEvidenceLines(
   evidence: EvidenceLine[],
-  originalLines: string[]
+  originalLines: string[],
+  strippedLines: string[] | undefined
 ): string | null {
   for (const ev of evidence) {
     if (ev.line < 1 || ev.line > originalLines.length) {
       return `evidence line ${ev.line} does not match`;
     }
-    const actual = originalLines[ev.line - 1].trim();
     const claimed = ev.text.trim();
-    if (!claimed || actual !== claimed) {
+    const submitted = originalLines[ev.line - 1].trim();
+    const shown = strippedLines?.[ev.line - 1]?.trim() ?? '';
+    if (!claimed || (claimed !== submitted && claimed !== shown)) {
       return `evidence line ${ev.line} does not match`;
     }
   }
@@ -109,7 +116,9 @@ function verifyEvidenceLines(
  * Applies guardrails to the untrusted output of `SemanticJudge`:
  * 1. Timeout / API error -> UNSURE (GUARDRAIL)
  * 2. Schema validation -> UNSURE (GUARDRAIL, "schema invalid")
- * 3. Exact 1-based evidence line check against original submitted code
+ * 3. A VIOLATION must cite at least one evidence line
+ * 4. Exact 1-based evidence line check against the submitted line or the comment-stripped
+ *    line the model was shown (`strippedLines`); the stored text is the submitted line
  *
  * Nguyên tắc nghiệp vụ: Phạt nhầm sinh viên (wrongful deduction) là lỗi nặng nhất.
  * Nếu model trả kết quả không đáng tin cậy ở bất kỳ bước nào, chuyển về `UNSURE`
@@ -119,7 +128,8 @@ export function applyGuardrails(
   constraints: CheckConstraint[],
   raw: unknown,
   call: ModelCallLog,
-  originalLines: string[]
+  originalLines: string[],
+  strippedLines?: string[]
 ): CheckVerdict[] {
   if (call.status === 'TIMEOUT') {
     return constraints.map((c) => guardrailUnsure(c, 'timeout'));
@@ -139,7 +149,16 @@ export function applyGuardrails(
       return guardrailUnsure(constraint, 'schema invalid');
     }
 
-    const mismatchReason = verifyEvidenceLines(item.evidence, originalLines);
+    // Brief, section 3: a violation counts only with a correct evidence line.
+    if (item.verdict === 'VIOLATION' && item.evidence.length === 0) {
+      return guardrailUnsure(constraint, 'violation without evidence');
+    }
+
+    const mismatchReason = verifyEvidenceLines(
+      item.evidence,
+      originalLines,
+      strippedLines
+    );
     if (mismatchReason) {
       return guardrailUnsure(constraint, mismatchReason);
     }
