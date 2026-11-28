@@ -116,4 +116,23 @@ describe('GeminiJudge (mocked fetch, no network)', () => {
     expect(call.status).toBe('API_ERROR');
     expect(call.requestId).toBe('req-429');
   });
+
+  it('sends the API key in the x-goog-api-key header, never in the URL', async () => {
+    let seenUrl = '';
+    let seenHeaders: Record<string, string> = {};
+    const mockFetch: FetchLike = async (url, init) => {
+      seenUrl = String(url);
+      seenHeaders = (init?.headers ?? {}) as Record<string, string>;
+      return new Response(JSON.stringify({ candidates: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    };
+    const judge = new GeminiJudge({ apiKey: 'secret-test-key', fetchFn: mockFetch });
+    await judge.judge(makeRequest(), { timeoutMs: 5000 });
+
+    expect(seenUrl).not.toContain('secret-test-key');
+    expect(seenUrl).not.toContain('key=');
+    expect(seenHeaders['x-goog-api-key']).toBe('secret-test-key');
+  });
 });
