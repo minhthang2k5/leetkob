@@ -15,6 +15,7 @@ import { GeminiJudge } from './gemini-judge';
 import { applyGuardrails } from './guardrail';
 import { evaluateHardRules } from './hard-rules';
 import { splitLines, stripCommentsKeepLines } from './preprocess';
+import { buildAnonymizedPrompt } from './prompt';
 
 export {
   AnthropicJudge,
@@ -70,6 +71,12 @@ function resolveJudgeProvider(judge: SemanticJudge): string {
   return 'anthropic';
 }
 
+/** The adapter's model name, when it exposes one (both real adapters do). */
+function resolveJudgeModel(judge: SemanticJudge): string {
+  const model = (judge as { model?: unknown }).model;
+  return typeof model === 'string' && model ? model : 'unknown';
+}
+
 async function runWithTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number
@@ -111,14 +118,15 @@ async function evaluateSemanticConstraints(
   if (raced.timedOut) {
     const timeoutCall: ModelCallLog = {
       provider: resolveJudgeProvider(opts.judge),
-      model: 'unknown',
+      model: resolveJudgeModel(opts.judge),
       requestId: null,
       inputTokens: 0,
       outputTokens: 0,
       ms: timeoutMs,
       costUsd: 0,
       status: 'TIMEOUT',
-      prompt: ''
+      // The anonymised prompt that was sent: evidence that no comment or identity left.
+      prompt: buildAnonymizedPrompt(req)
     };
     return {
       verdicts: applyGuardrails(
