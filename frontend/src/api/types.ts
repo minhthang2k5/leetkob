@@ -23,6 +23,23 @@ export interface Me {
 
 export type LabStatus = 'DRAFT' | 'PUBLISHED';
 
+/** Contract B.4 `stats`: staff only, the numbers on a lab card. */
+export interface LabStats {
+  submissions: number;
+  studentsSubmitted: number;
+  students: number;
+  constraints: number;
+  requiredReviews: number;
+  reviewedRequired: number;
+}
+
+/** Contract B.4 `mine`: student only. `score` is set once the lab is published. */
+export interface LabMine {
+  submissions: number;
+  constraints: number;
+  score: number | null;
+}
+
 export interface LabSummary {
   id: string;
   classId: string;
@@ -30,6 +47,8 @@ export interface LabSummary {
   status: LabStatus;
   publishedAt: string | null;
   createdAt: string;
+  stats?: LabStats;
+  mine?: LabMine;
 }
 
 export interface TestCase {
@@ -85,6 +104,11 @@ export interface Submission {
   compileOutput: string | null;
 }
 
+/** Contract B.5: only the single-submission route carries the code, as submitted. */
+export interface SubmissionDetail extends Submission {
+  code: string;
+}
+
 export type VerdictValue = 'PASS' | 'VIOLATION' | 'UNSURE';
 export type VerdictSource = 'HARD_RULE' | 'MODEL' | 'GUARDRAIL';
 export type ReviewDecision = 'CONFIRMED' | 'OVERRIDDEN_PASS' | 'OVERRIDDEN_VIOLATION';
@@ -124,6 +148,40 @@ export interface ReviewQueue {
   items: ReviewItem[];
 }
 
+/** Contract B.7: marks out of 10, from the latest Accepted submission. */
+export type FinalOutcome = 'PASS' | 'VIOLATION' | 'PENDING_REVIEW';
+
+export interface ResultConstraint {
+  constraintId: string;
+  code: string;
+  text: string;
+  deduction: number;
+  outcome: FinalOutcome;
+  deducted: number;
+  evidence: EvidenceLine[];
+  note: string | null;
+}
+
+export interface StudentResult {
+  studentId: string;
+  studentName: string;
+  status: 'SCORED' | 'NO_ACCEPTED_SUBMISSION';
+  submissionId: string | null;
+  submittedAt: string | null;
+  score: number | null;
+  totalDeduction: number;
+  constraints: ResultConstraint[];
+}
+
+export interface LabResults {
+  labId: string;
+  labStatus: LabStatus;
+  publishedAt: string | null;
+  items: StudentResult[];
+}
+
+export const FULL_MARKS = 10;
+
 export interface PublishReceipt {
   labId: string;
   status: 'PUBLISHED';
@@ -139,8 +197,9 @@ export interface Api {
   getLab(labId: string): Promise<Lab>;
   submit(labId: string, code: string): Promise<Submission>;
   listSubmissions(labId: string): Promise<Submission[]>;
-  getSubmission(submissionId: string): Promise<Submission>;
+  getSubmission(submissionId: string): Promise<SubmissionDetail>;
   getReviewQueue(labId: string): Promise<ReviewQueue>;
   review(verdictId: string, decision: ReviewDecision, note?: string): Promise<Verdict>;
   publish(labId: string): Promise<PublishReceipt>;
+  getResults(labId: string): Promise<LabResults>;
 }

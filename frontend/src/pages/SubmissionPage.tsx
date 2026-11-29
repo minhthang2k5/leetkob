@@ -1,0 +1,133 @@
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api';
+import { useMe } from '../auth/AuthContext';
+import { SubmissionState } from '../components/Badges';
+import { CodeListing } from '../components/CodeListing';
+import type { Mark } from '../components/CodeListing';
+import { ErrorNote, Loading } from '../components/Feedback';
+import { Icon, PageHead } from '../components/ui';
+import { formatTime } from '../lib/format';
+import { Breakdown } from './ResultsPage';
+
+/**
+ * One submission on its own page: the code at full width and size, exactly as
+ * submitted (contract B.5), and, once marks exist, why each constraint passed or not.
+ */
+export function SubmissionPage() {
+  const { submissionId = '' } = useParams();
+  const me = useMe();
+  const staff = me.user.role !== 'STUDENT';
+
+  const sub = useQuery({
+    queryKey: ['submission', submissionId],
+    queryFn: () => api.getSubmission(submissionId)
+  });
+  const labId = sub.data?.labId ?? '';
+  const lab = useQuery({
+    queryKey: ['lab', labId],
+    queryFn: () => api.getLab(labId),
+    enabled: !!labId
+  });
+  // Staff may read results any time (a preview); a student only after publish (B.7).
+  const published = lab.data?.status === 'PUBLISHED';
+  const results = useQuery({
+    queryKey: ['results', labId],
+    queryFn: () => api.getResults(labId),
+    enabled: !!labId && (staff || published)
+  });
+
+  if (sub.isPending) return <Loading what="bài nộp" />;
+  if (sub.error) return <ErrorNote error={sub.error} title="Không mở được bài nộp" />;
+
+  const s = sub.data;
+  const result = results.data?.items.find((i) => i.submissionId === s.id);
+  const marks: Mark[] = (result?.constraints ?? []).flatMap((c) =>
+    c.evidence.map((e) => ({
+      line: e.line,
+      label: c.code,
+      tone: 'VIOLATION',
+      matches: true
+    }))
+  );
+  const lines = s.code.replace(/\n$/, '').split('\n').length;
+
+  return (
+    <>
+      <PageHead
+        back={
+          <Link to={`/labs/${s.labId}`}>
+            <Icon name="back" size={16} />
+            {lab.data?.title ?? 'Lab'}
+          </Link>
+        }
+        title={staff ? `Bài của ${s.studentName ?? 'sinh viên'}` : 'Bài bạn đã nộp'}
+        sub={
+          <span className="sub-row">
+            <span>Nộp lúc {formatTime(s.createdAt)}</span>
+            <SubmissionState s={s} />
+            {result && <span className="counted-tag">Bài tính điểm</span>}
+            <span>{lines} dòng</span>
+          </span>
+        }
+      />
+
+      <div className="two-col submission-layout">
+        <div className="col-main">
+          {s.compileOutput && (
+            <section className="panel" aria-labelledby="compile-h">
+              <h2 id="compile-h">Lỗi biên dịch</h2>
+              <pre className="compile-out">{s.compileOutput}</pre>
+            </section>
+          )}
+          <section className="panel" aria-label="Mã nguồn">
+            <CodeListing
+              code={s.code}
+              marks={marks}
+              size="full"
+              caption={
+                marks.length > 0
+                  ? 'Code đúng như đã nộp. Dòng tô đỏ là dòng vi phạm, mã ràng buộc ở lề phải.'
+                  : 'Code đúng như đã nộp.'
+              }
+            />
+          </section>
+        </div>
+
+        <aside className="col-side">
+          <section className="panel" aria-labelledby="side-h">
+            <h2 id="side-h">Ràng buộc</h2>
+            {result ? (
+              <>
+                <p className="hint">
+                  {published
+                    ? `Bài này được tính điểm: ${result.score} / 10.`
+                    : 'Bản xem trước, sinh viên chưa thấy cho tới khi công bố.'}
+                </p>
+                <Breakdown constraints={result.constraints} />
+              </>
+            ) : (
+              <>
+                <ol className="constraint-list">
+                  {lab.data?.constraints.map((c) => (
+                    <li key={c.id}>
+                      <span className="code-chip">{c.code}</span>
+                      <p>{c.text}</p>
+                    </li>
+                  ))}
+                </ol>
+                <p className="hint">
+                  {s.result !== 'ACCEPTED'
+                    ? 'Bài chưa qua hết test nên không được kiểm tra ràng buộc.'
+                    : published || staff
+                      ? 'Đây không phải bài được tính điểm: điểm lấy bài Accepted mới nhất.'
+                      : 'Kết quả ràng buộc hiện ở đây khi trợ giảng công bố điểm.'}
+                </p>
+              </>
+            )}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}

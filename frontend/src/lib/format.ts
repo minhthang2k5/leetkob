@@ -69,3 +69,31 @@ export function effectiveDeduction(v: {
   if (v.decision === 'OVERRIDDEN_VIOLATION') return v.deduction;
   return v.verdict === 'VIOLATION' ? v.deduction : 0;
 }
+
+const relFmt = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
+
+/** "2 ngày trước", "hôm qua", "vừa xong": for card metadata, where the exact time is noise. */
+export function relativeTime(iso: string | null, now: number = Date.now()): string {
+  // Used mid-sentence ("Tạo hôm qua"), so the browser's capitalised "Hôm qua" is lowered.
+  const text = relativeText(iso, now);
+  return text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
+}
+
+function relativeText(iso: string | null, now: number): string {
+  if (!iso) return '';
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 60) return 'vừa xong';
+  if (abs < 3600) return relFmt.format(Math.round(seconds / 60), 'minute');
+  if (abs < 86400) return relFmt.format(Math.round(seconds / 3600), 'hour');
+  if (abs < 86400 * 30) return relFmt.format(Math.round(seconds / 86400), 'day');
+  return dateFmt.format(new Date(iso));
+}
+
+/** Initials for the avatar: "Nguyễn Thu Hà" -> "NH". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0]?.[0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase();
+}

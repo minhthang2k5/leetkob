@@ -1,0 +1,139 @@
+import { Link } from 'react-router-dom';
+import { useMe } from '../auth/AuthContext';
+import { ErrorNote, Loading } from '../components/Feedback';
+import { Empty, PageHead, Progress, StateBadge } from '../components/ui';
+import { labState, pendingReviews } from '../lib/labState';
+import { relativeTime } from '../lib/format';
+import { useAllLabs } from '../lib/useAllLabs';
+import { FULL_MARKS } from '../api';
+
+/** Staff: every lab that still blocks publishing, most work first. */
+export function ReviewOverviewPage() {
+  const { labs, isPending, error } = useAllLabs();
+  const waiting = labs
+    .filter((l) => pendingReviews(l) > 0)
+    .sort((a, b) => pendingReviews(b) - pendingReviews(a));
+  const total = waiting.reduce((sum, l) => sum + pendingReviews(l), 0);
+
+  return (
+    <>
+      <PageHead
+        title="Hàng đợi review"
+        sub={
+          total > 0
+            ? `${total} verdict ở ${waiting.length} lab đang chờ bạn trước khi công bố điểm.`
+            : 'Mọi verdict bắt buộc đã được review.'
+        }
+      />
+      {isPending && <Loading what="hàng đợi" />}
+      <ErrorNote error={error} />
+      {!isPending && waiting.length === 0 && (
+        <Empty title="Không còn gì cần review">
+          Khi có bài Accepted bị đánh vi phạm, chưa chắc, hoặc rơi vào mẫu 10% bài đạt,
+          bài đó sẽ hiện ở đây.
+        </Empty>
+      )}
+      {waiting.length > 0 && (
+        <ul className="row-list">
+          {waiting.map((lab) => (
+            <li key={lab.id} className="row">
+              <div className="row-main">
+                <p className="row-kicker">{lab.cls.code}</p>
+                <h2 className="row-title">
+                  <Link to={`/labs/${lab.id}/review`}>{lab.title}</Link>
+                </h2>
+                <Progress
+                  label="Review bắt buộc đã xong"
+                  done={lab.stats!.reviewedRequired}
+                  total={lab.stats!.requiredReviews}
+                  tone="review"
+                />
+              </div>
+              <div className="row-side">
+                <span className="row-figure num">{pendingReviews(lab)}</span>
+                <span className="row-figure-label">đang chờ</span>
+                <Link className="btn btn-secondary" to={`/labs/${lab.id}/review`}>
+                  Mở hàng đợi<span className="sr-only">: {lab.title}</span>
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Staff: marks of every lab (published, or a preview). Student: their own scores. */
+export function MarksOverviewPage() {
+  const me = useMe();
+  const staff = me.user.role !== 'STUDENT';
+  const { labs, isPending, error } = useAllLabs();
+  const shown = staff ? labs : labs.filter((l) => l.status === 'PUBLISHED');
+
+  return (
+    <>
+      <PageHead
+        title={staff ? 'Bảng điểm' : 'Điểm của tôi'}
+        sub={
+          staff
+            ? `Điểm tính trên thang ${FULL_MARKS}: lấy bài Accepted mới nhất của mỗi sinh viên, trừ các ràng buộc vi phạm sau review.`
+            : 'Điểm chỉ hiện sau khi trợ giảng review và công bố.'
+        }
+      />
+      {isPending && <Loading what="bảng điểm" />}
+      <ErrorNote error={error} />
+      {!isPending && shown.length === 0 && (
+        <Empty title={staff ? 'Chưa có lab nào' : 'Chưa có điểm nào được công bố'}>
+          {staff
+            ? 'Tạo lab và chờ sinh viên nộp bài.'
+            : 'Khi trợ giảng công bố điểm một lab, điểm sẽ hiện ở đây.'}
+        </Empty>
+      )}
+      {shown.length > 0 && (
+        <ul className="row-list">
+          {shown.map((lab) => {
+            const state = labState(lab);
+            return (
+              <li key={lab.id} className="row">
+                <div className="row-main">
+                  <p className="row-kicker">
+                    {lab.cls.code} <StateBadge state={state} />
+                  </p>
+                  <h2 className="row-title">
+                    <Link to={`/labs/${lab.id}/results`}>{lab.title}</Link>
+                  </h2>
+                  <p className="row-meta">
+                    {lab.status === 'PUBLISHED'
+                      ? `Công bố ${relativeTime(lab.publishedAt)}`
+                      : 'Chưa công bố: bảng điểm là bản xem trước, sinh viên chưa thấy'}
+                  </p>
+                </div>
+                <div className="row-side">
+                  {!staff && lab.mine && (
+                    <>
+                      <span className="row-figure num">{lab.mine.score ?? '–'}</span>
+                      <span className="row-figure-label">/ {FULL_MARKS} điểm</span>
+                    </>
+                  )}
+                  <Link className="btn btn-secondary" to={`/labs/${lab.id}/results`}>
+                    {staff ? 'Xem bảng điểm' : 'Xem chi tiết'}
+                    <span className="sr-only">: {lab.title}</span>
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function NotFoundPage() {
+  return (
+    <Empty title="Không có trang này">
+      Đường dẫn sai hoặc trang đã bị gỡ. Quay lại <Link to="/">danh sách lab</Link>.
+    </Empty>
+  );
+}

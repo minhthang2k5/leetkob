@@ -178,8 +178,11 @@ describe('Labs contract (B.4)', () => {
         expect(res.body.every((l: { classId: string }) => l.classId === classA)).toBe(
           true
         );
+        // Contract B.4 (2026-11-29, additive): the base summary, plus `stats` for staff
+        // or `mine` for a student, never both. Still no tests, statement or deductions.
+        const extra = token === TEST_TOKENS.STUDENT ? 'mine' : 'stats';
         expect(Object.keys(res.body[0]).sort()).toEqual(
-          ['classId', 'createdAt', 'id', 'publishedAt', 'status', 'title'].sort()
+          ['classId', 'createdAt', 'id', 'publishedAt', 'status', 'title', extra].sort()
         );
       }
     });

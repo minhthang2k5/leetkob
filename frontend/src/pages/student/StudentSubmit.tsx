@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
 import type { Lab, Submission } from '../../api';
 import { ErrorNote, Loading } from '../../components/Feedback';
@@ -24,6 +25,15 @@ export function StudentSubmit({
   const queryClient = useQueryClient();
   const size = new Blob([code]).size;
   const closed = lab.status === 'PUBLISHED';
+  // After publish, tag the submission that counted for marks.
+  // Same query key as the lab page's result panel, so this costs no extra request.
+  const results = useQuery({
+    queryKey: ['results', lab.id],
+    queryFn: () => api.getResults(lab.id),
+    enabled: closed
+  });
+  const mine = results.data?.items[0];
+  const countedId = mine?.submissionId ?? null;
 
   const submit = useMutation({
     mutationFn: () => api.submit(lab.id, code),
@@ -55,13 +65,13 @@ export function StudentSubmit({
 
   return (
     <>
-      <form className="block" onSubmit={onSubmit}>
-        <h2>Nộp bài</h2>
+      <form className="panel" onSubmit={onSubmit} aria-labelledby="submit-h">
+        <h2 id="submit-h">Nộp bài</h2>
         {closed ? (
           <p className="hint">Lab đã công bố điểm nên không nhận bài nữa.</p>
         ) : (
           <>
-            <label className="field mono">
+            <label className="field">
               <span>Mã nguồn C++</span>
               <textarea
                 className="editor"
@@ -83,7 +93,7 @@ export function StudentSubmit({
             <ErrorNote error={submit.error} title="Chưa nộp được" />
             <div className="actions">
               <button
-                className="btn"
+                className="btn btn-primary"
                 type="submit"
                 disabled={!code.trim() || submit.isPending || size > MAX_BYTES}
               >
@@ -97,8 +107,8 @@ export function StudentSubmit({
         )}
       </form>
 
-      <section className="block">
-        <h2>Bài bạn đã nộp</h2>
+      <section className="panel" aria-labelledby="mine-h">
+        <h2 id="mine-h">Bài bạn đã nộp</h2>
         {loading && <Loading what="bài nộp" />}
         <ErrorNote error={error} />
         {subs && subs.length === 0 && (
@@ -107,18 +117,32 @@ export function StudentSubmit({
         {subs && subs.length > 0 && (
           <ol className="sub-list">
             {subs.map((s) => (
-              <li key={s.id}>
-                <span className="num">{formatTime(s.createdAt)}</span>
-                <SubmissionState s={s} />
-                {s.compileOutput && <pre className="compile-out">{s.compileOutput}</pre>}
-              </li>
+              <SubmissionRow key={s.id} s={s} counted={s.id === countedId} />
             ))}
           </ol>
         )}
-        <p className="hint">
-          Kết quả kiểm tra ràng buộc và mức trừ điểm chỉ hiện khi trợ giảng công bố điểm.
-        </p>
+        {!closed && (
+          <p className="hint">
+            Điểm tính trên bài Accepted mới nhất của bạn và chỉ hiện khi trợ giảng công
+            bố.
+          </p>
+        )}
       </section>
     </>
+  );
+}
+
+function SubmissionRow({ s, counted }: { s: Submission; counted: boolean }) {
+  return (
+    <li>
+      <span className="num">{formatTime(s.createdAt)}</span>
+      <SubmissionState s={s} />
+      {counted && <span className="counted-tag">Bài tính điểm</span>}
+      <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
+        Xem code
+        <span className="sr-only"> của bài nộp lúc {formatTime(s.createdAt)}</span>
+      </Link>
+      {s.compileOutput && <pre className="compile-out">{s.compileOutput}</pre>}
+    </li>
   );
 }

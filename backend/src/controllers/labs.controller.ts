@@ -10,6 +10,7 @@ import {
 import { createLab, getLab, listLabs } from '../services/labs.service';
 import { getSubmission, listSubmissions, submit } from '../services/submissions.service';
 import { getReviewQueue, reviewVerdict } from '../services/reviews.service';
+import { getResults } from '../services/results.service';
 
 function invalid(errors: ProblemErrorDetail[]): ApiError {
   return new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
@@ -54,3 +55,6 @@ export const reviewVerdictHandler = (req: AuthenticatedRequest, res: Response) =
     if (!parsed.ok) throw invalid(parsed.errors);
     return reviewVerdict(req.user!, req.params.verdictId, parsed.value);
   });
+
+export const resultsHandler = (req: AuthenticatedRequest, res: Response) =>
+  respond(res, req.originalUrl, 200, () => getResults(req.user!, req.params.labId));

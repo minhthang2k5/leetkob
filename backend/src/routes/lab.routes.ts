@@ -12,6 +12,7 @@ import {
   getSubmissionHandler,
   listLabsHandler,
   listSubmissionsHandler,
+  resultsHandler,
   reviewQueueHandler,
   reviewVerdictHandler,
   submitHandler
@@ -61,5 +62,8 @@ router.post(
   jsonBody('16kb'),
   reviewVerdictHandler
 );
+
+// Results / marks (B.7): staff any time, a student only after publish.
+router.get('/labs/:labId/results', authMiddleware, labId, resultsHandler);
 
 export default router;

@@ -231,11 +231,14 @@ describe('Submissions contract (B.5)', () => {
         first.body.id
       ]);
       expect(mine.body[0]).not.toHaveProperty('studentName');
+      // Contract B.5: the list never carries code (it is polled; up to 64 KB each).
+      expect(mine.body.every((s: object) => !('code' in s))).toBe(true);
 
       const all = await request(app)
         .get(`/v1/labs/${labId}/submissions`)
         .set(as(TEST_TOKENS.TA_CLASS_A));
       expect(all.body.filter(fromTests)).toHaveLength(3);
+      expect(all.body.every((s: object) => !('code' in s))).toBe(true);
       expect(
         all.body
           .filter(fromTests)
@@ -244,18 +247,21 @@ describe('Submissions contract (B.5)', () => {
       ).toEqual([users.student.name, users.student.name, 'Student Peer'].sort());
     });
 
-    it('SB-10: one submission: owner, TA of the class and admin may read it', async () => {
+    it('SB-10: one submission, with its code as submitted: owner, TA of the class and admin', async () => {
       const { body } = await submit(TEST_TOKENS.STUDENT);
       const url = `/v1/submissions/${body.id}`;
 
       const owner = await request(app).get(url).set(as(TEST_TOKENS.STUDENT));
       expect(owner.status).toBe(200);
-      expect(Object.keys(owner.body).sort()).toEqual(SUBMISSION_KEYS);
+      // Contract B.5 (089b28a): the single-submission route adds `code`.
+      expect(Object.keys(owner.body).sort()).toEqual([...SUBMISSION_KEYS, 'code'].sort());
+      expect(owner.body.code).toBe(CODE);
 
       for (const token of [TEST_TOKENS.TA_CLASS_A, TEST_TOKENS.ADMIN]) {
         const res = await request(app).get(url).set(as(token));
         expect(res.status).toBe(200);
         expect(res.body.studentName).toBe(users.student.name);
+        expect(res.body.code).toBe(CODE);
       }
     });
 

@@ -4,15 +4,18 @@
 // It is NOT the checker: the "verdicts" below are a crude imitation for demo data only.
 
 import { ApiError } from './problem';
+import { FULL_MARKS } from './types';
 import type {
   Api,
   ClassSummary,
   Constraint,
+  FinalOutcome,
   JudgeResult,
   Lab,
   NewLab,
   ReviewDecision,
   Role,
+  StudentResult,
   Submission,
   User,
   Verdict
@@ -46,6 +49,8 @@ function fail(status: number, code: string, detail: string, instance: string): n
   const slug: Record<string, string> = {
     UNAUTHORIZED: 'unauthorized',
     INVALID_CREDENTIALS: 'invalid-credentials',
+    RESULTS_NOT_PUBLISHED: 'results-not-published',
+    SUBMISSION_NOT_FOUND: 'submission-not-found',
     FORBIDDEN: 'forbidden',
     LAB_NOT_FOUND: 'not-found',
     REVIEWS_PENDING: 'reviews-pending',
@@ -425,6 +430,79 @@ export function createMockApi(getToken: () => string | null): Api {
     return { labId: lab.id, labStatus: lab.status, pendingCount, items };
   }
 
+  /** Same rules as the server (contract B.7). */
+  function outcomeOf(v: Verdict): FinalOutcome {
+    if (v.decision === 'OVERRIDDEN_PASS') return 'PASS';
+    if (v.decision === 'OVERRIDDEN_VIOLATION') return 'VIOLATION';
+    if (v.requiresReview && !v.isReviewed) return 'PENDING_REVIEW';
+    return v.verdict === 'VIOLATION' ? 'VIOLATION' : 'PASS';
+  }
+
+  function resultFor(lab: Lab, student: StoredUser): StudentResult {
+    const counted = submissions
+      .filter((x) => x.labId === lab.id && x.studentId === student.id)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .find((x) => {
+        const v = view(x, true);
+        return v.status === 'JUDGED' && v.result === 'ACCEPTED';
+      });
+    if (!counted) {
+      return {
+        studentId: student.id,
+        studentName: student.name,
+        status: 'NO_ACCEPTED_SUBMISSION',
+        submissionId: null,
+        submittedAt: null,
+        score: null,
+        totalDeduction: 0,
+        constraints: []
+      };
+    }
+    const verdicts = verdictsFor(counted, lab);
+    const rows = lab.constraints.map((c) => {
+      const v = verdicts.find((x) => x.constraintId === c.id);
+      const outcome: FinalOutcome = v ? outcomeOf(v) : 'PENDING_REVIEW';
+      return {
+        constraintId: c.id,
+        code: c.code,
+        text: c.text,
+        deduction: c.deduction ?? 0,
+        outcome,
+        deducted: outcome === 'VIOLATION' ? (c.deduction ?? 0) : 0,
+        evidence: outcome === 'VIOLATION' && v ? v.evidence : [],
+        note: v?.reviewNote ?? null
+      };
+    });
+    const totalDeduction = rows.reduce((sum, r) => sum + r.deducted, 0);
+    return {
+      studentId: student.id,
+      studentName: student.name,
+      status: 'SCORED',
+      submissionId: counted.id,
+      submittedAt: new Date(counted.createdAt).toISOString(),
+      score: Math.max(0, FULL_MARKS - totalDeduction),
+      totalDeduction,
+      constraints: rows
+    };
+  }
+
+  const studentsOf = (classId: string) =>
+    users.filter((x) => x.role === 'STUDENT' && x.classIds.includes(classId));
+
+  function statsFor(lab: Lab) {
+    const subs = submissions.filter((x) => x.labId === lab.id);
+    const verdicts = queueFor(lab).items.flatMap((i) => i.verdicts);
+    const required = verdicts.filter((v) => v.requiresReview);
+    return {
+      submissions: subs.length,
+      studentsSubmitted: new Set(subs.map((x) => x.studentId)).size,
+      students: studentsOf(lab.classId).length,
+      constraints: lab.constraints.length,
+      requiredReviews: required.length,
+      reviewedRequired: required.filter((v) => v.isReviewed).length
+    };
+  }
+
   const delay = <T>(value: T, ms = 180): Promise<T> =>
     new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
@@ -465,14 +543,28 @@ export function createMockApi(getToken: () => string | null): Api {
       return delay(
         labs
           .filter((l) => l.classId === classId)
-          .map(({ id, classId: cid, title, status, publishedAt, createdAt }) => ({
-            id,
-            classId: cid,
-            title,
-            status,
-            publishedAt,
-            createdAt
-          }))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((l) => {
+            const base = {
+              id: l.id,
+              classId: l.classId,
+              title: l.title,
+              status: l.status,
+              publishedAt: l.publishedAt,
+              createdAt: l.createdAt
+            };
+            if (u.role !== 'STUDENT') return { ...base, stats: statsFor(l) };
+            return {
+              ...base,
+              mine: {
+                submissions: submissions.filter(
+                  (x) => x.labId === l.id && x.studentId === u.id
+                ).length,
+                constraints: l.constraints.length,
+                score: l.status === 'PUBLISHED' ? resultFor(l, u).score : null
+              }
+            };
+          })
       );
     },
 
@@ -548,12 +640,13 @@ export function createMockApi(getToken: () => string | null): Api {
       const instance = `/v1/submissions/${submissionId}`;
       const u = currentUser(instance);
       const s = submissions.find((x) => x.id === submissionId);
-      if (!s) fail(404, 'LAB_NOT_FOUND', 'No such submission.', instance);
-      labFor(s.labId, u, instance);
-      if (u.role === 'STUDENT' && s.studentId !== u.id) {
-        fail(403, 'FORBIDDEN', 'This is another student’s submission.', instance);
+      // Contract B.5: another student's submission answers exactly like a missing one.
+      if (!s || (u.role === 'STUDENT' && s.studentId !== u.id)) {
+        fail(404, 'SUBMISSION_NOT_FOUND', 'No such submission.', instance);
       }
-      return delay(view(s, u.role !== 'STUDENT'), 120);
+      labFor(s.labId, u, instance);
+      // Contract B.5: the single submission carries its code; the list never does.
+      return delay({ ...view(s, u.role !== 'STUDENT'), code: s.code }, 120);
     },
 
     async getReviewQueue(labId) {
@@ -608,6 +701,25 @@ export function createMockApi(getToken: () => string | null): Api {
       lab.status = 'PUBLISHED';
       lab.publishedAt = new Date().toISOString();
       return delay({ labId, status: 'PUBLISHED' as const, publishedAt: lab.publishedAt });
+    },
+
+    async getResults(labId) {
+      const instance = `/v1/labs/${labId}/results`;
+      const u = currentUser(instance);
+      const lab = labFor(labId, u, instance);
+      if (u.role === 'STUDENT' && lab.status !== 'PUBLISHED') {
+        fail(409, 'RESULTS_NOT_PUBLISHED', 'Results are not published yet.', instance);
+      }
+      const people =
+        u.role === 'STUDENT'
+          ? [u]
+          : studentsOf(lab.classId).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+      return delay({
+        labId,
+        labStatus: lab.status,
+        publishedAt: lab.publishedAt,
+        items: people.map((p) => resultFor(lab, p))
+      });
     }
   };
 }

@@ -104,7 +104,8 @@ export async function getSubmission(user: AuthenticatedUser, submissionId: strin
   if (user.role === Role.STUDENT) {
     // Another student's submission looks exactly like a missing one (contract B.5).
     if (s.studentId !== user.id) throw notFound;
-    return toSubmission(s, false);
+    // Contract B.5: only the single-submission route carries the code, as submitted.
+    return { ...toSubmission(s, false), code: s.code };
   }
 
   const access = await getClassAccess(user, s.lab.classId);
@@ -114,5 +115,5 @@ export async function getSubmission(user: AuthenticatedUser, submissionId: strin
       'You are not a TA of the class that owns this submission.'
     );
   }
-  return toSubmission(s, true);
+  return { ...toSubmission(s, true), code: s.code };
 }
