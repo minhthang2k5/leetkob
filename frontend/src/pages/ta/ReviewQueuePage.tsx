@@ -189,24 +189,41 @@ function PublishBox({
           Công bố điểm
         </button>
       ) : (
-        <div className="confirm" role="alertdialog" aria-label="Xác nhận công bố">
-          <p>
-            Sau khi công bố, sinh viên thấy điểm và muốn sửa phải mở lại điểm. Công bố
-            ngay?
-          </p>
-          <button
-            type="button"
-            className="btn btn-danger"
-            disabled={publish.isPending}
-            onClick={() =>
-              publish.mutate(undefined, { onSettled: () => setConfirming(false) })
-            }
-          >
-            {publish.isPending ? 'Đang công bố…' : 'Công bố'}
-          </button>
-          <button type="button" className="btn-link" onClick={() => setConfirming(false)}>
-            Huỷ
-          </button>
+        <div
+          className="confirm"
+          role="alertdialog"
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-body"
+          onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
+        >
+          <h2 id="confirm-title" className="confirm-title">
+            Công bố điểm lab này?
+          </h2>
+          {/* What really happens (contract B.5, B.6): there is no "reopen". */}
+          <ul id="confirm-body" className="confirm-body">
+            <li>Sinh viên thấy điểm và lý do trừ điểm ngay.</li>
+            <li>Lab ngừng nhận bài; quyết định review không sửa được nữa.</li>
+          </ul>
+          <div className="confirm-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              Huỷ
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={publish.isPending}
+              onClick={() =>
+                publish.mutate(undefined, { onSettled: () => setConfirming(false) })
+              }
+            >
+              {publish.isPending ? 'Đang công bố…' : 'Công bố điểm'}
+            </button>
+          </div>
         </div>
       )}
       <ErrorNote error={publish.error} />

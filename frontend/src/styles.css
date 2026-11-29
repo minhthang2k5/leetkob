@@ -1694,17 +1694,42 @@ kbd {
   font-weight: 700;
 }
 
+/* Left-aligned like every other block; actions on one row, equal height,
+   the safe choice first and the irreversible one last (closest to the eye's exit). */
 .confirm {
   display: grid;
-  gap: 10px;
-  justify-items: end;
-  max-width: 360px;
-  padding: 14px;
+  gap: 12px;
+  width: min(380px, 100%);
+  padding: 18px 20px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(24, 32, 47, 0.12);
-  text-align: right;
+  text-align: left;
+}
+
+.confirm-title {
+  font-size: var(--t-md);
+}
+
+.confirm-body {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.confirm-actions .btn {
+  min-width: 96px;
 }
 
 /* ---------------------------------------------------------------- code listing */
