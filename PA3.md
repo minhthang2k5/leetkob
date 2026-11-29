@@ -16,7 +16,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 |---|---|
 | Repository (public) | https://github.com/minhthang2k5/leetkob |
 | Deployment | https://ctt5.japaneast.cloudapp.azure.com |
-| CI run of the `pa3` tag (sandbox attacks included) | _TODO: paste the run URL after pushing the tag_ |
+| CI runs of the `pa3` tag (sandbox attacks included) | https://github.com/minhthang2k5/leetkob/actions?query=branch%3Apa3 (newest first; every job green on the tagged commit) |
 | Video of the criterion 1 flow (≤ 5 min) | https://www.youtube.com/watch?v=CXxsZUqEc40 — the demo was recorded on a local run of the same release; the product is deployed at the URL above and the same flow was checked there through the UI |
 | Committed dev-set run | [`eval/runs/2026-11-29/`](eval/runs/2026-11-29/) |
 | API contract | [`docs/contract/pa3-interfaces.md`](docs/contract/pa3-interfaces.md) (PA#2 publish endpoint: [`docs/contract/publish.md`](docs/contract/publish.md)) |
