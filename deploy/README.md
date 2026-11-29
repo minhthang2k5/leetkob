@@ -8,6 +8,45 @@ Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩ
 
 ## Luồng deploy VM 4 GiB
 
+### Script cho VM2 Japan East (chưa được chạy nghiệm thu)
+
+VM2 từ Portal: `20.89.18.85`, DNS `ctt5.japaneast.cloudapp.azure.com`, Ubuntu 24.04 x64, Standard B2ls v2, 2 vCPU/4 GiB. Các helper bên dưới mới được chuẩn bị; không coi VM2 đã deploy.
+
+Trên PowerShell, trong repo:
+
+```powershell
+.\deploy\upload-vm2.ps1 -KeyPath "DUONG_DAN_KEY_VM2.pem"
+```
+
+Script đóng gói **HEAD local**, không pull main, không cần Docker trên Windows. Chỉ application code đã commit được export; helper `vm2.sh` mới được tải riêng, cả hai file đều kiểm tra SHA-256. Không đưa `.env`, key hoặc DB từ máy cá nhân vào archive. Nếu script báo tracked files chưa commit, review/commit trước. Kết nối lần đầu yêu cầu tự kiểm chứng SSH fingerprint bằng Azure Console/Run Command. Thư mục `~/leetkob` đích phải trống để tránh ghi đè deployment.
+
+Sau upload, SSH vào VM2 bằng key tương ứng và chạy:
+
+```bash
+bash ~/leetkob/deploy/vm2.sh prepare
+```
+
+`prepare` cài Docker nếu chưa có, tạo credentials mode 600 nếu cả ba file chưa tồn tại và build tuần tự. Có thể chạy lại sau lỗi build, giữ credentials. Bước này dừng trước khi tạo DB/chạy app; gửi output để tiếp tục chuyển dữ liệu VM1 nếu cần. Không tự tải hoặc restore backup VM1.
+
+Nếu bản helper ban đầu đã giải nén source với `umask 077`, maintenance có thể báo `EACCES /app/package.json`: Docker COPY giữ quyền source, còn container chạy bằng user `node`. Helper đã sửa để giải nén source với umask 022, giữ secret mode 600, và kiểm tra đọc file bằng user container sau build. Với VM đã upload, tải riêng helper mới bằng SCP, rồi chạy `bash ~/leetkob/deploy/vm2.sh repair-source SHA256_CUA_ARCHIVE` và `prepare` lại trước khi thử `start-new`. `repair-source` xác minh checksum archive gốc còn lưu trên VM, chỉ khôi phục các source đầu vào Docker, không ghi đè `.env*` hoặc database. Không chạy lại uploader trên thư mục deployment đang có dữ liệu; không dùng `chmod -R 777` hoặc chuyển container sang root.
+
+**Chỉ khi muốn demo với database mới**, chạy:
+
+```bash
+bash ~/leetkob/deploy/vm2.sh start-new
+```
+
+Lệnh chạy migration, seed năm tài khoản vào database mới, bật app và kiểm tra HTTPS; giữ `MODEL_OFF=1`. Không dùng bước này cho database cần khôi phục từ VM1. Xem mật khẩu riêng bằng `nano ~/leetkob/deploy/.env.accounts`, không gửi nội dung file vào chat.
+
+Sau khi app chạy, có thể tự nhập key ẩn và tên model cụ thể:
+
+```bash
+bash ~/leetkob/deploy/vm2.sh gemini
+bash ~/leetkob/deploy/vm2.sh status
+```
+
+Bước `gemini` kiểm tra API metadata và tên model hỗ trợ generateContent trước khi bật `MODEL_OFF=0` và recreate worker. Không để trống model. Không gọi generateContent trong bước này; phải nộp bài demo để kiểm chứng lời gọi và verdict thật. Metadata thành công không bảo đảm model có quota/quyền generateContent. VM1 được giữ nguyên; các script không push GitHub hoặc thiết lập CD.
+
 1. Xác nhận thông tin VM, SSH, DNS và NSG theo mục 1. Kiểm tra RAM/CPU/disk thực tế sau khi kết nối.
 2. Đóng gói source của commit đã kiểm chứng trên PC, upload source và cài Docker trên VM theo mục 2–3.
 3. Tạo credentials riêng trên VM; đặt `DEPLOY_SMALL=0` và dùng `compose.prod.yaml`. Không áp dụng `compose.small.yaml`, giới hạn heap/pool/RAM của profile 1 GiB hoặc bắt buộc tạo swap.
