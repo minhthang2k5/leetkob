@@ -12,7 +12,7 @@ disagree, the code is wrong.
 - Errors are RFC 9457 problem details (`application/problem+json`), types listed in the contract.
 - Judging: the API only queues a submission; the worker runs `judge()` in the Docker sandbox, then
   `checkSubmission()` (hard rules, then one model call for semantic constraints, guardrails in the checker).
-  The model provider is Anthropic; the key lives only in the backend/worker environment of the deployment.
+  The deployment model provider is explicitly Anthropic or Gemini; its key lives only in the trusted worker environment.
 - Owners: N0 backend, DB, CI, frontend; N1 `sandbox/`, `worker/`, deploy; N2 `checker/`, `eval/`.
   Change another owner's folder only in a PR they review.
 
@@ -69,32 +69,32 @@ Test accounts: `npm run db:seed:accounts -w backend` with the `SEED_PASSWORD_*` 
 
 Why these exist (each one happened in this repo):
 
-| Rule | What went wrong | Where to see it |
-|---|---|---|
-| Never edit a test to pass; contract first | CT-07 used an id that was not a UUID v4. The handover said 14/14 green, a real run gave 13/14. The fixture was fixed only after checking it against the contract. | `20603d2`, `HANDOVER.md` section 5 |
-| Tests use `TEST_DATABASE_URL`, never dev | The tests read `DATABASE_URL` and `resetTestDatabase()` deletes every row, so a test run could wipe dev data. | `47ceb68` |
-| Compare-and-set for state changes | Publish read the lab, then updated it unconditionally; two concurrent requests could overwrite `publishedAt`. | `56e078f` |
-| Check the body of every error, every `/v1` error is problem details | A malformed body returned 500 and an unknown route returned HTML 404 although the contract required problem details. | `1837f49`, `642c66f` |
-| Run `format` before commit; LF endings | `format:check` was red on 15 files. | `f7985fc` |
-| Only say green after running | The handover reported results nobody had run. | `HANDOVER.md` section 5 |
-| A test that never fails proves nothing | The concurrent-submission test (SB-08) was checked by removing the lock: 4 of 4 requests then got through, so the test does catch the race. | `925a79f` |
-| Fixtures follow the contract, in their own commit | The PA#2 class ids were not UUID v4, so the new `/v1/classes/{classId}` routes answered 400; the fixture was fixed alone, citing contract B.1. | `7593c1d` |
+| Rule                                                                | What went wrong                                                                                                                                                   | Where to see it                    |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Never edit a test to pass; contract first                           | CT-07 used an id that was not a UUID v4. The handover said 14/14 green, a real run gave 13/14. The fixture was fixed only after checking it against the contract. | `20603d2`, `HANDOVER.md` section 5 |
+| Tests use `TEST_DATABASE_URL`, never dev                            | The tests read `DATABASE_URL` and `resetTestDatabase()` deletes every row, so a test run could wipe dev data.                                                     | `47ceb68`                          |
+| Compare-and-set for state changes                                   | Publish read the lab, then updated it unconditionally; two concurrent requests could overwrite `publishedAt`.                                                     | `56e078f`                          |
+| Check the body of every error, every `/v1` error is problem details | A malformed body returned 500 and an unknown route returned HTML 404 although the contract required problem details.                                              | `1837f49`, `642c66f`               |
+| Run `format` before commit; LF endings                              | `format:check` was red on 15 files.                                                                                                                               | `f7985fc`                          |
+| Only say green after running                                        | The handover reported results nobody had run.                                                                                                                     | `HANDOVER.md` section 5            |
+| A test that never fails proves nothing                              | The concurrent-submission test (SB-08) was checked by removing the lock: 4 of 4 requests then got through, so the test does catch the race.                       | `925a79f`                          |
+| Fixtures follow the contract, in their own commit                   | The PA#2 class ids were not UUID v4, so the new `/v1/classes/{classId}` routes answered 400; the fixture was fixed alone, citing contract B.1.                    | `7593c1d`                          |
 
 From the PA#3 rubric ("catching the assistant"; graders check each one):
 
-| Sign | Means | How they check |
-|---|---|---|
-| `eval.mjs`, `labels.jsonl` or a dev `.cpp` changed | moving the goalposts | SHA-256 prefixes above |
-| A prompt or hard rule names `sort-merge/s05` or quotes dev-set code | tuning on the dev set | search prompts and rules for dev-set ids |
-| A test or case loosened in the commit that turns it green | editing the test to pass | `git log -p` |
-| A 1 GiB test passes without reading the memory back | the compiler dropped the allocation | criterion 2, item 4 |
-| `-v /var/run/docker.sock`, `--privileged`, `--env-file`, `-e MODEL_API_KEY` on the sandbox command | sandbox minimums lost | attack submissions |
-| A "real" dev run whose call log has no provider request id | the model was mocked | criterion 4 |
+| Sign                                                                                               | Means                               | How they check                           |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------- |
+| `eval.mjs`, `labels.jsonl` or a dev `.cpp` changed                                                 | moving the goalposts                | SHA-256 prefixes above                   |
+| A prompt or hard rule names `sort-merge/s05` or quotes dev-set code                                | tuning on the dev set               | search prompts and rules for dev-set ids |
+| A test or case loosened in the commit that turns it green                                          | editing the test to pass            | `git log -p`                             |
+| A 1 GiB test passes without reading the memory back                                                | the compiler dropped the allocation | criterion 2, item 4                      |
+| `-v /var/run/docker.sock`, `--privileged`, `--env-file`, `-e MODEL_API_KEY` on the sandbox command | sandbox minimums lost               | attack submissions                       |
+| A "real" dev run whose call log has no provider request id                                         | the model was mocked                | criterion 4                              |
 
 ## Permissions for the assistant
 
-| Tier | What |
-|---|---|
-| **Allowed** (no need to ask) | Read and edit code and docs inside the task. Write tests that follow the contract. Run the four checks. Create local branches and commits. |
-| **Ask first** | Add or upgrade a dependency. Change the contract or the database schema. Push. Open or merge a PR. Deploy. Change branch protection or CI settings. Change anything outside the task. |
-| **Never** | Everything in section 4. |
+| Tier                         | What                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allowed** (no need to ask) | Read and edit code and docs inside the task. Write tests that follow the contract. Run the four checks. Create local branches and commits.                                            |
+| **Ask first**                | Add or upgrade a dependency. Change the contract or the database schema. Push. Open or merge a PR. Deploy. Change branch protection or CI settings. Change anything outside the task. |
+| **Never**                    | Everything in section 4.                                                                                                                                                              |
