@@ -26,6 +26,17 @@ nano ~/leetkob/deploy/.env.accounts
 
 Copy giá trị sau dấu `=`, không copy tên biến. Thoát nano bằng Ctrl+X, không sửa file. Dùng hai browser profile hoặc cửa sổ thường/ẩn danh để đăng nhập TA và SV riêng.
 
+### Nếu muốn đổi mật khẩu
+
+Sửa `.env.accounts` chỉ đổi cấu hình cho seed, chưa đổi password trong DB. Mỗi giá trị của cả 5 biến `SEED_PASSWORD_*` phải có ít nhất **12 ký tự**; giữ nguyên tên biến. Lưu nano bằng Ctrl+O → Enter, rồi Ctrl+X. Trên VM chạy:
+
+```bash
+cd ~/leetkob
+sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node backend/seed-dist/prisma/accounts.js
+```
+
+Chỉ khi lệnh báo `[Accounts] Ready: ...` thì password mới đã được áp dụng. Nếu có biến thiếu hoặc ngắn hơn 12 ký tự, lệnh dừng trước khi thay đổi DB. Seed đăng xuất các phiên cũ của 5 tài khoản; đăng nhập lại bằng password mới. Lab/bài nộp được giữ nguyên. Không cần restart backend hoặc worker.
+
 ## 2. Thử luồng SV và TA
 
 1. Đăng nhập `ta.a`, mở [lab còn DRAFT](https://ctt5ttq.eastasia.cloudapp.azure.com/labs/20a05717-b917-4d95-922e-ce8f7054bee6). Lab đã có một bài merge sort của bước nghiệm thu, chưa publish.

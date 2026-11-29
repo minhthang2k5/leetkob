@@ -26,7 +26,7 @@ const secret = () => randomBytes(32).toString("hex");
 const password = secret();
 const values = [
   `SITE_ADDRESS=${site}\nRELEASE_TAG=${release}\nPOSTGRES_PASSWORD=${password}\nDATABASE_URL=postgresql://leetkob:${password}@postgres:5432/leetkob?schema=public\nWORKER_SAMPLE_SEED=${secret()}\nDOCKER_GID=${dockerGid}\nMODEL_OFF=1\nCHECKER_LAB_COST_CAP_USD=3\nCHECKER_TIMEOUT_MS=30000\n`,
-  "ANTHROPIC_API_KEY=\nANTHROPIC_MODEL=\n",
+  "ANTHROPIC_API_KEY=\nANTHROPIC_MODEL=\nGEMINI_API_KEY=\nGEMINI_MODEL=\n",
   ["ADMIN", "TA_A", "TA_B", "STUDENT_AN", "STUDENT_BINH"]
     .map((name) => `SEED_PASSWORD_${name}=${secret()}`)
     .join("\n") + "\n",

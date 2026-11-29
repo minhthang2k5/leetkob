@@ -78,7 +78,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Run deploy/init-env.mjs first}
       WORKER_SAMPLE_SEED: ${WORKER_SAMPLE_SEED:?Run deploy/init-env.mjs first}
       MODEL_OFF: ${MODEL_OFF:?Set 1 for initial offline verification}
-      CHECKER_PROVIDER: anthropic
+      CHECKER_PROVIDER: ${CHECKER_PROVIDER:-auto}
       CHECKER_LAB_COST_CAP_USD: ${CHECKER_LAB_COST_CAP_USD:-3}
       CHECKER_TIMEOUT_MS: ${CHECKER_TIMEOUT_MS:-30000}
     depends_on:

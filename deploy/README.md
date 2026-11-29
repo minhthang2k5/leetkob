@@ -118,7 +118,7 @@ sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance
 sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node backend/seed-dist/prisma/accounts.js
 ```
 
-Maintenance mặc định chỉ chạy migration chính thức `prisma migrate deploy`; lệnh thứ hai seed 5 tài khoản thật, không seed token mock/lab test. Seed chạy lại sẽ đổi password theo file và xóa session cũ. Không dùng `prisma migrate dev`, reset database hoặc chạy Vitest trên DB deploy.
+Maintenance mặc định chỉ chạy migration chính thức `prisma migrate deploy`; lệnh thứ hai seed 5 tài khoản thật, không seed token mock/lab test. Seed chạy lại sẽ đổi password theo file và xóa session cũ, giữ lab/bài nộp. Cả 5 giá trị `SEED_PASSWORD_*` phải có ít nhất 12 ký tự; thiếu/ngắn thì script dừng trước khi sửa DB. Sửa file `.env.accounts` phải chạy lại seed mới áp dụng; không cần restart dịch vụ. Không dùng `prisma migrate dev`, reset database hoặc chạy Vitest trên DB deploy.
 
 Các image backend/worker/web/tools mang tag release, không đưa key vào build args/layers. Node 20 giữ đúng stack repo; cần kế hoạch nâng runtime riêng sau bài nộp. Docker CLI được đặt trong worker để gọi Docker Engine **của host** qua socket. Chỉ worker mount socket; container code SV không mount socket/host/env. Hạ tầng cần Linux cgroup v2.
 
@@ -172,10 +172,10 @@ Helper đọc từ stdin trong container maintenance, không cần thay image �
 
 ## 8. Bật model thật sau nghiệm thu offline
 
-Contract hiện yêu cầu Anthropic, dù package N2 có thêm adapter Gemini. Worker deploy chỉ nối Anthropic theo contract; không tự đổi provider. Cần key deploy riêng và model do N2 chốt, có budget phía provider. Azure credit không trả tiền Anthropic API.
+Worker dùng lại adapter Anthropic/Gemini đã có của checker. `MODEL_OFF=0` bật model; `CHECKER_PROVIDER=auto` (mặc định) chọn Gemini nếu chỉ có `GEMINI_API_KEY`, còn lại chọn Anthropic, giống checker CLI. Có thể chọn rõ `gemini` hoặc `anthropic`. Model override là tùy chọn, adapter giữ default hiện có; không thay thuật toán checker. Key chỉ nằm trong `deploy/.env.worker` của VM, không gửi vào chat. Có budget phía provider; Azure credit không trả phí provider model.
 
-1. Backup trước. Edit `deploy/.env.worker` trên VM: điền key deploy và tên model đã thống nhất; không gửi key cho assistant. Giữ file mode 600.
-2. Edit `.env`: `MODEL_OFF=0`, cap/timeout theo nhóm. Sampling seed và DB password giữ nguyên.
+1. Backup trước. Edit `deploy/.env.worker` trên VM: dùng `GEMINI_API_KEY`/`GEMINI_MODEL` cho Gemini hoặc `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` cho Anthropic. Model là tùy chọn; tự điền key, giữ file mode 600.
+2. Edit `deploy/.env`: `MODEL_OFF=0`, `CHECKER_PROVIDER=gemini` để chọn Gemini rõ ràng (hoặc để auto), cap/timeout theo nhóm. Sampling seed và DB password giữ nguyên.
 3. `sudo bash deploy/compose.sh up -d --force-recreate worker`.
 4. Nộp đúng một bài có semantic constraint và kiểm tra verdict + ModelCall requestId/token/cost. Lỗi/timeout phải thành UNSURE, không tự động trừ điểm như một kết luận chắc chắn. Không dùng script offline smoke khi bật model thật.
 

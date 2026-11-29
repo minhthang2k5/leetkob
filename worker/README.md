@@ -17,7 +17,7 @@ npm start -w @leetkob/worker
 
 Supply `DATABASE_URL`, `WORKER_SAMPLE_SEED` and `MODEL_OFF=1` in the worker process environment. The seed must stay stable across restarts to preserve the PASS review sample. `LAB_COST_CAP_USD` is optional (default 3 USD); agree the production amount with N2. The CLI does not load `backend/.env` automatically. Never supply these variables or model credentials to student containers.
 
-**Phase 5 integration (29 Nov 2026):** N2's real checker is now integrated. The CLI defaults to model-off: hard rules run against the C++ AST and semantic constraints become UNSURE. `MODEL_OFF=0` explicitly enables the real Anthropic adapter and requires `ANTHROPIC_API_KEY`; optional `ANTHROPIC_MODEL`, `CHECKER_TIMEOUT_MS` and `CHECKER_LAB_COST_CAP_USD` configure it. A key's presence alone never enables model calls. Other provider configuration is rejected by the deployment CLI to preserve the current Anthropic contract. Tests use injected adapters and never call a provider.
+**Phase 5 integration (29 Nov 2026):** the real checker is integrated. MODEL_OFF defaults to 1. With MODEL_OFF=0, CHECKER_PROVIDER supports anthropic, gemini or auto (default). Auto matches checker CLI: only GEMINI_API_KEY selects Gemini, otherwise Anthropic. Explicit provider wins. Provider keys/models are read only by the worker; optional model overrides use the existing adapters. Tests use injected adapters and never call a provider.
 
 Programmatic integration uses `new SubmissionStore(prisma)`, `createWorker(store, deps, options)` and `worker.run(abortSignal)`. `defaultDeps` uses the real sandbox/checker plus Docker attempt discovery/cleanup. Tests inject their checker explicitly; it is not a production fallback.
 

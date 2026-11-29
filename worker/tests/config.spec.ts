@@ -17,8 +17,8 @@ describe('deployment model configuration', () => {
     expect(() => workerModelOptions({ MODEL_OFF: 'false' })).toThrow('MODEL_OFF');
     expect(() => workerModelOptions({ MODEL_OFF: '0' })).toThrow('ANTHROPIC_API_KEY');
     expect(() =>
-      workerModelOptions({ MODEL_OFF: '0', CHECKER_PROVIDER: 'gemini' })
-    ).toThrow('contract');
+      workerModelOptions({ MODEL_OFF: '0', CHECKER_PROVIDER: 'unknown' })
+    ).toThrow('CHECKER_PROVIDER');
   });
   it('wires the injected adapter and configured limits without making a model call', () => {
     const judge = { judge: vi.fn() } as SemanticJudge;
@@ -44,5 +44,87 @@ describe('deployment model configuration', () => {
     expect(() => workerModelOptions({ CHECKER_LAB_COST_CAP_USD: '-1' })).toThrow('cap');
     expect(() => workerModelOptions({ CHECKER_LAB_COST_CAP_USD: 'NaN' })).toThrow('cap');
     expect(() => workerModelOptions({ CHECKER_TIMEOUT_MS: '0' })).toThrow('timeout');
+  });
+  it('keeps Gemini offline even when both provider keys are configured', () => {
+    const anthropic = vi.fn();
+    const gemini = vi.fn();
+    expect(
+      workerModelOptions(
+        {
+          CHECKER_PROVIDER: 'gemini',
+          GEMINI_API_KEY: 'test-only',
+          GEMINI_MODEL: 'fixture-model',
+          ANTHROPIC_API_KEY: 'other-test-only'
+        },
+        anthropic,
+        gemini
+      ).checkOptions?.modelOff
+    ).toBe(true);
+    expect(anthropic).not.toHaveBeenCalled();
+    expect(gemini).not.toHaveBeenCalled();
+  });
+  it('requires the selected Gemini key without falling back to Anthropic', () => {
+    const env = {
+      MODEL_OFF: '0',
+      CHECKER_PROVIDER: 'gemini',
+      ANTHROPIC_API_KEY: 'other-test-only'
+    };
+    expect(() => workerModelOptions(env)).toThrow('GEMINI_API_KEY');
+  });
+  it('matches CLI auto selection with only a Gemini key and leaves the model optional', () => {
+    const judge = { judge: vi.fn() } as SemanticJudge;
+    const anthropic = vi.fn();
+    const gemini = vi.fn(() => judge);
+    expect(
+      workerModelOptions(
+        { MODEL_OFF: '0', GEMINI_API_KEY: 'test-only' },
+        anthropic,
+        gemini
+      ).checkOptions?.judge
+    ).toBe(judge);
+    expect(gemini).toHaveBeenCalledWith('test-only', undefined);
+    expect(anthropic).not.toHaveBeenCalled();
+  });
+  it('matches CLI Anthropic preference in auto mode with both keys', () => {
+    const judge = { judge: vi.fn() } as SemanticJudge;
+    const anthropic = vi.fn(() => judge);
+    const gemini = vi.fn();
+    workerModelOptions(
+      {
+        MODEL_OFF: '0',
+        CHECKER_PROVIDER: 'auto',
+        ANTHROPIC_API_KEY: 'anthropic-test',
+        GEMINI_API_KEY: 'gemini-test'
+      },
+      anthropic,
+      gemini
+    );
+    expect(anthropic).toHaveBeenCalledOnce();
+    expect(gemini).not.toHaveBeenCalled();
+  });
+  it('selects only the configured Gemini factory and preserves limits', () => {
+    const judge = { judge: vi.fn() } as SemanticJudge;
+    const anthropic = vi.fn();
+    const gemini = vi.fn(() => judge);
+    const options = workerModelOptions(
+      {
+        MODEL_OFF: '0',
+        CHECKER_PROVIDER: 'gemini',
+        GEMINI_API_KEY: 'test-only',
+        GEMINI_MODEL: 'fixture-model',
+        ANTHROPIC_API_KEY: 'other-test-only',
+        CHECKER_LAB_COST_CAP_USD: '0.5',
+        CHECKER_TIMEOUT_MS: '5000'
+      },
+      anthropic,
+      gemini
+    );
+    expect(options).toEqual({
+      labCapUsd: 0.5,
+      checkOptions: { modelOff: false, timeoutMs: 5000, judge }
+    });
+    expect(gemini).toHaveBeenCalledWith('test-only', 'fixture-model');
+    expect(anthropic).not.toHaveBeenCalled();
+    expect(judge.judge).not.toHaveBeenCalled();
   });
 });
