@@ -63,5 +63,7 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM caddy:2-alpine AS web
+RUN mkdir -p /config/caddy /data/caddy && chown -R 10001:10001 /config /data
 COPY --from=frontend-build /frontend/dist /srv
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=644 deploy/Caddyfile /etc/caddy/Caddyfile
+USER 10001:10001

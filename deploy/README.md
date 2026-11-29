@@ -163,6 +163,18 @@ Các image backend/worker/web/tools mang tag release, không đưa key vào buil
 
 ## 6. Bật dịch vụ và HTTPS
 
+Web image chạy UID/GID `10001:10001`, drop toàn bộ capabilities. Sysctl `net.ipv4.ip_unprivileged_port_start=0` chỉ áp dụng trong network namespace của container web để Caddy bind cổng 80/443. Volume mới lấy quyền sở hữu từ image. Khi **nâng cấp deployment cũ đã chạy Caddy root**, dừng riêng web và chuyển quyền hai volume chứng chỉ/config trước khi bật image mới (giữ nguyên dữ liệu):
+
+```bash
+sudo bash deploy/compose.sh stop web
+sudo docker run --rm --network none --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --user 0:0 \
+  --mount type=volume,src=leetkob-prod_caddy_data,dst=/data \
+  --mount type=volume,src=leetkob-prod_caddy_config,dst=/config \
+  caddy:2-alpine chown -R 10001:10001 /data /config
+```
+
+Đây là helper quản trị volume Caddy, không phải sandbox sinh viên. Chỉ chạy khi hai volume có đúng tên trên (`sudo docker volume inspect leetkob-prod_caddy_data leetkob-prod_caddy_config`); nếu tên khác thì đối chiếu project Compose trước. Không chạy bước này cho database volume. VM đang chạy chưa được cập nhật chỉ bằng việc push PR.
+
 ```bash
 sudo bash deploy/compose.sh up -d --no-build backend worker web
 sudo bash deploy/compose.sh ps
