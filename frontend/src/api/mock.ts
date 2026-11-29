@@ -50,6 +50,7 @@ function fail(status: number, code: string, detail: string, instance: string): n
     UNAUTHORIZED: 'unauthorized',
     INVALID_CREDENTIALS: 'invalid-credentials',
     RESULTS_NOT_PUBLISHED: 'results-not-published',
+    SUBMISSION_NOT_FOUND: 'submission-not-found',
     FORBIDDEN: 'forbidden',
     LAB_NOT_FOUND: 'not-found',
     REVIEWS_PENDING: 'reviews-pending',
@@ -639,12 +640,13 @@ export function createMockApi(getToken: () => string | null): Api {
       const instance = `/v1/submissions/${submissionId}`;
       const u = currentUser(instance);
       const s = submissions.find((x) => x.id === submissionId);
-      if (!s) fail(404, 'LAB_NOT_FOUND', 'No such submission.', instance);
-      labFor(s.labId, u, instance);
-      if (u.role === 'STUDENT' && s.studentId !== u.id) {
-        fail(403, 'FORBIDDEN', 'This is another student’s submission.', instance);
+      // Contract B.5: another student's submission answers exactly like a missing one.
+      if (!s || (u.role === 'STUDENT' && s.studentId !== u.id)) {
+        fail(404, 'SUBMISSION_NOT_FOUND', 'No such submission.', instance);
       }
-      return delay(view(s, u.role !== 'STUDENT'), 120);
+      labFor(s.labId, u, instance);
+      // Contract B.5: the single submission carries its code; the list never does.
+      return delay({ ...view(s, u.role !== 'STUDENT'), code: s.code }, 120);
     },
 
     async getReviewQueue(labId) {

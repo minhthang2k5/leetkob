@@ -129,6 +129,22 @@ describe('mock API keeps the server rules the UI relies on', () => {
     expect(card.mine!.score).toBe(mine.score);
   });
 
+  it('gives a submission its code on its own route only; a peer gets 404', async () => {
+    const { lab } = await firstLabOf('sv.an');
+    const code = '#include <iostream>\nint main() { return 0; }\n';
+    const sent = await api.submit(lab.id, code);
+
+    const list = await api.listSubmissions(lab.id);
+    expect(list.every((s) => !('code' in s))).toBe(true);
+    expect((await api.getSubmission(sent.id)).code).toBe(code);
+
+    await as('sv.binh');
+    await expect(api.getSubmission(sent.id)).rejects.toMatchObject({
+      status: 404,
+      code: 'SUBMISSION_NOT_FOUND'
+    });
+  });
+
   it('cites evidence lines that exist in the submitted code', async () => {
     const { lab } = await firstLabOf('ta.a');
     const queue = await api.getReviewQueue(lab.id);

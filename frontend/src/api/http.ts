@@ -10,6 +10,7 @@ import type {
   ReviewDecision,
   ReviewQueue,
   Submission,
+  SubmissionDetail,
   User,
   Verdict
 } from './types';
@@ -75,7 +76,7 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
     listSubmissions: (labId) =>
       call<Submission[]>('GET', `/labs/${id(labId)}/submissions`),
     getSubmission: (submissionId) =>
-      call<Submission>('GET', `/submissions/${id(submissionId)}`),
+      call<SubmissionDetail>('GET', `/submissions/${id(submissionId)}`),
     getReviewQueue: (labId) =>
       call<ReviewQueue>('GET', `/labs/${id(labId)}/review-queue`),
     review: (verdictId, decision: ReviewDecision, note?: string) =>

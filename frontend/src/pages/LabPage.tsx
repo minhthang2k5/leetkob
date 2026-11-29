@@ -1,3 +1,4 @@
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
@@ -5,6 +6,7 @@ import type { Lab, Submission } from '../api';
 import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { SubmissionState } from '../components/Badges';
+import { SubmissionCode } from '../components/SubmissionCode';
 import { Icon, PageHead, Progress, StateBadge } from '../components/ui';
 import { formatTime } from '../lib/format';
 import { labState, pendingReviews } from '../lib/labState';
@@ -189,6 +191,7 @@ function StaffSubmissions({
   loading: boolean;
   error: unknown;
 }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="panel" aria-labelledby="subs-h">
       <div className="panel-head">
@@ -208,17 +211,41 @@ function StaffSubmissions({
                 <th scope="col">Sinh viên</th>
                 <th scope="col">Nộp lúc</th>
                 <th scope="col">Kết quả chấm</th>
+                <th scope="col">
+                  <span className="sr-only">Code</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {subs.map((s) => (
-                <tr key={s.id}>
-                  <th scope="row">{s.studentName ?? 'Ẩn danh'}</th>
-                  <td className="num">{formatTime(s.createdAt)}</td>
-                  <td>
-                    <SubmissionState s={s} />
-                  </td>
-                </tr>
+                <Fragment key={s.id}>
+                  <tr>
+                    <th scope="row">{s.studentName ?? 'Ẩn danh'}</th>
+                    <td className="num">{formatTime(s.createdAt)}</td>
+                    <td>
+                      <SubmissionState s={s} />
+                    </td>
+                    <td className="num-col">
+                      <button
+                        type="button"
+                        className="btn-link"
+                        aria-expanded={open === s.id}
+                        aria-controls={`code-${s.id}`}
+                        onClick={() => setOpen(open === s.id ? null : s.id)}
+                      >
+                        {open === s.id ? 'Ẩn code' : 'Xem code'}
+                        <span className="sr-only">: {s.studentName ?? 'bài nộp'}</span>
+                      </button>
+                    </td>
+                  </tr>
+                  {open === s.id && (
+                    <tr className="detail-row">
+                      <td colSpan={4} id={`code-${s.id}`}>
+                        <SubmissionCode submissionId={s.id} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
