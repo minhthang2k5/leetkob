@@ -4,7 +4,7 @@ directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 archive="$(realpath -- "${1:?Usage: bash deploy/restore-drill.sh archive.dump new_database_restore_test}")"
 target="${2:?A NEW database ending in _restore_test is required}"
 [[ "$target" =~ ^[a-z][a-z0-9_]*_restore_test$ ]] || { echo 'Unsafe restore target'; exit 1; }
-test -s "$archive"
+[[ -s "$archive" ]]
 cd "$directory"
 compose=(bash "$directory/compose.sh")
 # createdb refuses an existing database. This script never drops or replaces one.

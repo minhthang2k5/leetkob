@@ -4,7 +4,7 @@ Hướng dẫn ngày 29/11/2026 cho Azure for Students còn $100 credit. Mục t
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
 
-**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `0968e2019a86`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. [Hướng dẫn tự dùng demo](DEMO.md). Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
+**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `0968e2019a86`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
 
 ## Luồng deploy VM 4 GiB
 
@@ -186,6 +186,8 @@ sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance no
 
 Lệnh tạo một lab có tên `Deployment verification ...` qua API thật, thử 5 login, nộp bài, đợi worker/Docker chấm, kiểm tra luật cứng/UNSURE, tenant và privacy, publish bị chặn trước review, TA review rồi publish/replay. Nó không gọi model, không sửa/xóa dữ liệu sẵn có; lab nghiệm thu được giữ trong DB để xem lại. Chỉ chấp nhận thông báo PASS sau khi lệnh thật chạy xong.
 
+Các helper nghiệm thu gửi mật khẩu nên chỉ chấp nhận hai DNS Azure đã khai báo trong `verification-client.mjs`, hoặc các đích local cố định `http://localhost`, `http://localhost:8080`, `http://web`. Chúng chặn redirect và chỉ gọi các route API chứa UUID v4 hợp lệ. Khi đổi deployment hostname, phải review và cập nhật allowlist trước. Kiểm tra bảo vệ này offline bằng `node --test deploy/verification-client.test.mjs`; test dùng fetch mock, không đọc credentials hay gọi mạng.
+
 Mở browser cùng URL: login `ta.a` bằng password riêng → lớp `CSC13114-01` → tạo lab hoặc mở lab nghiệm thu → review queue. Login `sv.an` trong browser profile khác → nộp C++ hoàn chỉnh → thấy QUEUED/RUNNING/JUDGED. Trước publish SV không thấy verdict/deduction. TA review mọi VIOLATION/UNSURE/sampled PASS rồi publish.
 
 Kiểm tra restart: nộp một bài khác vào lab còn DRAFT, restart worker, xác nhận vẫn có một bộ verdict; restart stack, xác nhận tài khoản/lab còn nguyên. Không publish một lab khi vẫn còn job đang chấm: chính sách chặn QUEUED/RUNNING ở backend còn cần N0 chốt, không tự coi review count = 0 là đã xử lý hết hàng đợi.
@@ -195,16 +197,16 @@ Helper `deploy/restart-check.mjs` kiểm chứng bằng một bài merge sort đ
 ```bash
 sudo bash deploy/compose.sh stop worker
 sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
-  node --input-type=module - queue "https://$SITE_ADDRESS" < deploy/restart-check.mjs
+  node deploy/restart-check.mjs queue "https://$SITE_ADDRESS"
 # Ghi lại labId và submissionId vừa in; bài phải còn QUEUED khi worker dừng.
 sudo bash deploy/compose.sh up -d --no-build worker
 sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
-  node --input-type=module - verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID < deploy/restart-check.mjs
+  node deploy/restart-check.mjs verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID
 sudo bash deploy/compose.sh stop web backend worker postgres
 sudo bash deploy/compose.sh up -d --no-build --wait backend worker web
 # Xác minh lại đúng bài cũ sau khi stack khởi động lại, không tạo bài thay thế.
 sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
-  node --input-type=module - verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID < deploy/restart-check.mjs
+  node deploy/restart-check.mjs verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID
 ```
 
 Helper đọc từ stdin trong container maintenance, không cần thay image ứng dụng hoặc mount thư mục vào sandbox. Nếu bước queue gặp lỗi, bật lại worker trước khi chẩn đoán. Lab được giữ DRAFT để kiểm tra/review thủ công; helper không tự publish hoặc xóa dữ liệu. Smoke API và helper không thay thế việc người dùng tự mở giao diện demo.

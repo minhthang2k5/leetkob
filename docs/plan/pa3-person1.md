@@ -4,7 +4,7 @@ Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; b�
 
 Người 1 phụ trách sandbox, worker, bộ test bài nộp và bảo mật, đóng gói, deploy Azure, tag và video. Luồng cần hoàn thành là: bài nộp `QUEUED` → worker nhận bài → sandbox compile/chạy test → bài `ACCEPTED` được checker kiểm tra ràng buộc → lưu kết quả để TA review và publish.
 
-**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Local đạt 254 test root + 11 test frontend khi chuẩn bị phase 5. Release `0968e2019a86` đã build trên **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, East Asia** và chạy tại [URL demo](https://ctt5ttq.eastasia.cloudapp.azure.com). HTTPS, smoke thật model-off, giữ bài qua restart stack và backup/restore đều đạt; bản dump đã tải ra PC theo xác nhận của người dùng. Xem [bằng chứng](../../deploy/VERIFICATION.md), [hướng dẫn deploy](../../deploy/README.md) và [cách dùng demo](../../deploy/DEMO.md).
+**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Local đạt 254 test root + 11 test frontend khi chuẩn bị phase 5. Release `0968e2019a86` đã build trên **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, East Asia** và chạy tại [URL demo](https://ctt5ttq.eastasia.cloudapp.azure.com). HTTPS, smoke thật model-off, giữ bài qua restart stack và backup/restore đều đạt; bản dump đã tải ra PC theo xác nhận của người dùng. Xem [bằng chứng](../../deploy/VERIFICATION.md) và [hướng dẫn deploy](../../deploy/README.md).
 
 ## 1. Nền móng sử dụng và phạm vi công việc
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createVerificationClient } from "./verification-client.mjs";
 
 const base = process.argv[2]?.replace(/\/$/, "");
 if (!base || !/^https?:\/\//.test(base) || process.env.MODEL_OFF !== "1")
@@ -6,22 +7,7 @@ if (!base || !/^https?:\/\//.test(base) || process.env.MODEL_OFF !== "1")
     "Usage: MODEL_OFF=1 node deploy/smoke.mjs <base-url>; creates one dedicated verification lab.",
   );
 
-async function request(method, path, token, body) {
-  const response = await fetch(`${base}${path}`, {
-    method,
-    signal: AbortSignal.timeout(15000),
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  return {
-    status: response.status,
-    headers: response.headers,
-    body: await response.json(),
-  };
-}
+const request = createVerificationClient(base);
 
 function problem(response, status, code, slug, title, instance) {
   assert.equal(response.status, status);
@@ -151,5 +137,6 @@ const replay = await request("POST", publishPath, ta);
 assert.equal(replay.headers.get("idempotent-replayed"), "true");
 assert.equal(replay.body.publishedAt, published.body.publishedAt);
 console.log(
-  `PASS: five logins, API queue, real Docker judge, real hard rules, model-off guardrails, tenant/privacy checks, review and publish. Verification lab: ${lab}`,
+  "PASS: five logins, API queue, real Docker judge, real hard rules, model-off guardrails, tenant/privacy checks, review and publish.",
+  JSON.stringify({ lab }),
 );

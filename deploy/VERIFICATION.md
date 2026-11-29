@@ -66,7 +66,7 @@ Lỗi thao tác đã sửa: Compose không hỗ trợ `run --no-build`; dùng `r
 
 ## Phần còn lại
 
-- Người dùng tự mở GUI TA/SV theo `DEMO.md`; không tuyên bố đã chạy browser test public.
+- Người dùng tự mở GUI TA/SV; không tuyên bố đã chạy browser test public.
 - Chưa gọi Anthropic thật; `MODEL_OFF=1`, cần key deploy/model/cap do N2 chốt. Azure credit không thanh toán Anthropic.
 - N0 còn cần chốt chặn publish khi QUEUED/RUNNING; smoke chỉ publish khi đã JUDGED.
 - Chưa đo peak/tải nhiều người/CPU credit hoặc reboot/crash VM trên Azure; đã nghiệm thu restart dịch vụ. Giá Portal/resource group/thời gian demo chưa đối chiếu.

@@ -6,7 +6,7 @@ action="${1:-help}"
 app="$HOME/leetkob"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 compose() { sudo bash deploy/compose.sh "$@"; }
-plain_value() { sed -n "s/^$1=//p" deploy/.env; }
+plain_value() { local name="$1"; sed -n "s/^$name=//p" deploy/.env; }
 set_value() {
   local file="$1" name="$2" value="$3" line found=0 temp_file
   temp_file=$(mktemp "${file}.XXXXXX")

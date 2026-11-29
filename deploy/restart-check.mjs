@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createVerificationClient } from "./verification-client.mjs";
 
 const [mode, base, labId, submissionId] = process.argv.slice(2);
 assert.equal(process.env.MODEL_OFF, "1");
@@ -11,18 +12,7 @@ if (mode === "verify") {
   assert.match(submissionId ?? "", uuid);
 }
 
-async function request(method, path, token, body) {
-  const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
-    method,
-    signal: AbortSignal.timeout(15000),
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  return { status: response.status, body: await response.json() };
-}
+const request = createVerificationClient(base);
 
 async function login(username, variable) {
   assert.ok(process.env[variable], `Missing ${variable}`);
@@ -62,7 +52,7 @@ if (mode === "queue") {
     },
   );
   assert.equal(created.status, 201);
-  const code = `#include <iostream>
+  const code = String.raw`#include <iostream>
 #include <vector>
 void mergeSort(std::vector<int>& a, int left, int right) {
     if (right - left < 2) return;
@@ -89,7 +79,7 @@ int main() {
         if (i) std::cout << ' ';
         std::cout << values[i];
     }
-    std::cout << '\\n';
+    std::cout << '\n';
 }
 `;
   const submitted = await request(
