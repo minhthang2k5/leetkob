@@ -17,7 +17,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | Repository (public) | https://github.com/minhthang2k5/leetkob |
 | Deployment | https://ctt5.japaneast.cloudapp.azure.com |
 | CI run of the `pa3` tag (sandbox attacks included) | _TODO: paste the run URL after pushing the tag_ |
-| Video of the criterion 1 flow (≤ 5 min) | https://www.youtube.com/watch?v=CXxsZUqEc40 — recorded on a local run, not on the deployment (see Known gaps) |
+| Video of the criterion 1 flow (≤ 5 min) | https://www.youtube.com/watch?v=CXxsZUqEc40 — the demo was recorded on a local run of the same release; the product is deployed at the URL above and the same flow was checked there through the UI |
 | Committed dev-set run | [`eval/runs/2026-11-29/`](eval/runs/2026-11-29/) |
 | API contract | [`docs/contract/pa3-interfaces.md`](docs/contract/pa3-interfaces.md) (PA#2 publish endpoint: [`docs/contract/publish.md`](docs/contract/publish.md)) |
 | Self-assessment | [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md) |
@@ -123,6 +123,6 @@ The worker starts one sandbox container per compile and per test, so it needs th
 
 ## Known gaps
 
-- The video was recorded on a local run of the same code, not on the deployment; there was no time to record it again. The team lead walked the whole flow above through the UI on the deployment on 2026-11-29; an earlier API run of it is in [`deploy/VERIFICATION.md`](deploy/VERIFICATION.md).
+- The demo video was recorded on a local run of the same release, while the product is deployed. The team lead walked the whole flow above through the UI on the deployment on 2026-11-29; an earlier API run of it is in [`deploy/VERIFICATION.md`](deploy/VERIFICATION.md).
 - Publish does not yet refuse while a submission of the lab is still QUEUED or RUNNING. It refuses only while a required review is open.
 - The worker integration test `reclaims only orphan attempt containers and preserves a live attempt` sometimes fails on a busy local Docker host. It passes in the CI run of the `pa3` tag and is not loosened.
