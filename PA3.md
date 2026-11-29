@@ -17,7 +17,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | Repository (public) | https://github.com/minhthang2k5/leetkob |
 | Deployment | https://ctt5.japaneast.cloudapp.azure.com |
 | CI run of the `pa3` tag (sandbox attacks included) | _TODO: paste the run URL after pushing the tag_ |
-| Video of the criterion 1 flow on the deployment (≤ 5 min) | _TODO: paste the video URL_ |
+| Video of the criterion 1 flow (≤ 5 min) | https://www.youtube.com/watch?v=CXxsZUqEc40 — recorded on a local run, not on the deployment (see Known gaps) |
 | Committed dev-set run | [`eval/runs/2026-11-29/`](eval/runs/2026-11-29/) |
 | API contract | [`docs/contract/pa3-interfaces.md`](docs/contract/pa3-interfaces.md) (PA#2 publish endpoint: [`docs/contract/publish.md`](docs/contract/publish.md)) |
 | Self-assessment | [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md) |
@@ -123,6 +123,7 @@ The worker starts one sandbox container per compile and per test, so it needs th
 
 ## Known gaps
 
+- The video was recorded on a local run of the same code, not on the deployment; there was no time to record it again. The flow on the deployment is the one in "The criterion 1 flow" above, and an API run of it is in [`deploy/VERIFICATION.md`](deploy/VERIFICATION.md).
 - The deployment must run the release that contains PR #17 (scores for students and TAs) and PR #18. Redeploy before grading.
 - Publish does not yet refuse while a submission of the lab is still QUEUED or RUNNING. It refuses only while a required review is open.
 - The worker integration test `reclaims only orphan attempt containers and preserves a live attempt` sometimes fails on a busy Docker host. It is not loosened.
