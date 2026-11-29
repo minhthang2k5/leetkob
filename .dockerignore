@@ -1,0 +1,17 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.log
+**/backups
+**/*.dump
+.aws
+.agents
+.codex
+eval
+tmp
+temp
+PHAN_CONG_PA3.md

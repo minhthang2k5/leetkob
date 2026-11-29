@@ -5,6 +5,7 @@ CSC13114 · PA#2 LeeTKOB · Team AI Log
 Team: Trần Vũ Quang (23120346), Trịnh Hồ Minh Thắng (23120354), Võ Hữu Thắng (23120355)
 
 ## 2026-11-08 — Team planning and role breakdown (PA#2)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: analyze `PA2_TEAM_PLAN (1).md`, explain the scope, requirements, and break down tasks for a 3-person team.  
 Kept: the sequential handover workflow (Package 0 through Package 4) to eliminate constant cross-team blocking.  
@@ -12,6 +13,7 @@ Changed: clarified responsibility boundaries so that N2 implements both unit and
 Rejected: parallel work division originally conceived in earlier drafts; rejected because contract ambiguities would cause N2 and N1 to write conflicting code and CI gates simultaneously.
 
 ## 2026-11-09 — Drafting API contract and test specifications (PA#2 N3 Package 1)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: draft `docs/contract/publish.md` and `docs/contract/publish-test-cases.md` from the project brief, rubric, and IA#3 `CONTRACT.md` template.  
 Kept: 5-section layout from IA#3, RFC 9457 Problem Details format with `application/problem+json`, and domain constraints for the LeeTKOB Human Gate (100% violation, 100% unsure, 10% sampled pass).  
@@ -19,6 +21,7 @@ Changed: initial draft followed `CONTRACT.md` in requiring an `Idempotency-Key` 
 Rejected: generic error responses (`{ "error": "message" }`) and generic authorization ("authenticated"); replaced with strict tenancy ownership rules (TA assigned to the class).
 
 ## 2026-11-09 — Subagent review and security architecture audit
+
 Tool: Antigravity (Research Subagent).  
 Asked for: audit `docs/contract/publish.md` and `docs/contract/publish-test-cases.md` against the rubric and lecture slides.  
 Kept: confirmation that the contract achieves the highest rubric band (21–25 pts) and covers the necessary deliberate break scenarios.  
@@ -26,6 +29,7 @@ Changed: in the contract's processing order, Resource Existence (`404`) was init
 Rejected: initial 13 test cases lacked an extensibility test; added `CT-14` to explicitly test that unexpected request bodies are ignored without corrupting server state.
 
 ## 2026-11-09 — Backend Implementation and Contract Test Suite (PA#2 N2 Package 2)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: create `ROADMAP.md`, folder structure isolated in `backend/`, Express + TypeScript backend, Prisma schema & seed data, RFC 9457 Problem Details middlewares, core `POST /v1/labs/:labId/publish` endpoint, and full 14 contract tests in Vitest + Supertest.  
 Kept: `backend/` isolation, strict processing order enforcing role security before database lookup, atomic publication inside `prisma.$transaction`, and explicit verification of `Idempotent-Replayed: true` header.  
@@ -33,6 +37,7 @@ Changed: moved `compose.yaml` into `backend/` directory as requested by N2; stru
 Rejected: combining dev and test databases into one schema; separated environment URLs in `.env.example` to ensure test runs never purge local development data.
 
 ## 2026-11-11 — Team lead (N1): audit of the repository against the brief, rubric and plan
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: compare the repository with the brief, the rubric, `requirement.txt` and `PA2_TEAM_PLAN.md`, and say what the packages of N2 and N3 still lacked.
 Kept: the finding that the repo had no CI, `AGENTS.md`, branch protection, `PA2.md` or self-assessment, and that the contract and backend structure were sound.
@@ -40,6 +45,7 @@ Changed: the assistant ran the four checks on a fresh clone instead of trusting 
 Rejected: the handover's claim "14/14 tests green". With the database up the real result was 13/14 (CT-07 failed); the claim was not repeated anywhere.
 
 ## 2026-11-11 — Team lead (N1): fixes to the backend and test package (N2)
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: fix the problems found in the audit, one commit per kind of change.
 Kept: the 14 contract tests, the problem-details helpers and the route structure; fixes went in as separate commits (`f7985fc`, `20603d2`, `b681c49`, `56e078f`, `47ceb68`, `6dde8bc`).
@@ -47,6 +53,7 @@ Changed: (a) CT-07 sent an id that is not a UUID v4, so the API correctly answer
 Rejected: changing the test and the code in one commit to turn CT-07 green; leaving the validator at v1-5 and loosening the contract instead.
 
 ## 2026-11-11 — Team lead (N1): contract check against the IA#3 `CONTRACT.md`
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: compare `docs/contract/publish.md` with the IA#3 template and look for gaps.
 Kept: the five-section layout of the contract; the template's rule that every `/v1` error is problem details.
@@ -54,6 +61,7 @@ Changed: the assistant probed the running app and found a malformed JSON body ga
 Rejected: answering a malformed body with 400 `invalid-json` (the endpoint takes no body, so the body parser was removed instead).
 
 ## 2026-11-11 — Team lead (N1): `AGENTS.md` and the CI workflow
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: write the rules file with the three permission tiers and a workflow with the same four commands as local.
 Kept: one job per check so each is its own required check; the table in `AGENTS.md` linking six rules to commits that really happened.
@@ -61,6 +69,7 @@ Changed: the first CI run on PR #1 failed the SonarCloud quality gate (rules S65
 Rejected: making SonarCloud a required check (an outside tool unrelated to the contract could block the merge); writing the admin-may-publish rule as "confirmed by the product owners" (it is the team lead's decision; the contract says so).
 
 ## 2026-11-11 — Team lead (N1): branch protection and the red-to-green evidence
+
 Tool: Claude Code (Claude Sonnet 5.5) for checking and for the evidence PR; the ruleset itself was set up by the team lead in the GitHub settings.
 Asked for: review the ruleset screenshots and build one deliberate contract break.
 Kept: the four required checks, 1 approval, empty bypass list, blocked force-push; the API record in `docs/evidence/main-protection-ruleset.json`.
@@ -68,6 +77,7 @@ Changed: the first ruleset screenshots showed enforcement Disabled and 0 targets
 Rejected: merging PR #2 (it was closed unmerged); presenting the blocked PR as blocked by the red check alone (it also lacked its approval; `PA2.md` says both).
 
 ## 2026-11-11 — Team lead (N1): `PA2.md`, self-assessment and this log
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: write `PA2.md` and `SELF_ASSESSMENT_REPORT.md`, then raise the score where the rubric's top band is met.
 Kept: scores tied to a file, commit, PR or run; the "what we did not manage" section.
@@ -76,6 +86,7 @@ Rejected: scoring 100 (an old template in the git history claimed 100 while bran
 Note: commits made with the assistant up to PR #2 carry a `Co-Authored-By: Claude` trailer; from the evidence PR onward the team lead asked for it to be left out. AI use is recorded here.
 
 ## 2026-11-11 — Team lead (N1): value-free `.env.example`
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: raise criterion 2 by making `.env.example` list every variable without values, without breaking a fresh clone.
 Kept: the four variable names and the dev/test database split.
@@ -114,3 +125,113 @@ Tool: Codex.
 Found: on fix commit 1be1ac7 SonarCloud passed with zero open vulnerabilities and seven CI jobs passed, but root test failed when shutdown waited for the first-inserted submission to become RUNNING. PostgreSQL can give consecutive inserts equal millisecond timestamps; the queue legitimately orders those ties by UUID, so it can claim the second insert instead. A diagnostic against the guarded test DB reproduced this using equal timestamps and reversed UUID order, then removed its own fixtures.
 Changed: the user explicitly approved clarifying createdAt/id ordering in contract commit 9617d65 on PR #10. Only after that commit, two queue fixtures requiring an older first job explicitly set its createdAt earlier. The fixture correction has its own commit, without implementation changes, assertion removal or timeout changes. No rule, test, check or label was loosened.
 Verified locally: 27/27 queue/sampling/wiring tests passed, plus worker lint, format:check and typecheck. Full remote CI is rerun on the new head before reporting completion.
+
+## 2026-11-29 — Người 1: phase 5 deployment preparation
+
+Tool: Codex.
+Asked for: execute phase 5 and guide Azure deployment step by step. The user has Students $100 credit, initially no VM; after comparing available sizes they selected a 2 vCPU/1 GiB Ubuntu 22.04 VM in Australia at the Portal's $8.69/month price for a short demo.
+Found: PR #11 was merged into the contract branch, so origin/main still had sandbox/worker placeholders. Created codex/pa3-azure-deploy from main 8815b4a and merged the already reviewed prerequisite branch 417b92a locally, preserving N2's new checker and lockfile dependencies.
+Changed: production images/Compose/Caddy, private DB network, worker-only Docker socket, generated ignored credentials, account seed, smoke, backup/isolated restore drill, Ubuntu bootstrap and a small-memory profile with prebuilt image export. Worker now connects the real checker and explicit Anthropic opt-in; default model-off never constructs a provider adapter. No dependency upgrade, schema/backend/checker/CI/eval modification or production fake fallback.
+Verified locally: root lint/format/typecheck and 254 tests passed; frontend checks/build and 11 tests passed; dev-set SHA prefixes matched. Linux images built, official migrations and 5 account seed succeeded. Real HTTP→Postgres→Docker→real checker model-off→review/publish smoke passed on default and small-memory configurations; restore drills returned 5 users/1 then 2 submissions in new databases. See deploy/VERIFICATION.md for environment, limitations and exact scope.
+Not claimed: Azure VM/public HTTPS, real provider calls, peak memory on 1 GiB, remote CI, tag or video. No Azure resource was created by the assistant; waiting for the VM's public IP/FQDN and SSH details. No key/password is in git or logs. A temporary local Compose tmpfs quoting error was fixed without loosening tests or sandbox isolation.
+
+## 2026-11-29 — Người 1: Azure bootstrap and Windows SSH key permissions
+
+Tool: Codex.
+Asked for: continue the authorized phase 5 deployment after the user created the VM and encountered OpenSSH's private-key permissions error.
+Changed: removed broad inherited permissions on the single named private-key file, retaining access for its current owner without reading or logging the key. SSH then succeeded with strict host-key checking. Uploaded the committed source and prebuilt Linux image bundle, verified their SHA-256 hashes remotely, installed Docker Engine 29.10.1 / Compose v5.8.1 and enabled 2 GiB host swap; cgroup v2 confirmed. Student sandbox limits were not changed.
+Observed: VM is Ubuntu 22.04.5 LTS x86-64 with about 891 MiB RAM. Docker load reported backend/worker/web loaded and remains in progress; subsequent diagnostic SSH connections timed out, so no app startup or database migration was attempted. Waiting for the real Azure DNS FQDN and responsive SSH before HTTPS and application setup. The originally selected Australia East region was blocked by subscription policy; the successful VM's actual region/SKU are not yet confirmed.
+Not claimed: completed image import, application health, public HTTPS, cloud E2E, backup/restore or real provider calls. No cloud secret or key contents were logged or committed.
+
+## 2026-11-29 — Người 1: chuyển plan sang VM 4 GiB
+
+Tool: Codex.
+Asked for: update the deployment plan after the user created a 4 GiB VM, then wait for its connection details; stop using the 1 GiB approach.
+Changed: the plan and deployment guide now use production Compose with DEPLOY_SMALL=0 and sequential Docker builds on the VM. The small-memory override, mandatory host swap and PC image-bundle transfer are no longer in the active procedure. Added the required VM/SSH/DNS/pricing inputs and ordered HTTPS, model-off E2E, resource measurement, restart/recovery and backup/restore acceptance steps. Sandbox limits and the one-worker starting configuration stay the same.
+Evidence: kept observations from the 1 GiB attempt as explicitly historical, without treating them as verification of the 4 GiB VM. No SSH, deployment, cloud resource change, code/contract/schema change or new test run was performed for this documentation update. Actual SKU, CPU, region, OS, architecture, price and connection details remain pending from the user.
+
+## 2026-11-29 — Người 1: nhận thông tin VM 4 GiB
+
+Tool: Codex.
+Asked for: continue the authorized deployment using the new VM and the replaced key at the existing local path.
+Observed: the user's Portal screenshot identifies B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64 and its new public IP/FQDN. DNS A resolves to the supplied IP; port 22 returns an Ubuntu OpenSSH banner. The replacement key inherited broad permissions again, so ACL was restricted to the current owner on that one file without reading its contents.
+Prepared: synchronized the plan, guide and verification status for production Compose and sequential builds. Strict SSH checking refused the first connection because the new host is not in known_hosts; requested the public ED25519 fingerprint from Azure Run Command for independent comparison before authentication. No host key was blindly accepted, no application credentials were created and no cloud state was changed at this point.
+
+## 2026-11-29 — Người 1: deploy và nghiệm thu VM 4 GiB
+
+Tool: Codex.
+Authorization: the user verified the new VM's ED25519 fingerprint through Azure Run Command; deployment was already requested. Saved only that verified host key, then kept strict checking. The user separately approved copying the named DB dump to the named gitignored PC path after automatic approval review initially rejected the export; no workaround or export occurred before that confirmation.
+Changed: uploaded verified source release 809e7365b6b0, installed official Docker/Compose on Ubuntu 24.04 x64 in East Asia, sequentially built production images, generated VM-only credentials, applied four official migrations and seeded five accounts. Started Caddy/backend/worker/Postgres with production Compose, model-off and unchanged sandbox isolation/limits. Added a restart acceptance helper using a complete recursive merge-sort submission and five realistic inputs, plus instructions for the user to try the GUI themselves.
+Verified on Azure: public frontend/health 200 and HTTP→HTTPS 308 with TLS validation; full HTTPS smoke passed five logins, queue/Docker/real checker/tenant/privacy/review/publish/replay. Worker stopped→API QUEUED→worker started→ACCEPTED 5/5; after a full service-stack restart the same submission/verdicts remained. DB read-only checks: five users, two submissions, four unique verdicts, each submission one attempt, zero ModelCall. Backup restored into a new _restore_test database with five users/two submissions. Authorized PC copy matched SHA-256 and received owner-only ACL; daily root backup cron installed at 02:15 UTC, retaining seven. All four service containers were running, OOMKilled false/RestartCount zero at the last check.
+Corrected: Compose run does not support --no-build; maintenance commands now use --pull never with prebuilt images. The first command stopped before migration. Windows curl had a local Schannel/LSA error; public HTTPS was verified with Node fetch without disabling certificate checks. No test/fixture/timeout/label was loosened, no dependency/schema/contract/backend/checker/eval change or real provider call was made.
+Limits: snapshots are not a multi-user or peak-memory benchmark. No GUI automation, VM reboot/crash drill, app rollback to an earlier production release, first scheduled cron firing, remote phase-5 CI, push/PR/tag/video or model-enabled acceptance is claimed. N0 still owns the policy for publishing with queued/running submissions. See deploy/VERIFICATION.md and the updated plan.
+
+## 2026-11-29 — Người 1: reuse Gemini adapter from main
+
+User approved Gemini provider support, then clarified that the worker should simply reuse the checker. Fetched origin/main 8815b4a and verified it is an ancestor of this branch; checker has no diff from main, including its Gemini adapter and key configuration. Main still specified Anthropic in the contract and AGENTS.md; contract changes 5170ed5/e2fc653 precede tests and implementation.
+Worker now constructs the existing GeminiJudge and passes it to checkSubmission. Provider auto matches checker CLI (only Gemini key selects Gemini; otherwise Anthropic); explicit selection wins, and optional models retain adapter defaults. MODEL_OFF still defaults to 1. No checker code, dependency, schema or CI was changed. Added provider-selection tests and a complete Fibonacci submission flowing through worker options, real checker and real Gemini adapter with only HTTP mocked; confirms comment removal, hard-rule exclusion from model input, one call, logs and cost-cap suppression. Ten worker tests and ten checker regression tests passed; worker lint/typecheck passed. Existing user-edited password guidance is included. No live model call or auto-deploy pipeline is claimed.
+
+## 2026-11-29 — Người 1: hội thoại về deploy và lỗi Gemini
+
+Tool: Codex, cùng cuộc trò chuyện đã tạo các mục Người 1 ở trên.
+Format: bổ sung tiếp nối lịch sử theo thứ tự trao đổi. Các câu User được trích từ hội thoại; phản hồi Assistant và log dài được tóm tắt, không phải transcript nguyên văn toàn bộ. API key, password, token đăng nhập và nội dung private key được lược bỏ. Các trạng thái ở mục cũ phản ánh thời điểm cũ, không được sửa thành kết quả biết sau.
+
+User: “sửa trên VM là sao?? không phải push lên main thì trên đó mới đổi à?”; “vậy thành viên khác đưa lên làm sao mà VM biết mà build?”
+Assistant (tóm tắt): giải thích repo có CI kiểm tra nhưng chưa có CD. Deployment đang được thực hiện bằng git archive của commit local, SCP và Docker build trên server; push/merge không tự đổi runtime. Không tạo CI/CD mới trong lượt trao đổi này.
+
+User: “đây là gemini key, gắn vào và báo cho tôi để tôi lên chạy thử”.
+Assistant (tóm tắt): nhận key do người dùng cung cấp, ghi trực tiếp qua phiên SSH nhập ẩn vào secret file mode 600, bật MODEL_OFF=0 và CHECKER_PROVIDER=gemini, recreate worker. Giá trị key đã được loại khỏi AI-LOG. Kiểm tra adapter khởi tạo được chưa chứng minh API gọi thành công.
+
+User: “Duyệt cây theo preorder, output in ra mảng chứa các phần tử của cây theo thứ tự preorder / Tạo test”; “thêm ràng buộc nữa, bài này tôi muốn giải bằng đệ quy.”; “tạo bài nộp chuẩn cho sinh viên”.
+Assistant (tóm tắt): đề xuất format cây bằng chỉ số con trái/phải, các test cân bằng/lệch/âm/trùng và lời giải C++ hoàn chỉnh dùng hàm preorder đệ quy, lưu kết quả vào vector. Ràng buộc đệ quy thuộc semantic, không chỉ dò tên hàm. Bộ đề ban đầu chưa được coi là đã chạy nghiệm thu; lần live acceptance cuối sử dụng lab riêng có giới hạn rõ ràng và 6 test.
+
+User: gửi log “HTTP 404” và báo cả hai review là API error.
+Assistant (tóm tắt): đọc cấu hình phát hiện GEMINI_MODEL là chuỗi rỗng, trong khi adapter dùng nullish coalescing nên không lấy model mặc định. API metadata còn trả FAILED_PRECONDITION với thông báo vùng truy cập không được hỗ trợ. Sửa lại nhận định trước đó rằng để trống tên model vẫn lấy default; hướng dẫn dùng model cụ thể và chọn region được hỗ trợ. Không sửa checker của Người 2 để né lỗi.
+
+User: “japan gemini có hỗ trợ không? australia với singapore không nằm trong gói student”.
+Assistant (tóm tắt): đối chiếu danh sách Google và xác nhận Japan được hỗ trợ. Người dùng tự tạo VM tại Japan East, cung cấp Portal screenshot: leetkob-vm-2, Standard B2ls v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, public IP 20.89.18.85 và DNS ctt5.japaneast.cloudapp.azure.com.
+
+## 2026-11-29 — Người 1: hội thoại tạo script và sửa lỗi deploy Japan
+
+User: “bạn nên tạo script để chạy các phần này, bạn không chạy nó (tốn token). Bên trên là cấu hình của vm2”.
+Assistant (tóm tắt): tạo deploy/upload-vm2.ps1 và deploy/vm2.sh. PowerShell đóng gói HEAD, SCP và kiểm tra checksum; Bash chia thành prepare, start-new, gemini và status. Chỉ kiểm tra cú pháp, không tự chạy deploy. Người dùng chạy các bước trên server và gửi output. Không cài thêm dependency hoặc sửa schema.
+
+User: gửi lỗi OpenSSH “UNPROTECTED PRIVATE KEY FILE”; sau đó hỏi “sao nó chạy lâu qáu vậy tôi có cần verify VM2 host gì không?”.
+Assistant (tóm tắt): đưa lệnh ACL cho đúng file key, chỉ current owner được đọc. Log SSH sau đó xác nhận publickey authentication, host key khớp known_hosts, SSH_OK và exit status 0. Không coi việc khớp known_hosts là bằng chứng đã đối chiếu độc lập qua Azure. Không đọc hoặc ghi nội dung private key vào log này.
+
+User: gửi PREPARE_OK và hỏi đã xong chưa; tiếp đó nói “không cần chuyển có gì ở trên đó đâu mà chuyển, chỉ cần account users thôi.”
+Assistant (tóm tắt): phân biệt build với startup; theo lựa chọn người dùng, hướng dẫn start-new tạo database mới và seed lại năm tài khoản. Không chuyển dữ liệu lab cũ. Các tài khoản mới có mật khẩu riêng trong .env.accounts.
+
+User: gửi lỗi maintenance “EACCES: permission denied, open '/app/package.json'”.
+Assistant (tóm tắt): nhận lỗi từ helper do giải nén dưới umask 077 khiến Docker COPY giữ quyền source quá chặt đối với user node. Sửa extraction dùng umask 022, giữ secrets mode 600, thêm repair-source kiểm tra SHA-256 archive trước khi khôi phục source và NON_ROOT_READ_OK sau build. Người dùng cập nhật helper, build lại và chạy thành công migration/account seed/startup. Không đổi container ứng dụng sang root, không chmod 777 hoặc xóa DB volume.
+
+User: “tôi đã đổi mật khẩu rồi mà sao vẫn không vào được, kiểm tra”.
+Assistant (tóm tắt): so sánh password cấu hình với hash DB ngay trên server, chỉ in boolean; cả năm giá trị đủ 12 ký tự nhưng chưa khớp. Chỉ sửa .env.accounts chưa áp dụng password mới vào DB; hướng dẫn chạy official account seed. Lần nghiệm thu sau đã xác nhận cả năm login thành công, không ghi password/token vào log.
+
+## 2026-11-29 — Người 1: hội thoại phạm vi PR và SonarCloud
+
+User: “giờ tôi cần push những gì lên??”; hỏi hai file .ps1/.sh làm gì; sau đó “push 3 file đó lên đi, tạo PR luôn”.
+Assistant (tóm tắt): commit 7438b73 chứa README và hai helper, push nhánh codex/pa3-azure-deploy, mở PR #15 vào main. Giữ PHAN_CONG_PA3.md untracked.
+
+User: “tôi đã đóng PR lại, tại sao lại nhiều file đến như vậy, còn có cả filde DEMO?? Nói gọn lại cho tôi phần deploy vừa rồi đã tạo ra những gì, cho tôi coi status”.
+Assistant (tóm tắt): kiểm tra và sửa thông tin đã báo thiếu: commit mới có ba file nhưng PR so với main có 112 file, 5811 additions/118 deletions, vì nhánh còn mang các commit sandbox/worker/deploy chưa có trên main. deploy/DEMO.md là tài liệu từ lượt deploy trước. Không diễn đạt PR là chỉ chứa ba file; không tự reset hoặc viết lại lịch sử để che phạm vi.
+
+User: “tôi đã mở PR lại, bạn hãy xóa file demo và kiểm tra sonarqueu error để ĩ”.
+Assistant (tóm tắt): xóa deploy/DEMO.md và các tham chiếu. Đọc Sonar API xác nhận gate security đỏ do request nhận URL tùy ý và image Caddy chạy root. Thêm verification client với đích cố định, route UUID v4, chặn redirect và chỉ cho HTTP ở loopback; hai script nghiệm thu dùng chung client. Tách provider resolution để giảm complexity, sửa các cảnh báo shell đơn giản, Caddy chạy UID/GID 10001, drop ALL capabilities và sysctl trong namespace web để bind 80/443. Giữ các vòng lặp cần tuần tự, không tắt Sonar hoặc bỏ check. Helper quản trị quyền volume chỉ được ghi hướng dẫn, không chạy trên deployment.
+
+Verified: 4 test request bảo vệ dùng fetch mock, 10 test worker config/Gemini, lint/typecheck/format và syntax checks liên quan đều đạt. Image Caddy non-root build local; container tạm chạy UID/GID 10001, frontend HTTP 200 và đã gỡ sau kiểm tra. Commit cuối 232c0e7; CI run 46230998397 có cả tám job CI đạt, SonarCloud PASS/Quality Gate OK (tổng chín checks). Không tuyên bố mọi code smell đều đã xử lý. Không merge, tạo tag hoặc deploy bản sửa Caddy lên server.
+
+## 2026-11-29 — Người 1: hội thoại chốt nghiệm thu live và tài liệu
+
+User: “Tổng hợp lại công việc, tôi còn công việc gì nữa là sẽ xong task này”.
+Assistant (tóm tắt): đối chiếu PHAN_CONG_PA3.md và plan; sandbox/worker/deploy đã có, còn nghiệm thu model thật, tài liệu nộp, tag pa3/CI trên tag và video tối đa năm phút. Nêu rõ giới hạn chứng cứ và không giao phần eval của Người 2 thành công việc của Người 1.
+
+User: “không cần nhắc đến vấn đề VM1 làm gì. Việc 1 và 2 không quan tầm. Việc 3 bạn có thể làm được không. Và việc 4 thì cần làm gì?”
+Assistant (tóm tắt): tập trung nghiệm thu API thật trên Japan và giải thích công việc tài liệu/tag; không yêu cầu người dùng xác nhận lại các bước đã cho phép. Tạo một lab preorder riêng qua API với cây rỗng, một nút, cân bằng, lệch trái/phải và âm/trùng. Source C++ dùng đệ quy và không có danh tính SV hoặc comment gửi tới checker. Không dùng unit/contract test hoặc dev set để gọi model thật.
+
+Verified live: 5 account logins 200; create lab 201; submit 202/QUEUED; sandbox JUDGED/ACCEPTED 6/6; C1 PASS/HARD_RULE và C2 PASS/MODEL. Đúng một ModelCall Gemini OK, model gemini-2.5-flash, request ID rcALa92YG9by2roP8vu3wAM, input 722 token, output 114 token, 3707 ms, costUsd adapter ghi nhận 0.0005016. TA lớp khác và SV publish bị 403 problem details; SV không thấy hidden tests, verdict/deduction trước publish. TA confirm hai verdict, pendingCount=0; publish/replay giữ nguyên publishedAt; SV đọc được lab PUBLISHED và submission ACCEPTED. Lần này không có review bắt buộc từ hai PASS nên không kiểm chứng lại nhánh 409 trước review. Đây là E2E API, không phải browser automation hoặc eval run.
+
+Evidence: lab 7919dca0-a688-40ec-a5ff-dca6aa59053b, submission 3c453647-8e81-4ac2-b86a-f0c384525951, application release dcb650adf071. Lab và kết quả được giữ trên bản deploy. Key chỉ ở worker; script nghiệm thu đọc credential riêng trong maintenance, không in token/password/prompt hoặc thay dữ liệu lab có sẵn.
+
+User: “cập nhật các tài liệu phần 1 đi. AI-LOG sẽ là lịch sử trò chuyện trong converse này, tôi đã từng cập nhật một vài hội thoại trong chat này trong AI-LOG rồi đấy.”
+Assistant (tóm tắt): cập nhật deploy/README.md, deploy/VERIFICATION.md và docs/plan/pa3-person1.md theo kết quả thật, URL/cấu hình hiện tại và phần chưa nghiệm thu. Bổ sung tiếp nối các trao đổi vào AI-LOG, giữ nguyên entry cũ, không sao chép secret trong hội thoại. Không tự đánh dấu tag, video, GUI, benchmark hoặc các drill vận hành chưa chạy là đã hoàn thành. Lượt cập nhật này chỉ thay tài liệu, không triển khai hoặc tạo thêm lời gọi model.

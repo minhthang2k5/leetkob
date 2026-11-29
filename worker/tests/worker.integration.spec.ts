@@ -9,6 +9,7 @@ import {
   vi
 } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+import { checkSubmission } from '@leetkob/checker';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
@@ -130,6 +131,39 @@ async function request(method: string, path: string, token: string, body?: unkno
 }
 
 describe('worker with real processes, Docker and API', () => {
+  it('persists real checker hard rules and model-off guardrails after real judging', async () => {
+    const fixture = await graph(db);
+    const semantic = await db.constraint.create({
+      data: {
+        labId: fixture.lab.id,
+        code: 'C2',
+        text: 'Implement recursive merge sort.',
+        deduction: 5,
+        kind: 'SEMANTIC'
+      }
+    });
+    const row = await submission(db, fixture, source);
+    const worker = createWorker(
+      store,
+      { judge, checkSubmission },
+      { seed: 'fixture', checkOptions: { modelOff: true } }
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    const saved = await db.submission.findUniqueOrThrow({
+      where: { id: row.id },
+      include: { verdicts: true, modelCalls: true }
+    });
+    expect(saved).toMatchObject({ status: 'JUDGED', result: 'ACCEPTED' });
+    expect(
+      saved.verdicts.find((v) => v.constraintId === fixture.lab.constraints[0].id)
+    ).toMatchObject({ verdict: 'VIOLATION', source: 'HARD_RULE' });
+    expect(saved.verdicts.find((v) => v.constraintId === semantic.id)).toMatchObject({
+      verdict: 'UNSURE',
+      source: 'GUARDRAIL',
+      reason: 'model off'
+    });
+    expect(saved.modelCalls).toHaveLength(0);
+  });
   it('worker stopped → API queues → new worker process completes one verdict set', async () => {
     const fixture = await graph(db);
     const queued = await request(

@@ -1,0 +1,32 @@
+# Optional demo profile for a 1 GiB VM. Build/load images outside the VM.
+# Host swap helps the services; student sandbox memory/swap limits stay unchanged.
+services:
+  postgres:
+    mem_limit: 160m
+    command:
+      [
+        postgres,
+        -c,
+        shared_buffers=16MB,
+        -c,
+        work_mem=1MB,
+        -c,
+        maintenance_work_mem=16MB,
+        -c,
+        max_connections=20,
+      ]
+  backend:
+    mem_limit: 160m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=80
+      DATABASE_URL: ${DATABASE_URL:?Run init-env first}&connection_limit=2&pool_timeout=30
+  worker:
+    mem_limit: 256m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=128
+      DATABASE_URL: ${DATABASE_URL:?Run init-env first}&connection_limit=2&pool_timeout=30
+  web:
+    mem_limit: 64m
+  maintenance:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Run init-env first}&connection_limit=2&pool_timeout=30

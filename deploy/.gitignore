@@ -1,0 +1,5 @@
+.env*
+!.env.example
+!.env.worker.example
+!.env.accounts.example
+backups/
