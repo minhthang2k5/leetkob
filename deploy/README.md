@@ -4,35 +4,34 @@ Hướng dẫn ngày 29/11/2026 cho Azure for Students còn $100 credit. Mục t
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
 
-**Lựa chọn thực tế của bạn:** Azure chỉ cho size 2 vCPU/1 GiB giá $8.69/tháng tại Australia, Ubuntu 22.04 LTS. Bạn đã chọn dùng cấu hình này cho demo vài ngày. Không build trên VM; dùng luồng image có sẵn dưới đây và `DEPLOY_SMALL=1`. Cấu hình 4 GiB trong phần tham khảo vẫn phù hợp hơn nếu quota thay đổi. Giá $8.69 là giá bạn đọc trên Portal, chưa gồm disk/IP và không đủ giữ VM chạy trọn năm bằng $100 credit.
+**Cấu hình hiện tại:** ngày 29/11, bạn cung cấp VM **B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64**, public IP `20.205.43.217`, DNS `ctt5ttq.eastasia.cloudapp.azure.com`. Key mới được thay tại đường dẫn cũ trên PC. DNS đã đối chiếu khớp IP; cần đối chiếu SSH host key trước lần đăng nhập đầu tiên. Region/disk/giá thực tế còn cần xác nhận, không dùng thông số hoặc giá của VM 1 GiB cũ.
 
-## Luồng dành riêng cho VM 1 GiB (ưu tiên làm theo)
+## Luồng deploy VM 4 GiB
 
-1. Tạo VM như mục 1, dùng đúng SKU/region khả dụng đã xác nhận, SSH key và NSG chỉ mở 22 từ IP quản trị, 80/443 cho web. Copy FQDN thật.
-2. Trên Windows, sau khi code phase 5 đã commit/review và Docker Desktop đang chạy: `./deploy/export-release.ps1`. Script build Linux amd64 images ở máy bạn, export source archive từ git và image bundle nén vào thư mục `%TEMP%/leetkob-release`, in SHA-256 và SHA release. Nó không upload `.env*`/key hoặc build secret vào image. Lưu lại tag release được in ra. Local `.env` là cấu hình verification riêng, không chép lên VM.
-3. SCP cả `leetkob-source-SHA.tar` và `leetkob-images-SHA.tar.gz` tới `azureuser@DNS:~/`. Xem mẫu scp/SSH ở mục 3, thay tên file thật. Tạo `~/leetkob` mode 700 rồi `tar -xf ~/leetkob-source-SHA.tar -C ~/leetkob`.
-4. Trên VM: `cd ~/leetkob`, `sudo bash deploy/bootstrap-ubuntu.sh`, `sudo bash deploy/enable-swap.sh`. Script swap chỉ tạo file mới `/swapfile-leetkob` 2 GiB, không ghi đè file đã có. Không tắt swap limit của sandbox: container SV vẫn RAM = memory-swap = 256 MiB.
-5. `sudo docker image load --input ~/leetkob-images-SHA.tar.gz`. Không chạy `npm ci`, TypeScript/Vite build hoặc `docker compose build` trên VM 1 GiB.
-6. Tạo cấu hình/mật khẩu riêng theo mục 4, dùng đúng `RELEASE_TAG` của bundle. Sau đó `printf '\nDEPLOY_SMALL=1\n' >> deploy/.env`. Wrapper `deploy/compose.sh` tự chọn cả compose.prod và compose.small cho mọi lệnh sau.
-7. `sudo bash deploy/compose.sh up -d --no-build postgres`; `sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance`; `sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance node backend/seed-dist/prisma/accounts.js`.
-8. `sudo bash deploy/compose.sh up -d --no-build backend worker web`. Theo dõi `sudo bash deploy/compose.sh ps`, `free -h`, `sudo docker stats --no-stream`. Tiếp tục HTTPS, smoke và backup/restore như mục 6–9. VM nhỏ chỉ dành cho ít người và một job tại một thời điểm; phải nghiệm thu trên VM thật trước khi hứa mức tải.
+1. Xác nhận thông tin VM, SSH, DNS và NSG theo mục 1. Kiểm tra RAM/CPU/disk thực tế sau khi kết nối.
+2. Đóng gói source của commit đã kiểm chứng trên PC, upload source và cài Docker trên VM theo mục 2–3.
+3. Tạo credentials riêng trên VM; đặt `DEPLOY_SMALL=0` và dùng `compose.prod.yaml`. Không áp dụng `compose.small.yaml`, giới hạn heap/pool/RAM của profile 1 GiB hoặc bắt buộc tạo swap.
+4. Build các image tuần tự ngay trên VM bằng Dockerfile hiện có, trước khi bật ứng dụng; không cần chuyển bundle image lớn từ PC. Build dùng lockfile và tag commit, không cần cài Node/npm trực tiếp lên host.
+5. Chạy Postgres → migration chính thức → seed 5 tài khoản → backend/worker/web; ban đầu một worker, một job tại một thời điểm.
+6. Bật HTTPS theo DNS thật; chạy smoke `MODEL_OFF=1` qua luồng API → queue → sandbox → checker thật → review/publish. Kiểm tra tiếp trên giao diện.
+7. Kiểm tra khôi phục job/restart, đo RAM/CPU khi chấm, backup và restore vào DB riêng, tải backup ra ngoài VM.
+8. Sau nghiệm thu offline mới cấu hình model thật cùng Người 2 và bàn giao URL, tài khoản riêng, vận hành/rollback. Chưa đánh dấu phase 5 hoàn thành trước khi quan sát kết quả trên VM này.
 
-Profile nhỏ giới hạn Postgres 160 MiB, backend 160 MiB, worker 256 MiB, web 64 MiB; giảm shared_buffers/connection pool và heap Node. Các giới hạn này không bao gồm container judge tạm thời 256 MiB hoặc hệ điều hành/Docker daemon. Swap có thể làm wall time chậm hơn, không thay thế RAM hoặc cho phép nới timeout/fixture để làm bài qua. Luôn giữ bản backup ngoài VM trước khi nộp.
+Sandbox SV giữ nguyên compile 10s CPU/20s wall, runtime 2s CPU/5s wall, RAM 256 MiB bằng memory-swap, pids 64 và toàn bộ cờ cách ly. RAM host tăng không làm thay đổi giới hạn chấm bài.
 
-## 1. Tạo VM trong Azure Portal
+## 1. Thông tin VM và điều kiện trước deploy
 
-1. Vào <https://portal.azure.com> → **Subscriptions**, kiểm tra subscription Students còn hoạt động và credit còn lại. Không nâng subscription sang Pay-As-You-Go.
-2. **Virtual machines → Create → Azure virtual machine**. Subscription: Students. Resource group mới: `rg-leetkob-demo`; VM name: `vm-leetkob-demo`.
-3. Region: ưu tiên Southeast Asia nếu quota/capacity và giá phù hợp; Australia cũng dùng được nếu subscription chỉ cho vùng đó. Image: **Ubuntu Server 24.04 LTS hoặc 22.04 LTS, x64 Gen2**. Không chọn ARM. Availability options: không cần redundancy cho demo; không bật Spot.
-4. Size: mục tiêu **Standard_B2als_v2, 2 vCPU/4 GiB**. Đây là cấu hình tiêu credit, không hứa miễn phí theo hạn mức free VM. Nếu không có SKU, dừng ở đây để chọn lại; không tự chuyển sang VM đắt hơn. B-series dùng CPU credit, cần theo dõi khi chấm nhiều bài.
-5. Authentication: **SSH public key**, username `azureuser`, tạo key mới hoặc dùng public key có sẵn. Private key lưu riêng trên máy bạn, không đưa vào repo/chat. Không bật password authentication.
-6. OS disk: Standard SSD, 32 GiB nếu image cho phép; tăng khi thật sự cần. Không thêm data disk lúc đầu. Tắt dịch vụ trả phí không cần cho demo như Bastion/Backup plan; backup DB làm ở bước 9. Giữ boot diagnostics mặc định miễn phí nếu Portal ghi là miễn phí.
-7. Networking: public IP **Standard, static**; không public DB. NSG chỉ cho TCP 80/443 từ Internet và TCP 22 từ **IP public của bạn `/32`**. Nếu wizard chỉ cho mở SSH từ Any, sửa NSG ngay sau khi tạo, trước khi đưa ứng dụng lên. Không mở 3000, 5432 hoặc Docker API 2375/2376.
-8. **Review + create**: ghi lại giá VM theo giờ/tháng, cộng disk/public IP và dự kiến số ngày demo trước khi bấm Create. Không dùng toàn bộ $100 như ngân sách mặc định. Tạo budget/cảnh báo chi phí phù hợp credit; cảnh báo không tự dừng VM. Tải key nếu Azure tạo mới.
-9. VM → Public IP → Configuration → DNS name label, ví dụ `leetkob-<ten-ban>`. Copy **FQDN thật Portal trả về** (có thể có suffix bảo vệ tên), không tự đoán hostname. Ví dụ minh họa: `leetkob-demo.southeastasia.cloudapp.azure.com`.
-10. Gửi lại Size, region, FQDN/IP và mức giá Portal để tiếp tục cùng nhau. Không cần gửi private key/password.
+Bạn đã tạo VM; bước tiếp theo là cung cấp các thông tin sau, không cần tạo lại:
 
-Nguồn: [tạo VM Ubuntu](https://learn.microsoft.com/en-gb/azure/virtual-machines/linux/quick-create-portal), [DNS label](https://learn.microsoft.com/en-us/azure/virtual-machines/create-fqdn), [Basv2](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series).
+- Tên VM/resource group, **Size/SKU**, số vCPU, RAM 4 GiB và region.
+- OS/version và kiến trúc; luồng hiện có hỗ trợ **Ubuntu 22.04/24.04 LTS x86-64**. Kiểm tra trước nếu VM dùng image/kiến trúc khác.
+- Public IP và **FQDN thật** từ Public IP → Configuration → DNS name label. Không suy ra hostname từ region hoặc tái sử dụng IP cũ khi chưa xác nhận.
+- SSH username và **đường dẫn file key trên máy bạn**; không gửi nội dung private key/password.
+- Giá VM hiển thị trên Portal, loại/dung lượng disk và thời gian dự kiến chạy demo. Giá $8.69/tháng từng ghi nhận thuộc lựa chọn 1 GiB cũ, không dùng để dự toán VM 4 GiB.
+
+Điều kiện mạng: public IP Standard/static; NSG cho TCP 80/443 từ Internet, TCP 22 từ IP quản trị `/32`. PostgreSQL và Docker API không public; không mở 3000, 5432, 2375/2376. DNS phải trỏ đúng public IP để xin HTTPS. [Hướng dẫn DNS label Azure](https://learn.microsoft.com/en-us/azure/virtual-machines/create-fqdn).
+
+VM 1 GiB cũ chỉ còn là lịch sử thử nghiệm. Nếu còn giữ VM đó, kiểm tra trạng thái và chủ động Stop (deallocate) khi không dùng; xử lý disk/IP sau khi xác nhận dữ liệu cần giữ. Không tự xóa tài nguyên cũ hoặc sao chép `.env`/credentials sang VM 4 GiB. Hướng dẫn dừng tính phí ở mục 10.
 
 ## 2. Đóng gói release trên máy Windows
 
@@ -50,7 +49,7 @@ Ghi SHA ở dòng thứ hai làm `RELEASE_TAG`. Archive không chứa `.git`, fi
 
 ## 3. SSH và tải release lên
 
-Thay đường dẫn key và DNS thật:
+Thay đường dẫn key, SSH username (`azureuser` chỉ là ví dụ) và DNS thật của VM 4 GiB:
 
 ```powershell
 ssh -i "$env:USERPROFILE\Downloads\vm-leetkob-demo_key.pem" azureuser@YOUR_AZURE_DNS
@@ -91,6 +90,7 @@ sudo docker run --rm --user "$(id -u):$(id -g)" \
   --mount type=bind,src="$PWD/deploy",dst=/work -w /work \
   node:20-bookworm-slim node init-env.mjs "$SITE_ADDRESS" "$RELEASE_TAG" "$DOCKER_GID"
 chmod 600 deploy/.env deploy/.env.worker deploy/.env.accounts
+printf '\nDEPLOY_SMALL=0\n' >> deploy/.env
 ```
 
 Đây là container quản trị tạo file cấu hình, **không phải sandbox sinh viên**. Script không overwrite file đã tồn tại, không in secret. Ba file đều gitignore:
@@ -103,16 +103,19 @@ Không chạy `docker compose config` không có `--quiet`, vì nó có thể in
 
 ## 5. Build image và chuẩn bị database
 
-**Chỉ dùng lệnh build ở mục này cho VM đủ RAM hoặc máy build local. Với VM 1 GiB, bỏ phần build và làm luồng image có sẵn bên trên.**
+Trên VM 4 GiB, build từng image theo thứ tự dưới đây khi stack chưa chạy để hạn chế build đồng thời tranh RAM. Kiểm tra `free -h` và dung lượng trước khi build; nếu có lỗi tài nguyên, chẩn đoán trước khi điều chỉnh. Swap host không phải điều kiện bắt buộc và không thay thế giới hạn sandbox.
 
 ```bash
 cd ~/leetkob
 sudo bash deploy/compose.sh --profile tools config --quiet
-sudo bash deploy/compose.sh --profile tools build
+sudo bash deploy/compose.sh --profile tools build backend
+sudo bash deploy/compose.sh --profile tools build worker
+sudo bash deploy/compose.sh --profile tools build web
+sudo bash deploy/compose.sh --profile tools build maintenance
 sudo docker build -t leetkob-sandbox:pa3 sandbox
-sudo bash deploy/compose.sh up -d postgres
-sudo bash deploy/compose.sh --profile tools run --rm maintenance
-sudo bash deploy/compose.sh --profile tools run --rm maintenance node backend/seed-dist/prisma/accounts.js
+sudo bash deploy/compose.sh up -d --no-build postgres
+sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance
+sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance node backend/seed-dist/prisma/accounts.js
 ```
 
 Maintenance mặc định chỉ chạy migration chính thức `prisma migrate deploy`; lệnh thứ hai seed 5 tài khoản thật, không seed token mock/lab test. Seed chạy lại sẽ đổi password theo file và xóa session cũ. Không dùng `prisma migrate dev`, reset database hoặc chạy Vitest trên DB deploy.
@@ -122,7 +125,7 @@ Các image backend/worker/web/tools mang tag release, không đưa key vào buil
 ## 6. Bật dịch vụ và HTTPS
 
 ```bash
-sudo bash deploy/compose.sh up -d backend worker web
+sudo bash deploy/compose.sh up -d --no-build backend worker web
 sudo bash deploy/compose.sh ps
 sudo bash deploy/compose.sh logs --tail 50 worker web
 curl --fail "https://$SITE_ADDRESS/health"
@@ -131,6 +134,8 @@ curl --fail "https://$SITE_ADDRESS/health"
 DNS phải trỏ về VM và NSG cho 80/443. Caddy tự xin/gia hạn chứng chỉ công khai và redirect HTTP sang HTTPS; volume `caddy_data` giữ chứng chỉ. Không bỏ qua cảnh báo chứng chỉ để demo. [Điều kiện automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 
 API `/health` và healthcheck web chỉ chứng minh service sống; chưa chứng minh worker chấm được. Postgres không publish port ra host. Worker không có HTTP port; xem trạng thái container và kiểm chứng bằng một bài nộp thực tế ở bước 7.
+
+Theo dõi `free -h` và `sudo docker stats --no-stream` khi idle và khi có bài đang chấm; ghi cả tài nguyên sandbox tạm thời và dấu hiệu OOM/restart. Chỉ tăng số worker sau khi đo trên VM 4 GiB thật. Không dùng snapshot profile 1 GiB local để khẳng định khả năng tải của VM này.
 
 ## 7. Nghiệm thu bằng API và giao diện thật
 

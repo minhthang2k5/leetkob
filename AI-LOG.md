@@ -5,6 +5,7 @@ CSC13114 · PA#2 LeeTKOB · Team AI Log
 Team: Trần Vũ Quang (23120346), Trịnh Hồ Minh Thắng (23120354), Võ Hữu Thắng (23120355)
 
 ## 2026-11-08 — Team planning and role breakdown (PA#2)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: analyze `PA2_TEAM_PLAN (1).md`, explain the scope, requirements, and break down tasks for a 3-person team.  
 Kept: the sequential handover workflow (Package 0 through Package 4) to eliminate constant cross-team blocking.  
@@ -12,6 +13,7 @@ Changed: clarified responsibility boundaries so that N2 implements both unit and
 Rejected: parallel work division originally conceived in earlier drafts; rejected because contract ambiguities would cause N2 and N1 to write conflicting code and CI gates simultaneously.
 
 ## 2026-11-09 — Drafting API contract and test specifications (PA#2 N3 Package 1)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: draft `docs/contract/publish.md` and `docs/contract/publish-test-cases.md` from the project brief, rubric, and IA#3 `CONTRACT.md` template.  
 Kept: 5-section layout from IA#3, RFC 9457 Problem Details format with `application/problem+json`, and domain constraints for the LeeTKOB Human Gate (100% violation, 100% unsure, 10% sampled pass).  
@@ -19,6 +21,7 @@ Changed: initial draft followed `CONTRACT.md` in requiring an `Idempotency-Key` 
 Rejected: generic error responses (`{ "error": "message" }`) and generic authorization ("authenticated"); replaced with strict tenancy ownership rules (TA assigned to the class).
 
 ## 2026-11-09 — Subagent review and security architecture audit
+
 Tool: Antigravity (Research Subagent).  
 Asked for: audit `docs/contract/publish.md` and `docs/contract/publish-test-cases.md` against the rubric and lecture slides.  
 Kept: confirmation that the contract achieves the highest rubric band (21–25 pts) and covers the necessary deliberate break scenarios.  
@@ -26,6 +29,7 @@ Changed: in the contract's processing order, Resource Existence (`404`) was init
 Rejected: initial 13 test cases lacked an extensibility test; added `CT-14` to explicitly test that unexpected request bodies are ignored without corrupting server state.
 
 ## 2026-11-09 — Backend Implementation and Contract Test Suite (PA#2 N2 Package 2)
+
 Tool: Antigravity (Gemini 3.8 Flash).  
 Asked for: create `ROADMAP.md`, folder structure isolated in `backend/`, Express + TypeScript backend, Prisma schema & seed data, RFC 9457 Problem Details middlewares, core `POST /v1/labs/:labId/publish` endpoint, and full 14 contract tests in Vitest + Supertest.  
 Kept: `backend/` isolation, strict processing order enforcing role security before database lookup, atomic publication inside `prisma.$transaction`, and explicit verification of `Idempotent-Replayed: true` header.  
@@ -33,6 +37,7 @@ Changed: moved `compose.yaml` into `backend/` directory as requested by N2; stru
 Rejected: combining dev and test databases into one schema; separated environment URLs in `.env.example` to ensure test runs never purge local development data.
 
 ## 2026-11-11 — Team lead (N1): audit of the repository against the brief, rubric and plan
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: compare the repository with the brief, the rubric, `requirement.txt` and `PA2_TEAM_PLAN.md`, and say what the packages of N2 and N3 still lacked.
 Kept: the finding that the repo had no CI, `AGENTS.md`, branch protection, `PA2.md` or self-assessment, and that the contract and backend structure were sound.
@@ -40,6 +45,7 @@ Changed: the assistant ran the four checks on a fresh clone instead of trusting 
 Rejected: the handover's claim "14/14 tests green". With the database up the real result was 13/14 (CT-07 failed); the claim was not repeated anywhere.
 
 ## 2026-11-11 — Team lead (N1): fixes to the backend and test package (N2)
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: fix the problems found in the audit, one commit per kind of change.
 Kept: the 14 contract tests, the problem-details helpers and the route structure; fixes went in as separate commits (`f7985fc`, `20603d2`, `b681c49`, `56e078f`, `47ceb68`, `6dde8bc`).
@@ -47,6 +53,7 @@ Changed: (a) CT-07 sent an id that is not a UUID v4, so the API correctly answer
 Rejected: changing the test and the code in one commit to turn CT-07 green; leaving the validator at v1-5 and loosening the contract instead.
 
 ## 2026-11-11 — Team lead (N1): contract check against the IA#3 `CONTRACT.md`
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: compare `docs/contract/publish.md` with the IA#3 template and look for gaps.
 Kept: the five-section layout of the contract; the template's rule that every `/v1` error is problem details.
@@ -54,6 +61,7 @@ Changed: the assistant probed the running app and found a malformed JSON body ga
 Rejected: answering a malformed body with 400 `invalid-json` (the endpoint takes no body, so the body parser was removed instead).
 
 ## 2026-11-11 — Team lead (N1): `AGENTS.md` and the CI workflow
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: write the rules file with the three permission tiers and a workflow with the same four commands as local.
 Kept: one job per check so each is its own required check; the table in `AGENTS.md` linking six rules to commits that really happened.
@@ -61,6 +69,7 @@ Changed: the first CI run on PR #1 failed the SonarCloud quality gate (rules S65
 Rejected: making SonarCloud a required check (an outside tool unrelated to the contract could block the merge); writing the admin-may-publish rule as "confirmed by the product owners" (it is the team lead's decision; the contract says so).
 
 ## 2026-11-11 — Team lead (N1): branch protection and the red-to-green evidence
+
 Tool: Claude Code (Claude Sonnet 5.5) for checking and for the evidence PR; the ruleset itself was set up by the team lead in the GitHub settings.
 Asked for: review the ruleset screenshots and build one deliberate contract break.
 Kept: the four required checks, 1 approval, empty bypass list, blocked force-push; the API record in `docs/evidence/main-protection-ruleset.json`.
@@ -68,6 +77,7 @@ Changed: the first ruleset screenshots showed enforcement Disabled and 0 targets
 Rejected: merging PR #2 (it was closed unmerged); presenting the blocked PR as blocked by the red check alone (it also lacked its approval; `PA2.md` says both).
 
 ## 2026-11-11 — Team lead (N1): `PA2.md`, self-assessment and this log
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: write `PA2.md` and `SELF_ASSESSMENT_REPORT.md`, then raise the score where the rubric's top band is met.
 Kept: scores tied to a file, commit, PR or run; the "what we did not manage" section.
@@ -76,6 +86,7 @@ Rejected: scoring 100 (an old template in the git history claimed 100 while bran
 Note: commits made with the assistant up to PR #2 carry a `Co-Authored-By: Claude` trailer; from the evidence PR onward the team lead asked for it to be left out. AI use is recorded here.
 
 ## 2026-11-11 — Team lead (N1): value-free `.env.example`
+
 Tool: Claude Code (Claude Sonnet 5.5).
 Asked for: raise criterion 2 by making `.env.example` list every variable without values, without breaking a fresh clone.
 Kept: the four variable names and the dev/test database split.
@@ -123,3 +134,25 @@ Found: PR #11 was merged into the contract branch, so origin/main still had sand
 Changed: production images/Compose/Caddy, private DB network, worker-only Docker socket, generated ignored credentials, account seed, smoke, backup/isolated restore drill, Ubuntu bootstrap and a small-memory profile with prebuilt image export. Worker now connects the real checker and explicit Anthropic opt-in; default model-off never constructs a provider adapter. No dependency upgrade, schema/backend/checker/CI/eval modification or production fake fallback.
 Verified locally: root lint/format/typecheck and 254 tests passed; frontend checks/build and 11 tests passed; dev-set SHA prefixes matched. Linux images built, official migrations and 5 account seed succeeded. Real HTTP→Postgres→Docker→real checker model-off→review/publish smoke passed on default and small-memory configurations; restore drills returned 5 users/1 then 2 submissions in new databases. See deploy/VERIFICATION.md for environment, limitations and exact scope.
 Not claimed: Azure VM/public HTTPS, real provider calls, peak memory on 1 GiB, remote CI, tag or video. No Azure resource was created by the assistant; waiting for the VM's public IP/FQDN and SSH details. No key/password is in git or logs. A temporary local Compose tmpfs quoting error was fixed without loosening tests or sandbox isolation.
+
+## 2026-11-29 — Người 1: Azure bootstrap and Windows SSH key permissions
+
+Tool: Codex.
+Asked for: continue the authorized phase 5 deployment after the user created the VM and encountered OpenSSH's private-key permissions error.
+Changed: removed broad inherited permissions on the single named private-key file, retaining access for its current owner without reading or logging the key. SSH then succeeded with strict host-key checking. Uploaded the committed source and prebuilt Linux image bundle, verified their SHA-256 hashes remotely, installed Docker Engine 29.10.1 / Compose v5.8.1 and enabled 2 GiB host swap; cgroup v2 confirmed. Student sandbox limits were not changed.
+Observed: VM is Ubuntu 22.04.5 LTS x86-64 with about 891 MiB RAM. Docker load reported backend/worker/web loaded and remains in progress; subsequent diagnostic SSH connections timed out, so no app startup or database migration was attempted. Waiting for the real Azure DNS FQDN and responsive SSH before HTTPS and application setup. The originally selected Australia East region was blocked by subscription policy; the successful VM's actual region/SKU are not yet confirmed.
+Not claimed: completed image import, application health, public HTTPS, cloud E2E, backup/restore or real provider calls. No cloud secret or key contents were logged or committed.
+
+## 2026-11-29 — Người 1: chuyển plan sang VM 4 GiB
+
+Tool: Codex.
+Asked for: update the deployment plan after the user created a 4 GiB VM, then wait for its connection details; stop using the 1 GiB approach.
+Changed: the plan and deployment guide now use production Compose with DEPLOY_SMALL=0 and sequential Docker builds on the VM. The small-memory override, mandatory host swap and PC image-bundle transfer are no longer in the active procedure. Added the required VM/SSH/DNS/pricing inputs and ordered HTTPS, model-off E2E, resource measurement, restart/recovery and backup/restore acceptance steps. Sandbox limits and the one-worker starting configuration stay the same.
+Evidence: kept observations from the 1 GiB attempt as explicitly historical, without treating them as verification of the 4 GiB VM. No SSH, deployment, cloud resource change, code/contract/schema change or new test run was performed for this documentation update. Actual SKU, CPU, region, OS, architecture, price and connection details remain pending from the user.
+
+## 2026-11-29 — Người 1: nhận thông tin VM 4 GiB
+
+Tool: Codex.
+Asked for: continue the authorized deployment using the new VM and the replaced key at the existing local path.
+Observed: the user's Portal screenshot identifies B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64 and its new public IP/FQDN. DNS A resolves to the supplied IP; port 22 returns an Ubuntu OpenSSH banner. The replacement key inherited broad permissions again, so ACL was restricted to the current owner on that one file without reading its contents.
+Prepared: synchronized the plan, guide and verification status for production Compose and sequential builds. Strict SSH checking refused the first connection because the new host is not in known_hosts; requested the public ED25519 fingerprint from Azure Run Command for independent comparison before authentication. No host key was blindly accepted, no application credentials were created and no cloud state was changed at this point.

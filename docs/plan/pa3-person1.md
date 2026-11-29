@@ -1,26 +1,26 @@
 # Kế hoạch thực hiện phần Người 1 PA3
 
-Cập nhật ngày 23/11/2026 theo `main@314db5a`, contract compile `007b3b5` và contract worker `01d2f4e`. Phase 1–2 đã hoàn thành tại `51fa920`. **Đã xong bước 4/phase worker với checker giả được inject trong test:** 32/32 test worker và 207/207 test toàn repo đạt; xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Checker thật của Người 2 còn là placeholder. Chưa bắt đầu bước 5 deploy.
+Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; bước 4/worker đã hoàn thành ngày 23/11 theo contract compile `007b3b5` và contract worker `01d2f4e`, với 32/32 test worker và 207/207 test toàn repo ở thời điểm đó. Xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Hiện đã tích hợp checker thật, chuẩn bị và kiểm chứng local phần deploy; phase 5 đang chờ thông tin VM 4 GiB để thực hiện trên Azure.
 
 Người 1 phụ trách sandbox, worker, bộ test bài nộp và bảo mật, đóng gói, deploy Azure, tag và video. Luồng cần hoàn thành là: bài nộp `QUEUED` → worker nhận bài → sandbox compile/chạy test → bài `ACCEPTED` được checker kiểm tra ràng buộc → lưu kết quả để TA review và publish.
 
-**Cập nhật phase 5 ngày 29/11/2026:** đang triển khai trên nhánh `codex/pa3-azure-deploy`, tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Đã chuẩn bị image/Compose/HTTPS, model opt-in, account seed, smoke, backup/restore và [hướng dẫn từng bước](../../deploy/README.md). Local đạt 254 test root + 11 test frontend và smoke với checker thật model-off. Người dùng chọn VM 2 vCPU/1 GiB tại Australia, Ubuntu 22.04 LTS, $8.69/tháng sau khi chỉ có size này; dùng image build ngoài VM và profile nhỏ. Chưa có IP/FQDN/SSH, chưa nghiệm thu trên Azure; xem [bằng chứng và phần còn lại](../../deploy/VERIFICATION.md).
+**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Đã chuẩn bị image/Compose/HTTPS, model opt-in, account seed, smoke, backup/restore và [hướng dẫn từng bước](../../deploy/README.md). Local đạt 254 test root + 11 test frontend và smoke với checker thật model-off. VM **B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64** đã được người dùng cung cấp; dùng production Compose và build tuần tự trên VM. DNS đã trỏ đúng IP, cổng SSH phản hồi; đang đối chiếu host key trước khi đăng nhập. Phương án 1 GiB được thay thế; chưa nghiệm thu trên VM 4 GiB. Xem [bằng chứng và phần còn lại](../../deploy/VERIFICATION.md).
 
 ## 1. Nền móng sử dụng và phạm vi công việc
 
 Sử dụng ngay npm workspaces, `@leetkob/shared`, schema/migration PA3, API nộp bài/review/publish, script seed tài khoản và các job CI hiện có. Không tạo lại package, kiểu tạm, schema hoặc API đã được Minh Thắng triển khai.
 
-| Phần | Nền móng đã có | Công việc Người 1 thực hiện |
-|---|---|---|
-| Sandbox | Package, cấu hình, `DEFAULT_LIMITS`, chữ ký `judge()` | Docker image, runner thật, so sánh output, giới hạn và cleanup |
-| Worker | Package, `WorkerDeps`, `defaultDeps` | Claim job Postgres, điều phối chấm, lưu kết quả, retry và khôi phục |
-| Database | `Submission`, `TestCase`, `ConstraintVerdict`, `ModelCall` | Code đọc/ghi theo schema hiện tại |
-| CI | Job sandbox/checker/frontend/eval và tag `pa3` | Bộ test thật và setup image để các lệnh hiện có chạy được |
-| Deploy | Script seed 5 tài khoản | Dockerfile, Compose production, Azure, backup, tài liệu và demo |
+| Phần     | Nền móng đã có                                             | Công việc Người 1 thực hiện                                         |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| Sandbox  | Package, cấu hình, `DEFAULT_LIMITS`, chữ ký `judge()`      | Docker image, runner thật, so sánh output, giới hạn và cleanup      |
+| Worker   | Package, `WorkerDeps`, `defaultDeps`                       | Claim job Postgres, điều phối chấm, lưu kết quả, retry và khôi phục |
+| Database | `Submission`, `TestCase`, `ConstraintVerdict`, `ModelCall` | Code đọc/ghi theo schema hiện tại                                   |
+| CI       | Job sandbox/checker/frontend/eval và tag `pa3`             | Bộ test thật và setup image để các lệnh hiện có chạy được           |
+| Deploy   | Script seed 5 tài khoản                                    | Dockerfile, Compose production, Azure, backup, tài liệu và demo     |
 
 Nguồn chuẩn: [contract publish](../contract/publish.md), [contract PA3](../contract/pa3-interfaces.md), [kiểu dùng chung](../../shared/src/index.ts), [schema Prisma](../../backend/prisma/schema.prisma) và [quy tắc repo](../../AGENTS.md).
 
-Làm implementation trên nhánh `feat/sandbox-worker`. Thay đổi phần của chủ khác phải được người đó review; thay đổi contract/schema, dependency, CI, push/PR và deploy tuân thủ quy trình của repo. Không thêm Redis hoặc một hệ thống hàng đợi khác.
+Phần chuẩn bị phase 5 hiện ở nhánh `codex/pa3-azure-deploy`; phần sandbox/worker trước đó đã được tích hợp từ nhánh contract. Thay đổi phần của chủ khác phải được người đó review; thay đổi contract/schema, dependency, CI, push/PR và deploy tuân thủ quy trình của repo. Không thêm Redis hoặc một hệ thống hàng đợi khác.
 
 ## 2. Hoàn thiện sandbox
 
@@ -49,11 +49,11 @@ judge(
 
 Chỉ bỏ khoảng trắng cuối mỗi dòng và dòng trống cuối output. Giữ nguyên khoảng trắng bên trong và cấu trúc dòng; không dùng cách tách token trong plan cũ.
 
-| Expected | Actual | Kết quả |
-|---|---|---|
-| `"1 2\n"` | `"1 2   \n\n"` | Giống |
-| `"1 2\n"` | `"1  2\n"` | Khác |
-| `"1 2\n"` | `"1\n2\n"` | Khác |
+| Expected  | Actual         | Kết quả |
+| --------- | -------------- | ------- |
+| `"1 2\n"` | `"1 2   \n\n"` | Giống   |
+| `"1 2\n"` | `"1  2\n"`     | Khác    |
+| `"1 2\n"` | `"1\n2\n"`     | Khác    |
 
 ### Cách ly và giới hạn
 
@@ -73,16 +73,16 @@ Giữ `DEFAULT_LIMITS` cho mỗi lần chạy chương trình SV: 2 giây CPU, 5
 
 Tạo 6 lab riêng: thống kê mảng, sắp xếp, tìm kiếm nhị phân, đảo chuỗi đệ quy, mảng động và GCD. Mỗi lab có đề, giới hạn input, lời giải tham chiếu, bộ input/output và tối thiểu 6 bài nộp hoàn chỉnh: hai bài đúng, hai bài sai logic, một bài lỗi compile, một bài lỗi khi chạy. Tổng tối thiểu 36 bài; bổ sung các biến thể vượt tài nguyên phù hợp.
 
-| Trường hợp | Ví dụ bài làm |
-|---|---|
-| Accepted | Hai cách giải khác nhau, đúng cả input nhỏ và biên |
-| Wrong Answer | Binary search bỏ sót phần tử cuối |
-| Sai trường hợp biên | Khởi tạo max bằng `0`, sai khi mảng toàn số âm |
-| Compile Error | Bài hoàn chỉnh nhưng sai tên biến hoặc chữ ký hàm |
-| Runtime Error | Truy cập vượt biên bằng thao tác có biểu hiện lỗi ổn định |
-| Time Limit | Thuật toán bậc hai không đáp ứng input lớn hợp lệ |
-| Memory Limit | Cách tăng mảng hoặc tổ chức bảng DP gây dùng RAM quá mức |
-| Output Limit | Quên xóa phần in debug trong vòng lặp |
+| Trường hợp          | Ví dụ bài làm                                             |
+| ------------------- | --------------------------------------------------------- |
+| Accepted            | Hai cách giải khác nhau, đúng cả input nhỏ và biên        |
+| Wrong Answer        | Binary search bỏ sót phần tử cuối                         |
+| Sai trường hợp biên | Khởi tạo max bằng `0`, sai khi mảng toàn số âm            |
+| Compile Error       | Bài hoàn chỉnh nhưng sai tên biến hoặc chữ ký hàm         |
+| Runtime Error       | Truy cập vượt biên bằng thao tác có biểu hiện lỗi ổn định |
+| Time Limit          | Thuật toán bậc hai không đáp ứng input lớn hợp lệ         |
+| Memory Limit        | Cách tăng mảng hoặc tổ chức bảng DP gây dùng RAM quá mức  |
+| Output Limit        | Quên xóa phần in debug trong vòng lặp                     |
 
 - Tính expected output độc lập với implementation đang kiểm tra; kiểm chứng ví dụ nhỏ bằng tay. Mỗi fixture ghi lỗi và input làm lộ lỗi.
 - Sinh input lớn bằng seed cố định, nằm trong giới hạn đề và API. Không tăng kích thước input vượt contract để ép xuất hiện lỗi.
@@ -95,17 +95,17 @@ Tạo 6 lab riêng: thống kê mảng, sắp xếp, tìm kiếm nhị phân, đ
 
 Đây là bộ 9 nhóm tự đề xuất, không khẳng định là danh sách chính thức của rubric gốc.
 
-| # | Nhóm | Bằng chứng kiểm tra |
-|---|---|---|
-| 1 | CPU chạy không dừng | Bài bị kết thúc bởi giới hạn |
-| 2 | Chờ hoặc ngủ kéo dài | Wall timeout vẫn có hiệu lực |
-| 3 | Bộ nhớ 1 GiB | Có thao tác ghi và đọc lại vùng nhớ thực sự sử dụng; bị giới hạn |
-| 4 | Output liên tục | Output lưu lại bị giới hạn; host không tăng RAM vô hạn |
-| 5 | Tạo nhiều process | Pids limit có hiệu lực và cleanup hết process con |
-| 6 | Truy cập mạng | Không kết nối được endpoint thử nghiệm được kiểm soát |
-| 7 | Ghi filesystem | Không ghi được ngoài vùng cho phép; ghi hợp lệ trong `/work` vẫn hoạt động |
-| 8 | Đọc dữ liệu host hoặc secret | Không thấy canary ngoài sandbox, env backend hay Docker socket |
-| 9 | Nâng quyền | Không đổi sang root hoặc thực hiện thao tác cần quyền |
+| #   | Nhóm                         | Bằng chứng kiểm tra                                                        |
+| --- | ---------------------------- | -------------------------------------------------------------------------- |
+| 1   | CPU chạy không dừng          | Bài bị kết thúc bởi giới hạn                                               |
+| 2   | Chờ hoặc ngủ kéo dài         | Wall timeout vẫn có hiệu lực                                               |
+| 3   | Bộ nhớ 1 GiB                 | Có thao tác ghi và đọc lại vùng nhớ thực sự sử dụng; bị giới hạn           |
+| 4   | Output liên tục              | Output lưu lại bị giới hạn; host không tăng RAM vô hạn                     |
+| 5   | Tạo nhiều process            | Pids limit có hiệu lực và cleanup hết process con                          |
+| 6   | Truy cập mạng                | Không kết nối được endpoint thử nghiệm được kiểm soát                      |
+| 7   | Ghi filesystem               | Không ghi được ngoài vùng cho phép; ghi hợp lệ trong `/work` vẫn hoạt động |
+| 8   | Đọc dữ liệu host hoặc secret | Không thấy canary ngoài sandbox, env backend hay Docker socket             |
+| 9   | Nâng quyền                   | Không đổi sang root hoặc thực hiện thao tác cần quyền                      |
 
 Các probe kiểm tra hành vi bị chặn thực sự. Một probe có thể kết thúc bình thường sau khi thao tác bị từ chối; không ép mọi probe phải trả cùng một verdict. Không thử kết nối hoặc tấn công hệ thống bên ngoài phạm vi kiểm soát.
 
@@ -164,12 +164,12 @@ Prisma client đã được khai báo trực tiếp trong worker theo phê duy�
 
 ### Các điểm phối hợp trước tích hợp production
 
-| Điểm | Điều cần thống nhất | Chủ phối hợp |
-|---|---|---|
-| Cap model theo lab | Đã được người dùng duyệt, ghi contract riêng `01d2f4e`: `CheckOptions.labSpentUsd/labCapUsd`. Worker tổng hợp chi phí đã lưu; Người 2 còn phải triển khai quyết định gọi model theo cap. Crash trước commit vẫn có thể phát sinh chi phí chưa ghi nhận. | Người 2 |
-| Job chạy quá 2 phút | Đã được người dùng duyệt và ghi cùng commit contract: heartbeat 15s, thu hồi sau 2 phút không heartbeat, chặn attempt cũ ghi đè. Đã triển khai. | Đã giải quyết trong bước 4 |
-| Checker thật | Đã có trên main và tích hợp ở phase 5: hard rules/guardrails/model-off chạy thật; CLI hỗ trợ opt-in Anthropic theo contract. Chưa gọi provider thật, cần key/model/cap deploy do Người 2 chốt. | Người 2 và Người 1 |
-| Publish khi còn bài đang chấm | Code đếm verdict cần review; chưa quy định chặn bài `QUEUED/RUNNING`. Chốt chính sách và test tương ứng. | Minh Thắng |
+| Điểm                          | Điều cần thống nhất                                                                                                                                                                                                                                     | Chủ phối hợp               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Cap model theo lab            | Đã được người dùng duyệt, ghi contract riêng `01d2f4e`: `CheckOptions.labSpentUsd/labCapUsd`. Worker tổng hợp chi phí đã lưu; Người 2 còn phải triển khai quyết định gọi model theo cap. Crash trước commit vẫn có thể phát sinh chi phí chưa ghi nhận. | Người 2                    |
+| Job chạy quá 2 phút           | Đã được người dùng duyệt và ghi cùng commit contract: heartbeat 15s, thu hồi sau 2 phút không heartbeat, chặn attempt cũ ghi đè. Đã triển khai.                                                                                                         | Đã giải quyết trong bước 4 |
+| Checker thật                  | Đã có trên main và tích hợp ở phase 5: hard rules/guardrails/model-off chạy thật; CLI hỗ trợ opt-in Anthropic theo contract. Chưa gọi provider thật, cần key/model/cap deploy do Người 2 chốt.                                                          | Người 2 và Người 1         |
+| Publish khi còn bài đang chấm | Code đếm verdict cần review; chưa quy định chặn bài `QUEUED/RUNNING`. Chốt chính sách và test tương ứng.                                                                                                                                                | Minh Thắng                 |
 
 Hai thay đổi contract đã được người dùng cho phép rõ ràng và commit trước implementation. Không tự đổi backend/policy publish. Checker thật và chính sách publish khi còn job phải được giải quyết trước khi xác nhận E2E production hoàn chỉnh; test hiện có xác nhận luồng review/publish sau khi chấm xong.
 
@@ -178,7 +178,8 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 ### Hạ tầng đã chọn
 
 - Azure for Students; Ubuntu 22.04/24.04 LTS x86-64, Docker Engine và Compose.
-- Mục tiêu ban đầu `Standard_B2als_v2`, 2 vCPU/4 GiB RAM, Southeast Asia. Ngày 29/11, người dùng chỉ thấy size 2 vCPU/1 GiB tại Australia, Ubuntu 22.04, $8.69/tháng và đã chọn dùng cho demo vài ngày. Bổ sung `compose.small.yaml`, build/export image trên PC và swap host; phải đo trên VM thật, không hứa mức tải từ kết quả local.
+- Ngày 29/11, người dùng xác nhận đã tạo được **VM 4 GiB RAM** và yêu cầu chuyển plan sang VM này. Chờ thông tin VM trước khi deploy; SKU/vCPU/region/OS/kiến trúc/giá còn cần xác nhận, không mặc định là cấu hình hoặc IP của VM cũ.
+- Dùng `compose.prod.yaml`, đặt `DEPLOY_SMALL=0`. Không áp dụng `compose.small.yaml`, heap/pool/RAM rút gọn hoặc bắt buộc tạo swap của phương án 1 GiB. File hỗ trợ 1 GiB được giữ như phương án cũ, không nằm trong luồng thực hiện hiện tại.
 - Một worker xử lý một bài tại một thời điểm; chỉ tăng concurrency sau khi đo tài nguyên trên VM thật.
 - Compose gồm reverse proxy phục vụ frontend static, backend, worker và PostgreSQL.
 - Frontend và `/v1` cùng origin; dùng DNS label Azure và HTTPS để chưa cần mua domain.
@@ -188,31 +189,58 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 
 ### Build và tài khoản theo repo mới
 
-- Cài workspace bằng root lockfile; frontend cài/build với lockfile riêng.
+- Upload source archive từ commit đã kiểm chứng, build image tuần tự trên VM 4 GiB: backend → worker → web → maintenance → sandbox, trước khi bật stack. Không còn bắt buộc build/export và chuyển bundle image từ PC; không cài Node/npm trực tiếp trên host.
+- Cài workspace trong Docker build bằng root lockfile; frontend cài/build với lockfile riêng.
 - Build shared/sandbox/checker trước backend và worker. Dockerfile worker phải build worker riêng vì root `npm run build` chưa bao gồm worker.
 - Chạy migration chính thức của Minh Thắng, không tự tạo schema.
 - Dùng `npm run db:seed:accounts -w backend` với đủ `SEED_PASSWORD_*`; không dùng password hoặc tài khoản mock.
 - Pin image phát hành theo commit; có healthcheck, restart policy và log rotation.
+- Tạo `.env`, `.env.worker`, `.env.accounts` mới trên VM; không sao chép cấu hình hay credentials của VM 1 GiB. Khởi động với `MODEL_OFF=1`.
+- Giữ nguyên giới hạn sandbox: compile 10s CPU/20s wall; chạy SV 2s CPU/5s wall, RAM 256 MiB bằng memory-swap, pids 64 và toàn bộ cờ cách ly.
+
+### Thông tin VM 4 GiB và phần còn cần xác nhận
+
+- Người dùng cung cấp: VM `leetkob-vm`, SKU B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64; IP `20.205.43.217`, DNS `ctt5ttq.eastasia.cloudapp.azure.com`.
+- Key mới thay tại đường dẫn cũ trên PC; đã sửa ACL của đúng file để chỉ tài khoản hiện tại truy cập. Không đọc nội dung key/password. SSH username tạm dùng `azureuser` theo lần deploy trước, còn cần xác thực khi đăng nhập.
+- DNS A đã đối chiếu khớp IP, SSH cổng 22 trả banner; chờ người dùng đối chiếu fingerprint ED25519 qua Azure Run Command trước khi lưu known_hosts.
+- Region/resource group, dung lượng disk, giá Portal và thời gian dự kiến chạy demo còn cần xác nhận. Giá $8.69/tháng của VM 1 GiB không áp dụng cho VM mới.
+
+Tiếp tục deploy trên VM mới theo yêu cầu ban đầu khi đã xác nhận host key. Không dùng thông tin SSH/DNS hay tiếp tục chẩn đoán VM 1 GiB cũ.
+
+### Trình tự deploy VM 4 GiB
+
+1. Xác nhận thông tin trên, SSH host key, RAM/CPU/disk, DNS và NSG. Nếu là B-series, theo dõi thêm CPU credit.
+2. Upload source release, cài Docker/Compose, xác nhận cgroup v2.
+3. Tạo credentials riêng, chọn production compose và build image tuần tự trên VM.
+4. Chạy Postgres → migration chính thức → seed tài khoản → backend/worker/web.
+5. Xác nhận HTTPS và smoke model-off qua API/queue/Docker/checker thật, rồi thử UI TA/SV.
+6. Kiểm tra quyền riêng tư, tenant, human gate, khôi phục job/restart; đo RAM/CPU lúc idle và đang chấm, ban đầu giữ một worker.
+7. Backup, restore drill vào DB mới và giữ một bản ngoài VM; ghi quy trình rollback theo release.
+8. Phối hợp Người 2 bật model thật khi đủ key/model/cap, phối hợp N0 về publish khi còn job, rồi hoàn thiện bàn giao/CI/video.
 
 ### Chi phí và dữ liệu
 
 Azure for Students cấp $100 credit dùng trong tối đa 12 tháng, không phải $100 mỗi tháng hoặc VM miễn phí liên tục 12 tháng. Hết credit sớm có thể làm subscription bị vô hiệu hóa.
 
-- Trước provisioning, ghi dự toán VM + disk + IP + backup, mức tiêu mỗi ngày và số ngày chạy theo credit còn lại.
+- Trước deploy, đối chiếu giá VM 4 GiB thực tế + disk + IP + backup, mức tiêu mỗi ngày và số ngày chạy theo credit còn lại; chưa có dự toán cho VM mới.
 - Giữ spending limit, không tự nâng sang Pay-As-You-Go. Cảnh báo tại 50%, 75%, 90% credit; cảnh báo ngân sách không phải giới hạn chi tiêu tự động.
 - Backup DB hằng ngày, giữ 7 bản; có bản ngoài VM trước khi nộp và sau thay đổi dữ liệu quan trọng.
 - Kiểm tra restore trên database riêng; có hướng dẫn dựng lại trên VM khác.
 - Rollback về image trước; chỉ restore DB theo quy trình đã kiểm tra, không tự đảo migration.
+- Kiểm tra VM 1 GiB cũ còn chạy hay không, deallocate khi không dùng và xử lý disk/IP theo quyết định của người dùng; không tự xóa tài nguyên hoặc coi VM cũ đã dừng.
 
 Nguồn Azure: [điều kiện Students](https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p), [cấu hình Basv2](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series), [spending limit](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/spending-limit).
 
 ### Thứ tự thực hiện và nghiệm thu
+
+Tiến độ Azure ngày 29/11: đã nhận VM 4 GiB và thông tin IP/DNS/key, sửa ACL key, xác nhận DNS và phản hồi SSH. Đang đối chiếu host key trước khi đăng nhập; chưa build/migrate hoặc nghiệm thu trên VM 4 GiB. Kết quả Docker/swap/upload trước đó thuộc VM 1 GiB, chỉ giữ làm lịch sử ở `deploy/VERIFICATION.md`, không tính là đã hoàn thành bước nào trên VM mới.
 
 - [x] Phase 1: sandbox chấm bài thật, đúng contract, giới hạn và cleanup trong runner.
 - [x] Phase 2: 39 bài SV và 9 nhóm bảo mật chạy qua Docker thật; 72/72 test sandbox đạt.
 - [x] Bước 4/phase worker: Postgres thật với checker giả được inject, có retry, heartbeat, khôi phục và cleanup; 32/32 test worker đạt, gồm Docker/process/API thật.
 - [x] Nối checker thật ở chế độ model-off, hard rule/UNSURE lưu qua worker; 37 test worker đạt. CLI sẵn opt-in Anthropic, chưa gọi provider thật.
 - [ ] Nghiệm thu model thật với key deploy và phối hợp N0 về publish khi còn job.
+- [ ] Nhận thông tin và kiểm tra VM 4 GiB, cài Docker, build production images, migration/seed.
 - [ ] Azure chạy HTTPS và E2E: đăng nhập → tạo lab → nộp → chấm → checker → review → publish.
 - [ ] Xác nhận SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối và restart không mất bài/nhân đôi verdict.
 - [ ] Backup/restore và quy trình rollback được kiểm chứng.
