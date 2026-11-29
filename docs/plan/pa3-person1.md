@@ -1,10 +1,10 @@
 # Kế hoạch thực hiện phần Người 1 PA3
 
-Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; bước 4/worker đã hoàn thành ngày 23/11 theo contract compile `007b3b5` và contract worker `01d2f4e`, với 32/32 test worker và 207/207 test toàn repo ở thời điểm đó. Xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Đã deploy và nghiệm thu API/queue/Docker/checker thật ở chế độ model-off trên Azure VM 4 GiB; model thật và bàn giao cuối còn theo checklist bên dưới.
+Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; bước 4/worker đã hoàn thành ngày 23/11 theo contract compile `007b3b5` và contract worker `01d2f4e`, với 32/32 test worker và 207/207 test toàn repo ở thời điểm đó. Xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Đã deploy và nghiệm thu API/queue/Docker/checker/Gemini thật trên Azure Japan, 5 login, bài preorder 6/6, TA review và publish/replay. Còn GUI, tài liệu nộp chung, tag/CI trên tag và video theo checklist bên dưới.
 
 Người 1 phụ trách sandbox, worker, bộ test bài nộp và bảo mật, đóng gói, deploy Azure, tag và video. Luồng cần hoàn thành là: bài nộp `QUEUED` → worker nhận bài → sandbox compile/chạy test → bài `ACCEPTED` được checker kiểm tra ràng buộc → lưu kết quả để TA review và publish.
 
-**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Local đạt 254 test root + 11 test frontend khi chuẩn bị phase 5. Release `0968e2019a86` đã build trên **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, East Asia** và chạy tại [URL demo](https://ctt5ttq.eastasia.cloudapp.azure.com). HTTPS, smoke thật model-off, giữ bài qua restart stack và backup/restore đều đạt; bản dump đã tải ra PC theo xác nhận của người dùng. Xem [bằng chứng](../../deploy/VERIFICATION.md) và [hướng dẫn deploy](../../deploy/README.md).
+**Cập nhật phase 5 ngày 29/11/2026:** application release `dcb650adf071` đang chạy tại [URL deploy](https://ctt5.japaneast.cloudapp.azure.com), VM Standard_B2ls_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, Japan East. Worker `MODEL_OFF=0`, provider Gemini, model `gemini-2.5-flash`; lời gọi thật có request ID `rcALa92YG9by2roP8vu3wAM`. PR #15 tại `232c0e7` đạt cả 9 checks, gồm SonarCloud; các thay đổi Caddy/helper sau application release chưa được deploy. Kết quả local 254 test root + 11 frontend khi chuẩn bị phase 5 được giữ như số liệu lịch sử. Xem [bằng chứng](../../deploy/VERIFICATION.md) và [hướng dẫn deploy](../../deploy/README.md).
 
 ## 1. Nền móng sử dụng và phạm vi công việc
 
@@ -164,21 +164,21 @@ Prisma client đã được khai báo trực tiếp trong worker theo phê duy�
 
 ### Các điểm phối hợp trước tích hợp production
 
-| Điểm                          | Điều cần thống nhất                                                                                                                                                                                                                                     | Chủ phối hợp               |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Cap model theo lab            | Đã được người dùng duyệt, ghi contract riêng `01d2f4e`: `CheckOptions.labSpentUsd/labCapUsd`. Worker tổng hợp chi phí đã lưu; Người 2 còn phải triển khai quyết định gọi model theo cap. Crash trước commit vẫn có thể phát sinh chi phí chưa ghi nhận. | Người 2                    |
-| Job chạy quá 2 phút           | Đã được người dùng duyệt và ghi cùng commit contract: heartbeat 15s, thu hồi sau 2 phút không heartbeat, chặn attempt cũ ghi đè. Đã triển khai.                                                                                                         | Đã giải quyết trong bước 4 |
-| Checker thật                  | Đã có trên main và tích hợp ở phase 5: hard rules/guardrails/model-off chạy thật; CLI hỗ trợ opt-in Anthropic theo contract. Chưa gọi provider thật, cần key/model/cap deploy do Người 2 chốt.                                                          | Người 2 và Người 1         |
-| Publish khi còn bài đang chấm | Code đếm verdict cần review; chưa quy định chặn bài `QUEUED/RUNNING`. Chốt chính sách và test tương ứng.                                                                                                                                                | Minh Thắng                 |
+| Điểm                          | Điều cần thống nhất                                                                                                                                                                                             | Chủ phối hợp               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Cap model theo lab            | Đã triển khai `CheckOptions.labSpentUsd/labCapUsd`; worker tổng hợp chi phí đã lưu, checker quyết định gọi theo cap. Deployment cấu hình $3/lab. Crash trước commit vẫn có thể phát sinh chi phí chưa ghi nhận. | Người 2 và Người 1         |
+| Job chạy quá 2 phút           | Đã được người dùng duyệt và ghi cùng commit contract: heartbeat 15s, thu hồi sau 2 phút không heartbeat, chặn attempt cũ ghi đè. Đã triển khai.                                                                 | Đã giải quyết trong bước 4 |
+| Checker thật                  | Đã tích hợp adapter Gemini có sẵn; nghiệm thu live trên Japan: C1 PASS/HARD_RULE, C2 PASS/MODEL, request ID và token/chi phí được lưu.                                                                          | Đã nghiệm thu qua API      |
+| Publish khi còn bài đang chấm | Code đếm verdict cần review; chưa quy định chặn bài `QUEUED/RUNNING`. Chốt chính sách và test tương ứng.                                                                                                        | Minh Thắng                 |
 
-Hai thay đổi contract đã được người dùng cho phép rõ ràng và commit trước implementation. Không tự đổi backend/policy publish. Checker thật và chính sách publish khi còn job phải được giải quyết trước khi xác nhận E2E production hoàn chỉnh; test hiện có xác nhận luồng review/publish sau khi chấm xong.
+Hai thay đổi contract đã được người dùng cho phép rõ ràng và commit trước implementation. Không tự đổi backend/policy publish. E2E API đã xác nhận luồng review/publish sau khi chấm xong; không dùng kết quả đó để kết luận chính sách publish khi còn QUEUED/RUNNING đã được xử lý.
 
 ## 5. Deploy Azure và bàn giao
 
 ### Hạ tầng đã chọn
 
 - Azure for Students; Ubuntu 22.04/24.04 LTS x86-64, Docker Engine và Compose.
-- VM xác nhận qua SSH/metadata: `Standard_B2als_v2`, 2 vCPU/4 GiB, East Asia, Ubuntu 24.04.5 LTS x86-64. RAM host khoảng 3.8 GiB; filesystem root 29 GiB, còn 21 GiB sau deploy. Giá thực tế còn chờ đối chiếu Portal.
+- VM hiện tại theo Portal người dùng: `Standard_B2ls_v2`, 2 vCPU/4 GiB, Japan East, Ubuntu 24.04 x64. Giá và thông số disk hiện tại chưa được đối chiếu; không suy ra từ các lần nghiệm thu trước.
 - Dùng `compose.prod.yaml`, đặt `DEPLOY_SMALL=0`. Không áp dụng `compose.small.yaml`, heap/pool/RAM rút gọn hoặc bắt buộc tạo swap của phương án 1 GiB. File hỗ trợ 1 GiB được giữ như phương án cũ, không nằm trong luồng thực hiện hiện tại.
 - Một worker xử lý một bài tại một thời điểm; chỉ tăng concurrency sau khi đo tài nguyên trên VM thật.
 - Compose gồm reverse proxy phục vụ frontend static, backend, worker và PostgreSQL.
@@ -195,18 +195,18 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 - Chạy migration chính thức của Minh Thắng, không tự tạo schema.
 - Dùng `npm run db:seed:accounts -w backend` với đủ `SEED_PASSWORD_*`; không dùng password hoặc tài khoản mock.
 - Pin image phát hành theo commit; có healthcheck, restart policy và log rotation.
-- Tạo `.env`, `.env.worker`, `.env.accounts` mới trên VM; không sao chép cấu hình hay credentials của VM 1 GiB. Khởi động với `MODEL_OFF=1`.
+- Tạo `.env`, `.env.worker`, `.env.accounts` mới trên VM. Cài mới khởi động với `MODEL_OFF=1`; deployment hiện tại đã bật Gemini sau bước cấu hình riêng.
 - Giữ nguyên giới hạn sandbox: compile 10s CPU/20s wall; chạy SV 2s CPU/5s wall, RAM 256 MiB bằng memory-swap, pids 64 và toàn bộ cờ cách ly.
 
 ### VM đã xác nhận và trạng thái vận hành
 
-- Người dùng cung cấp: VM `leetkob-vm`, SKU B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64; IP `20.205.43.217`, DNS `ctt5ttq.eastasia.cloudapp.azure.com`.
-- SSH `azureuser` thành công. Key mới thay tại đường dẫn cũ trên PC; ACL chỉ tài khoản hiện tại truy cập, không đọc/log key. Người dùng đã đối chiếu ED25519 qua Azure Run Command trước khi lưu known_hosts; các kết nối sau giữ strict checking.
-- DNS A khớp IP; frontend/API health trả 200 qua HTTPS từ PC, HTTP redirect 308. Bốn dịch vụ đang chạy; chỉ web publish 80/443 ra host.
-- Backup root cron 02:15 UTC hằng ngày, giữ 7 bản; restore drill vào `drill_20261129_4g_restore_test` đủ 5 users/2 submissions. Dump ngoài VM: `deploy/backups/azure-4g-20261129T030939.dump`, gitignored và ACL giới hạn.
-- Giá Portal, resource group và thời gian dự kiến demo còn chờ người dùng đối chiếu. Giá $8.69/tháng của VM 1 GiB không áp dụng cho VM mới.
+- VM `leetkob-vm-2`, IP `20.89.18.85`, DNS `ctt5.japaneast.cloudapp.azure.com`, SKU B2ls v2, Japan East.
+- SSH `azureuser` thành công; kết nối kiểm tra dùng strict host-key checking. Key được giữ ngoài repo, không đọc/log nội dung.
+- Người dùng quan sát START_OK và health JSON; kiểm tra trực tiếp cho thấy backend/web/Postgres healthy, worker chạy. Nghiệm thu API qua HTTPS công khai đã đạt.
+- Application image tag `dcb650adf071`. Gemini thật đã trả OK: input 722 token, output 114 token, 3707 ms; adapter ghi nhận $0.0005016 cho bài preorder nghiệm thu.
+- Chưa xác nhận backup/restore/cron, restart và rollback trên deployment Japan. Các bằng chứng cũ được ghi riêng theo release trong VERIFICATION, không tự coi là kết quả của deployment hiện tại.
 
-`MODEL_OFF=1`: hard rules chạy thật, semantic thành UNSURE để TA review; DB có 0 ModelCall. Chưa bật model thật hoặc tự kiểm tra GUI; người dùng tự mở demo theo hướng dẫn. Không tiếp tục thao tác VM 1 GiB cũ.
+`MODEL_OFF=0`: C1 PASS/HARD_RULE, C2 PASS/MODEL. Lab `7919dca0-a688-40ec-a5ff-dca6aa59053b` đã PUBLISHED sau review; submission `3c453647-8e81-4ac2-b86a-f0c384525951` ACCEPTED 6/6. SV đọc được lab công bố và kết quả. Chưa chạy kiểm thử giao diện tự động.
 
 ### Trình tự deploy VM 4 GiB
 
@@ -228,26 +228,27 @@ Azure for Students cấp $100 credit dùng trong tối đa 12 tháng, không ph�
 - Backup DB hằng ngày, giữ 7 bản; có bản ngoài VM trước khi nộp và sau thay đổi dữ liệu quan trọng.
 - Kiểm tra restore trên database riêng; có hướng dẫn dựng lại trên VM khác.
 - Rollback về image trước; chỉ restore DB theo quy trình đã kiểm tra, không tự đảo migration.
-- Kiểm tra VM 1 GiB cũ còn chạy hay không, deallocate khi không dùng và xử lý disk/IP theo quyết định của người dùng; không tự xóa tài nguyên hoặc coi VM cũ đã dừng.
 
 Nguồn Azure: [điều kiện Students](https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p), [cấu hình Basv2](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series), [spending limit](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/spending-limit).
 
 ### Thứ tự thực hiện và nghiệm thu
 
-Tiến độ Azure ngày 29/11: đã cài Docker/Compose cgroup v2, build tuần tự, chạy 4 migration và seed 5 tài khoản. Smoke HTTPS model-off đạt; bài merge sort 5 test nộp khi worker dừng, chấm khi bật lại và giữ nguyên sau restart cả stack. DB có 2 submission ACCEPTED, mỗi bài 1 attempt, tổng 4 verdict không trùng, 0 ModelCall. Backup/restore và dump ngoài VM đã kiểm chứng. Chưa nghiệm thu model thật, reboot/crash VM, tải nhiều người hoặc GUI; chưa push/PR/tag/video phase 5.
+Tiến độ hiện tại ngày 29/11: deployment Japan đã chạy 4 migration, seed 5 tài khoản và nghiệm thu HTTPS/API với Gemini thật. Bài preorder ACCEPTED 6/6; một ModelCall OK có request ID, C1/C2 PASS, review/publish/replay và phân quyền/ẩn dữ liệu đúng. PR #15 đạt 9/9 checks trên `232c0e7`. Còn GUI, bàn giao tài liệu chung, tag/CI trên tag và video; các drill vận hành trên deployment hiện tại được theo dõi riêng.
 
 - [x] Phase 1: sandbox chấm bài thật, đúng contract, giới hạn và cleanup trong runner.
 - [x] Phase 2: 39 bài SV và 9 nhóm bảo mật chạy qua Docker thật; 72/72 test sandbox đạt.
 - [x] Bước 4/phase worker: Postgres thật với checker giả được inject, có retry, heartbeat, khôi phục và cleanup; 32/32 test worker đạt, gồm Docker/process/API thật.
-- [x] Nối checker thật ở chế độ model-off, hard rule/UNSURE lưu qua worker; 37 test worker đạt. CLI sẵn opt-in Anthropic, chưa gọi provider thật.
-- [ ] Nghiệm thu model thật với key deploy và phối hợp N0 về publish khi còn job.
+- [x] Nối checker thật ở chế độ model-off và hỗ trợ Gemini/Anthropic; các test không gọi provider thật.
+- [x] Nghiệm thu Gemini thật trên deploy: preorder 6/6, một request ID, verdict MODEL, TA review và publish/replay.
+- [ ] Phối hợp N0 chốt policy publish khi còn job QUEUED/RUNNING; tách khỏi luồng chỉ publish sau JUDGED đã đạt.
 - [x] Nhận thông tin và kiểm tra VM 4 GiB, cài Docker, build production images, migration/seed.
 - [x] Azure chạy HTTPS và smoke API model-off: đăng nhập → tạo lab → nộp → chấm → checker → review → publish.
-- [x] Xác nhận qua API: SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối và restart stack không mất bài/nhân đôi verdict.
-- [x] Backup/restore DB riêng, dump ngoài VM và lịch backup hằng ngày.
-- [ ] Người dùng tự nghiệm thu GUI TA/SV; model thật, đo tải và drill rollback app khi có release production trước.
+- [x] Xác nhận qua API trên Japan: SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối, login 5 tài khoản thành công.
+- [ ] Xác nhận restart/backup/restore/lịch backup trên deployment Japan; các script và bằng chứng lần chạy trước đã có.
+- [ ] Người dùng tự nghiệm thu GUI TA/SV; đo tải và drill rollback app nếu cần trước bàn giao vận hành.
 - [x] Chạy bốn quality gates từ root: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`; 207/207 test đạt ngày 23/11/2026 sau bước 4 (trước đó phase 1–2: 176/176).
 - [x] Chạy lint/format/typecheck/11 test/build frontend khi chuẩn bị phase 5; chưa nghiệm thu browser public trên Azure.
+- [x] PR #15: 9/9 checks đạt trên commit `232c0e7`, gồm Sonar Quality Gate OK; không đồng nghĩa đã có CI trên tag.
 - [ ] CI trên tag `pa3` đạt; bàn giao hướng dẫn deploy, báo cáo test và video không quá 5 phút.
 
 Không gọi model thật trong unit/contract test. Chỉ đánh dấu hoàn thành sau khi đã chạy và ghi nhận kết quả; không thay đổi fixture để làm test xanh.

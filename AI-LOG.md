@@ -170,3 +170,68 @@ Limits: snapshots are not a multi-user or peak-memory benchmark. No GUI automati
 
 User approved Gemini provider support, then clarified that the worker should simply reuse the checker. Fetched origin/main 8815b4a and verified it is an ancestor of this branch; checker has no diff from main, including its Gemini adapter and key configuration. Main still specified Anthropic in the contract and AGENTS.md; contract changes 5170ed5/e2fc653 precede tests and implementation.
 Worker now constructs the existing GeminiJudge and passes it to checkSubmission. Provider auto matches checker CLI (only Gemini key selects Gemini; otherwise Anthropic); explicit selection wins, and optional models retain adapter defaults. MODEL_OFF still defaults to 1. No checker code, dependency, schema or CI was changed. Added provider-selection tests and a complete Fibonacci submission flowing through worker options, real checker and real Gemini adapter with only HTTP mocked; confirms comment removal, hard-rule exclusion from model input, one call, logs and cost-cap suppression. Ten worker tests and ten checker regression tests passed; worker lint/typecheck passed. Existing user-edited password guidance is included. No live model call or auto-deploy pipeline is claimed.
+
+## 2026-11-29 — Người 1: hội thoại về deploy và lỗi Gemini
+
+Tool: Codex, cùng cuộc trò chuyện đã tạo các mục Người 1 ở trên.
+Format: bổ sung tiếp nối lịch sử theo thứ tự trao đổi. Các câu User được trích từ hội thoại; phản hồi Assistant và log dài được tóm tắt, không phải transcript nguyên văn toàn bộ. API key, password, token đăng nhập và nội dung private key được lược bỏ. Các trạng thái ở mục cũ phản ánh thời điểm cũ, không được sửa thành kết quả biết sau.
+
+User: “sửa trên VM là sao?? không phải push lên main thì trên đó mới đổi à?”; “vậy thành viên khác đưa lên làm sao mà VM biết mà build?”
+Assistant (tóm tắt): giải thích repo có CI kiểm tra nhưng chưa có CD. Deployment đang được thực hiện bằng git archive của commit local, SCP và Docker build trên server; push/merge không tự đổi runtime. Không tạo CI/CD mới trong lượt trao đổi này.
+
+User: “đây là gemini key, gắn vào và báo cho tôi để tôi lên chạy thử”.
+Assistant (tóm tắt): nhận key do người dùng cung cấp, ghi trực tiếp qua phiên SSH nhập ẩn vào secret file mode 600, bật MODEL_OFF=0 và CHECKER_PROVIDER=gemini, recreate worker. Giá trị key đã được loại khỏi AI-LOG. Kiểm tra adapter khởi tạo được chưa chứng minh API gọi thành công.
+
+User: “Duyệt cây theo preorder, output in ra mảng chứa các phần tử của cây theo thứ tự preorder / Tạo test”; “thêm ràng buộc nữa, bài này tôi muốn giải bằng đệ quy.”; “tạo bài nộp chuẩn cho sinh viên”.
+Assistant (tóm tắt): đề xuất format cây bằng chỉ số con trái/phải, các test cân bằng/lệch/âm/trùng và lời giải C++ hoàn chỉnh dùng hàm preorder đệ quy, lưu kết quả vào vector. Ràng buộc đệ quy thuộc semantic, không chỉ dò tên hàm. Bộ đề ban đầu chưa được coi là đã chạy nghiệm thu; lần live acceptance cuối sử dụng lab riêng có giới hạn rõ ràng và 6 test.
+
+User: gửi log “HTTP 404” và báo cả hai review là API error.
+Assistant (tóm tắt): đọc cấu hình phát hiện GEMINI_MODEL là chuỗi rỗng, trong khi adapter dùng nullish coalescing nên không lấy model mặc định. API metadata còn trả FAILED_PRECONDITION với thông báo vùng truy cập không được hỗ trợ. Sửa lại nhận định trước đó rằng để trống tên model vẫn lấy default; hướng dẫn dùng model cụ thể và chọn region được hỗ trợ. Không sửa checker của Người 2 để né lỗi.
+
+User: “japan gemini có hỗ trợ không? australia với singapore không nằm trong gói student”.
+Assistant (tóm tắt): đối chiếu danh sách Google và xác nhận Japan được hỗ trợ. Người dùng tự tạo VM tại Japan East, cung cấp Portal screenshot: leetkob-vm-2, Standard B2ls v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, public IP 20.89.18.85 và DNS ctt5.japaneast.cloudapp.azure.com.
+
+## 2026-11-29 — Người 1: hội thoại tạo script và sửa lỗi deploy Japan
+
+User: “bạn nên tạo script để chạy các phần này, bạn không chạy nó (tốn token). Bên trên là cấu hình của vm2”.
+Assistant (tóm tắt): tạo deploy/upload-vm2.ps1 và deploy/vm2.sh. PowerShell đóng gói HEAD, SCP và kiểm tra checksum; Bash chia thành prepare, start-new, gemini và status. Chỉ kiểm tra cú pháp, không tự chạy deploy. Người dùng chạy các bước trên server và gửi output. Không cài thêm dependency hoặc sửa schema.
+
+User: gửi lỗi OpenSSH “UNPROTECTED PRIVATE KEY FILE”; sau đó hỏi “sao nó chạy lâu qáu vậy tôi có cần verify VM2 host gì không?”.
+Assistant (tóm tắt): đưa lệnh ACL cho đúng file key, chỉ current owner được đọc. Log SSH sau đó xác nhận publickey authentication, host key khớp known_hosts, SSH_OK và exit status 0. Không coi việc khớp known_hosts là bằng chứng đã đối chiếu độc lập qua Azure. Không đọc hoặc ghi nội dung private key vào log này.
+
+User: gửi PREPARE_OK và hỏi đã xong chưa; tiếp đó nói “không cần chuyển có gì ở trên đó đâu mà chuyển, chỉ cần account users thôi.”
+Assistant (tóm tắt): phân biệt build với startup; theo lựa chọn người dùng, hướng dẫn start-new tạo database mới và seed lại năm tài khoản. Không chuyển dữ liệu lab cũ. Các tài khoản mới có mật khẩu riêng trong .env.accounts.
+
+User: gửi lỗi maintenance “EACCES: permission denied, open '/app/package.json'”.
+Assistant (tóm tắt): nhận lỗi từ helper do giải nén dưới umask 077 khiến Docker COPY giữ quyền source quá chặt đối với user node. Sửa extraction dùng umask 022, giữ secrets mode 600, thêm repair-source kiểm tra SHA-256 archive trước khi khôi phục source và NON_ROOT_READ_OK sau build. Người dùng cập nhật helper, build lại và chạy thành công migration/account seed/startup. Không đổi container ứng dụng sang root, không chmod 777 hoặc xóa DB volume.
+
+User: “tôi đã đổi mật khẩu rồi mà sao vẫn không vào được, kiểm tra”.
+Assistant (tóm tắt): so sánh password cấu hình với hash DB ngay trên server, chỉ in boolean; cả năm giá trị đủ 12 ký tự nhưng chưa khớp. Chỉ sửa .env.accounts chưa áp dụng password mới vào DB; hướng dẫn chạy official account seed. Lần nghiệm thu sau đã xác nhận cả năm login thành công, không ghi password/token vào log.
+
+## 2026-11-29 — Người 1: hội thoại phạm vi PR và SonarCloud
+
+User: “giờ tôi cần push những gì lên??”; hỏi hai file .ps1/.sh làm gì; sau đó “push 3 file đó lên đi, tạo PR luôn”.
+Assistant (tóm tắt): commit 7438b73 chứa README và hai helper, push nhánh codex/pa3-azure-deploy, mở PR #15 vào main. Giữ PHAN_CONG_PA3.md untracked.
+
+User: “tôi đã đóng PR lại, tại sao lại nhiều file đến như vậy, còn có cả filde DEMO?? Nói gọn lại cho tôi phần deploy vừa rồi đã tạo ra những gì, cho tôi coi status”.
+Assistant (tóm tắt): kiểm tra và sửa thông tin đã báo thiếu: commit mới có ba file nhưng PR so với main có 112 file, 5811 additions/118 deletions, vì nhánh còn mang các commit sandbox/worker/deploy chưa có trên main. deploy/DEMO.md là tài liệu từ lượt deploy trước. Không diễn đạt PR là chỉ chứa ba file; không tự reset hoặc viết lại lịch sử để che phạm vi.
+
+User: “tôi đã mở PR lại, bạn hãy xóa file demo và kiểm tra sonarqueu error để ĩ”.
+Assistant (tóm tắt): xóa deploy/DEMO.md và các tham chiếu. Đọc Sonar API xác nhận gate security đỏ do request nhận URL tùy ý và image Caddy chạy root. Thêm verification client với đích cố định, route UUID v4, chặn redirect và chỉ cho HTTP ở loopback; hai script nghiệm thu dùng chung client. Tách provider resolution để giảm complexity, sửa các cảnh báo shell đơn giản, Caddy chạy UID/GID 10001, drop ALL capabilities và sysctl trong namespace web để bind 80/443. Giữ các vòng lặp cần tuần tự, không tắt Sonar hoặc bỏ check. Helper quản trị quyền volume chỉ được ghi hướng dẫn, không chạy trên deployment.
+
+Verified: 4 test request bảo vệ dùng fetch mock, 10 test worker config/Gemini, lint/typecheck/format và syntax checks liên quan đều đạt. Image Caddy non-root build local; container tạm chạy UID/GID 10001, frontend HTTP 200 và đã gỡ sau kiểm tra. Commit cuối 232c0e7; CI run 46230998397 có cả tám job CI đạt, SonarCloud PASS/Quality Gate OK (tổng chín checks). Không tuyên bố mọi code smell đều đã xử lý. Không merge, tạo tag hoặc deploy bản sửa Caddy lên server.
+
+## 2026-11-29 — Người 1: hội thoại chốt nghiệm thu live và tài liệu
+
+User: “Tổng hợp lại công việc, tôi còn công việc gì nữa là sẽ xong task này”.
+Assistant (tóm tắt): đối chiếu PHAN_CONG_PA3.md và plan; sandbox/worker/deploy đã có, còn nghiệm thu model thật, tài liệu nộp, tag pa3/CI trên tag và video tối đa năm phút. Nêu rõ giới hạn chứng cứ và không giao phần eval của Người 2 thành công việc của Người 1.
+
+User: “không cần nhắc đến vấn đề VM1 làm gì. Việc 1 và 2 không quan tầm. Việc 3 bạn có thể làm được không. Và việc 4 thì cần làm gì?”
+Assistant (tóm tắt): tập trung nghiệm thu API thật trên Japan và giải thích công việc tài liệu/tag; không yêu cầu người dùng xác nhận lại các bước đã cho phép. Tạo một lab preorder riêng qua API với cây rỗng, một nút, cân bằng, lệch trái/phải và âm/trùng. Source C++ dùng đệ quy và không có danh tính SV hoặc comment gửi tới checker. Không dùng unit/contract test hoặc dev set để gọi model thật.
+
+Verified live: 5 account logins 200; create lab 201; submit 202/QUEUED; sandbox JUDGED/ACCEPTED 6/6; C1 PASS/HARD_RULE và C2 PASS/MODEL. Đúng một ModelCall Gemini OK, model gemini-2.5-flash, request ID rcALa92YG9by2roP8vu3wAM, input 722 token, output 114 token, 3707 ms, costUsd adapter ghi nhận 0.0005016. TA lớp khác và SV publish bị 403 problem details; SV không thấy hidden tests, verdict/deduction trước publish. TA confirm hai verdict, pendingCount=0; publish/replay giữ nguyên publishedAt; SV đọc được lab PUBLISHED và submission ACCEPTED. Lần này không có review bắt buộc từ hai PASS nên không kiểm chứng lại nhánh 409 trước review. Đây là E2E API, không phải browser automation hoặc eval run.
+
+Evidence: lab 7919dca0-a688-40ec-a5ff-dca6aa59053b, submission 3c453647-8e81-4ac2-b86a-f0c384525951, application release dcb650adf071. Lab và kết quả được giữ trên bản deploy. Key chỉ ở worker; script nghiệm thu đọc credential riêng trong maintenance, không in token/password/prompt hoặc thay dữ liệu lab có sẵn.
+
+User: “cập nhật các tài liệu phần 1 đi. AI-LOG sẽ là lịch sử trò chuyện trong converse này, tôi đã từng cập nhật một vài hội thoại trong chat này trong AI-LOG rồi đấy.”
+Assistant (tóm tắt): cập nhật deploy/README.md, deploy/VERIFICATION.md và docs/plan/pa3-person1.md theo kết quả thật, URL/cấu hình hiện tại và phần chưa nghiệm thu. Bổ sung tiếp nối các trao đổi vào AI-LOG, giữ nguyên entry cũ, không sao chép secret trong hội thoại. Không tự đánh dấu tag, video, GUI, benchmark hoặc các drill vận hành chưa chạy là đã hoàn thành. Lượt cập nhật này chỉ thay tài liệu, không triển khai hoặc tạo thêm lời gọi model.

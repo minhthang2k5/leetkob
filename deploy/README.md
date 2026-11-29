@@ -1,16 +1,39 @@
 # Phase 5 — Deploy LeeTKOB lên Azure Linux VM
 
-Hướng dẫn ngày 29/11/2026 cho Azure for Students còn $100 credit. Mục tiêu là bản thật: frontend production → API → Postgres queue → worker → Docker sandbox → checker → TA review/publish. Không dùng frontend mock và không triển khai checker giả. Mặc định `MODEL_OFF=1`: AST hard rules chạy thật; semantic thành UNSURE để TA review, chưa gọi provider.
+Hướng dẫn ngày 29/11/2026 cho Azure for Students với credit ban đầu $100. Luồng thực tế: frontend production → API → Postgres queue → worker → Docker sandbox → checker → TA review/publish. Cài mới mặc định `MODEL_OFF=1`; bản đang chạy đã bật Gemini và nghiệm thu qua API thật.
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
 
-**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `0968e2019a86`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
+**Bản đang chạy:** <https://ctt5.japaneast.cloudapp.azure.com>, application release `dcb650adf071`; VM `leetkob-vm-2`, **Standard_B2ls_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, Japan East**, IP `20.89.18.85`. Worker dùng `MODEL_OFF=0`, `CHECKER_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash`, cap cấu hình $3/lab. Đã nghiệm thu 5 login, nộp C++ → chấm 6/6 → Gemini thật → TA review → publish/replay và SV đọc kết quả; xem [bằng chứng](VERIFICATION.md). Không coi nghiệm thu API là kiểm thử giao diện.
+
+**Nguồn và bản chạy khác nhau:** PR #15 tại commit `232c0e7` đạt cả 9 checks, gồm SonarCloud. Bản sửa Caddy non-root và helper nghiệm thu mới trong PR chưa được triển khai lên bản chạy trên.
+
+## Đăng nhập và nghiệm thu đang có
+
+| Username  | Biến mật khẩu riêng trên VM  | Vai trò                    |
+| --------- | ---------------------------- | -------------------------- |
+| `admin`   | `SEED_PASSWORD_ADMIN`        | Admin                      |
+| `ta.a`    | `SEED_PASSWORD_TA_A`         | TA lớp CSC13114-01         |
+| `ta.b`    | `SEED_PASSWORD_TA_B`         | TA lớp CSC13114-02         |
+| `sv.an`   | `SEED_PASSWORD_STUDENT_AN`   | Sinh viên lớp CSC13114-01  |
+| `sv.binh` | `SEED_PASSWORD_STUDENT_BINH` | Sinh viên thứ hai cùng lớp |
+
+Xem mật khẩu tại `nano ~/leetkob/deploy/.env.accounts` trong phiên SSH riêng. Chỉ sửa file chưa đổi mật khẩu DB; cả 5 giá trị phải dài ít nhất 12 ký tự, sau đó áp dụng bằng:
+
+```bash
+cd ~/leetkob
+sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node backend/seed-dist/prisma/accounts.js
+```
+
+Chờ `[Accounts] Ready` rồi đăng nhập lại; thao tác xóa session cũ của 5 tài khoản, giữ lab và bài nộp. Cả 5 tài khoản đã đăng nhập thành công trong lần nghiệm thu API cuối.
+
+[Lab preorder đã nghiệm thu](https://ctt5.japaneast.cloudapp.azure.com/labs/7919dca0-a688-40ec-a5ff-dca6aa59053b) đã PUBLISHED; submission `3c453647-8e81-4ac2-b86a-f0c384525951` đạt 6/6. Gemini trả C2 PASS/MODEL với request ID `rcALa92YG9by2roP8vu3wAM`; C1 PASS/HARD_RULE. Lab đã công bố không nhận bài mới: tạo lab DRAFT riêng nếu muốn nộp thử tiếp.
 
 ## Luồng deploy VM 4 GiB
 
-### Script cho VM2 Japan East (chưa được chạy nghiệm thu)
+### Script cho VM2 Japan East
 
-VM2 từ Portal: `20.89.18.85`, DNS `ctt5.japaneast.cloudapp.azure.com`, Ubuntu 24.04 x64, Standard B2ls v2, 2 vCPU/4 GiB. Các helper bên dưới mới được chuẩn bị; không coi VM2 đã deploy.
+Người dùng đã chạy upload, prepare và start-new thành công; 4 migration được áp dụng và 5 tài khoản được tạo. Lỗi quyền source trong helper ban đầu đã được sửa và build lại thành công. Các lệnh sau dành cho dựng mới hoặc thao tác cụ thể theo mô tả, không phải yêu cầu chạy lại toàn bộ trên deployment đang hoạt động.
 
 Trên PowerShell, trong repo:
 
@@ -26,7 +49,7 @@ Sau upload, SSH vào VM2 bằng key tương ứng và chạy:
 bash ~/leetkob/deploy/vm2.sh prepare
 ```
 
-`prepare` cài Docker nếu chưa có, tạo credentials mode 600 nếu cả ba file chưa tồn tại và build tuần tự. Có thể chạy lại sau lỗi build, giữ credentials. Bước này dừng trước khi tạo DB/chạy app; gửi output để tiếp tục chuyển dữ liệu VM1 nếu cần. Không tự tải hoặc restore backup VM1.
+`prepare` cài Docker nếu chưa có, tạo credentials mode 600 nếu cả ba file chưa tồn tại và build tuần tự. Có thể chạy lại sau lỗi build, giữ credentials. Bước này dừng trước khi tạo DB/chạy app.
 
 Nếu bản helper ban đầu đã giải nén source với `umask 077`, maintenance có thể báo `EACCES /app/package.json`: Docker COPY giữ quyền source, còn container chạy bằng user `node`. Helper đã sửa để giải nén source với umask 022, giữ secret mode 600, và kiểm tra đọc file bằng user container sau build. Với VM đã upload, tải riêng helper mới bằng SCP, rồi chạy `bash ~/leetkob/deploy/vm2.sh repair-source SHA256_CUA_ARCHIVE` và `prepare` lại trước khi thử `start-new`. `repair-source` xác minh checksum archive gốc còn lưu trên VM, chỉ khôi phục các source đầu vào Docker, không ghi đè `.env*` hoặc database. Không chạy lại uploader trên thư mục deployment đang có dữ liệu; không dùng `chmod -R 777` hoặc chuyển container sang root.
 
@@ -36,7 +59,7 @@ Nếu bản helper ban đầu đã giải nén source với `umask 077`, mainten
 bash ~/leetkob/deploy/vm2.sh start-new
 ```
 
-Lệnh chạy migration, seed năm tài khoản vào database mới, bật app và kiểm tra HTTPS; giữ `MODEL_OFF=1`. Không dùng bước này cho database cần khôi phục từ VM1. Xem mật khẩu riêng bằng `nano ~/leetkob/deploy/.env.accounts`, không gửi nội dung file vào chat.
+Lệnh chạy migration, seed năm tài khoản vào database mới, bật app và kiểm tra HTTPS; giữ `MODEL_OFF=1`. Không dùng bước này cho database khôi phục từ backup. Xem mật khẩu riêng bằng `nano ~/leetkob/deploy/.env.accounts`, không gửi nội dung file vào chat.
 
 Sau khi app chạy, có thể tự nhập key ẩn và tên model cụ thể:
 
@@ -45,7 +68,7 @@ bash ~/leetkob/deploy/vm2.sh gemini
 bash ~/leetkob/deploy/vm2.sh status
 ```
 
-Bước `gemini` kiểm tra API metadata và tên model hỗ trợ generateContent trước khi bật `MODEL_OFF=0` và recreate worker. Không để trống model. Không gọi generateContent trong bước này; phải nộp bài demo để kiểm chứng lời gọi và verdict thật. Metadata thành công không bảo đảm model có quota/quyền generateContent. VM1 được giữ nguyên; các script không push GitHub hoặc thiết lập CD.
+Bước `gemini` kiểm tra API metadata và tên model hỗ trợ generateContent trước khi bật `MODEL_OFF=0` và recreate worker. Không để trống model. Không gọi generateContent trong bước này; phải nộp bài demo để kiểm chứng lời gọi và verdict thật. Metadata thành công không bảo đảm model có quota/quyền generateContent. Các script không push GitHub hoặc thiết lập CD.
 
 1. Xác nhận thông tin VM, SSH, DNS và NSG theo mục 1. Kiểm tra RAM/CPU/disk thực tế sau khi kết nối.
 2. Đóng gói source của commit đã kiểm chứng trên PC, upload source và cài Docker trên VM theo mục 2–3.
@@ -60,17 +83,15 @@ Sandbox SV giữ nguyên compile 10s CPU/20s wall, runtime 2s CPU/5s wall, RAM 2
 
 ## 1. Thông tin VM và điều kiện trước deploy
 
-Bạn đã tạo VM; bước tiếp theo là cung cấp các thông tin sau, không cần tạo lại:
+Thông tin hiện tại đã ghi ở đầu tài liệu. Khi dựng deployment khác, xác nhận các thông tin sau:
 
 - Tên VM/resource group, **Size/SKU**, số vCPU, RAM 4 GiB và region.
 - OS/version và kiến trúc; luồng hiện có hỗ trợ **Ubuntu 22.04/24.04 LTS x86-64**. Kiểm tra trước nếu VM dùng image/kiến trúc khác.
 - Public IP và **FQDN thật** từ Public IP → Configuration → DNS name label. Không suy ra hostname từ region hoặc tái sử dụng IP cũ khi chưa xác nhận.
 - SSH username và **đường dẫn file key trên máy bạn**; không gửi nội dung private key/password.
-- Giá VM hiển thị trên Portal, loại/dung lượng disk và thời gian dự kiến chạy demo. Giá $8.69/tháng từng ghi nhận thuộc lựa chọn 1 GiB cũ, không dùng để dự toán VM 4 GiB.
+- Giá VM hiển thị trên Portal, loại/dung lượng disk và thời gian dự kiến chạy demo; không dùng giá của SKU hoặc region khác để dự toán.
 
 Điều kiện mạng: public IP Standard/static; NSG cho TCP 80/443 từ Internet, TCP 22 từ IP quản trị `/32`. PostgreSQL và Docker API không public; không mở 3000, 5432, 2375/2376. DNS phải trỏ đúng public IP để xin HTTPS. [Hướng dẫn DNS label Azure](https://learn.microsoft.com/en-us/azure/virtual-machines/create-fqdn).
-
-VM 1 GiB cũ chỉ còn là lịch sử thử nghiệm. Nếu còn giữ VM đó, kiểm tra trạng thái và chủ động Stop (deallocate) khi không dùng; xử lý disk/IP sau khi xác nhận dữ liệu cần giữ. Không tự xóa tài nguyên cũ hoặc sao chép `.env`/credentials sang VM 4 GiB. Hướng dẫn dừng tính phí ở mục 10.
 
 ## 2. Đóng gói release trên máy Windows
 
@@ -111,7 +132,7 @@ Trên VM:
 
 ```bash
 cd ~/leetkob
-tar -xf ~/leetkob-release.tar
+(umask 022; tar --no-same-owner --no-same-permissions -xf ~/leetkob-release.tar)
 sudo bash deploy/bootstrap-ubuntu.sh
 ```
 
@@ -136,7 +157,7 @@ printf '\nDEPLOY_SMALL=0\n' >> deploy/.env
 
 - `deploy/.env`: DB URL/password, sampling seed ổn định, release tag, DNS, model-off/cap.
 - `deploy/.env.accounts`: 5 password ngẫu nhiên cho `admin`, `ta.a`, `ta.b`, `sv.an`, `sv.binh`. Xem bằng editor trên VM khi cần đăng nhập, lưu vào password manager riêng; không paste vào chat/log/README.
-- `deploy/.env.worker`: key/model Anthropic; mặc định để trống. Chỉ worker được nhận file này. API/web/Postgres/sandbox không nhận key.
+- `deploy/.env.worker`: key/model Gemini hoặc Anthropic. Chỉ worker được nhận file này. API/web/Postgres/sandbox không nhận key.
 
 Không chạy `docker compose config` không có `--quiet`, vì nó có thể in secret đã resolve. Không đổi DB password trong `.env` sau khi volume đã có dữ liệu mà không làm quy trình rotate tương ứng trong PostgreSQL.
 
@@ -190,7 +211,7 @@ Theo dõi `free -h` và `sudo docker stats --no-stream` khi idle và khi có bà
 
 ## 7. Nghiệm thu bằng API và giao diện thật
 
-Giữ `MODEL_OFF=1`, chạy:
+Smoke dưới đây chỉ dành cho lần nghiệm thu offline với worker thật sự ở `MODEL_OFF=1`. Bản hiện tại đang bật Gemini nên không chạy lệnh này để kết luận nghiệm thu model thật; bằng chứng model thật đã ghi trong `VERIFICATION.md`.
 
 ```bash
 sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node deploy/smoke.mjs "https://$SITE_ADDRESS"
@@ -221,13 +242,13 @@ sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance
   node deploy/restart-check.mjs verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID
 ```
 
-Helper đọc từ stdin trong container maintenance, không cần thay image ứng dụng hoặc mount thư mục vào sandbox. Nếu bước queue gặp lỗi, bật lại worker trước khi chẩn đoán. Lab được giữ DRAFT để kiểm tra/review thủ công; helper không tự publish hoặc xóa dữ liệu. Smoke API và helper không thay thế việc người dùng tự mở giao diện demo.
+Helper được đóng gói trong image maintenance cùng `verification-client.mjs`; dùng image đã build từ Dockerfile có các file này. Không mount thư mục vào sandbox. Nếu bước queue gặp lỗi, bật lại worker trước khi chẩn đoán. Lab được giữ DRAFT để kiểm tra/review thủ công; helper không tự publish hoặc xóa dữ liệu. Smoke API và helper không thay thế việc người dùng tự mở giao diện demo.
 
 ## 8. Bật model thật sau nghiệm thu offline
 
 Worker dùng lại adapter Anthropic/Gemini đã có của checker. `MODEL_OFF=0` bật model; `CHECKER_PROVIDER=auto` (mặc định) chọn Gemini nếu chỉ có `GEMINI_API_KEY`, còn lại chọn Anthropic, giống checker CLI. Có thể chọn rõ `gemini` hoặc `anthropic`. Model override là tùy chọn, adapter giữ default hiện có; không thay thuật toán checker. Key chỉ nằm trong `deploy/.env.worker` của VM, không gửi vào chat. Có budget phía provider; Azure credit không trả phí provider model.
 
-1. Backup trước. Edit `deploy/.env.worker` trên VM: dùng `GEMINI_API_KEY`/`GEMINI_MODEL` cho Gemini hoặc `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` cho Anthropic. Model là tùy chọn; tự điền key, giữ file mode 600.
+1. Backup trước. Edit `deploy/.env.worker` trên VM: dùng `GEMINI_API_KEY`/`GEMINI_MODEL` cho Gemini hoặc `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` cho Anthropic. Với Gemini, điền tên model cụ thể như cấu hình đã nghiệm thu `gemini-2.5-flash`; không để `GEMINI_MODEL=` rỗng, vì adapter hiện dùng `??` nên chuỗi rỗng không chọn default và tạo endpoint sai. Tự điền key, giữ file mode 600.
 2. Edit `deploy/.env`: `MODEL_OFF=0`, `CHECKER_PROVIDER=gemini` để chọn Gemini rõ ràng (hoặc để auto), cap/timeout theo nhóm. Sampling seed và DB password giữ nguyên.
 3. `sudo bash deploy/compose.sh up -d --force-recreate worker`.
 4. Nộp đúng một bài có semantic constraint và kiểm tra verdict + ModelCall requestId/token/cost. Lỗi/timeout phải thành UNSURE, không tự động trừ điểm như một kết luận chắc chắn. Không dùng script offline smoke khi bật model thật.
@@ -248,7 +269,7 @@ Backup custom-format, quyền hạn chế; script giữ 7 bản mới nhất. Re
 15 2 * * * bash /home/azureuser/leetkob/deploy/backup.sh >> /var/log/leetkob-backup.log 2>&1
 ```
 
-VM hiện tại đã cài lịch tương đương tại `/etc/cron.d/leetkob-backup` với user `root`, 02:15 UTC (09:15 giờ Việt Nam) mỗi ngày. Không cài thêm lịch trùng trong crontab. Bản đầu đã backup/restore thủ công thành công; lần chạy tự động đầu còn chờ đến lịch.
+Chưa xác nhận cron backup hoặc restore drill trên deployment Japan hiện tại. Kiểm tra `/etc/cron.d/leetkob-backup` và root crontab trước khi thêm lịch để tránh chạy trùng. Kết quả backup/restore trong các lần nghiệm thu trước được ghi riêng trong `VERIFICATION.md`, không suy ra cron đã được cài trên deployment mới.
 
 Copy ít nhất một bản dump ra máy cá nhân qua scp sau nghiệm thu và trước nộp. File do root cron tạo có mode 600; để tải qua tài khoản SSH, dùng `sudo install -o "$(id -u)" -g "$(id -g)" -m 600 deploy/backups/TEN_FILE.dump "$HOME/leetkob-backup.dump"`, rồi scp file đó về máy bạn. Bản chỉ nằm trên cùng OS disk không bảo vệ khi mất VM/disk. Backup secret `.env*` riêng trong kho an toàn; chúng không nằm trong DB dump. Không upload backup hoặc credentials vào git.
 
@@ -258,6 +279,6 @@ Copy ít nhất một bản dump ra máy cá nhân qua scp sau nghiệm thu và 
 - Rollback app: đặt `RELEASE_TAG` về tag cũ còn lưu, chạy `up -d --no-build backend worker web`. Chỉ làm khi schema còn tương thích. Không tự đảo migration/restore ghi đè DB; khôi phục dữ liệu là một thao tác riêng phải được xác nhận và kiểm chứng.
 - `sudo bash deploy/compose.sh stop` dừng app và giữ data. **VM Azure vẫn có thể tiếp tục tính phí.**
 - Kết thúc demo: Azure Portal → VM → Stop, xác nhận trạng thái **Stopped (deallocated)**. Disk/public IP có thể còn tính phí. Muốn xóa resource group để dừng các khoản đó, tải backup/secret ra trước và xác nhận riêng thao tác xóa. Không tự xóa VM/resource group/volume.
-- Chưa push tag `pa3`, quay video hoặc gọi phase 5 hoàn thành cho đến khi HTTPS, E2E, restart và restore drill trên VM thật đều được quan sát. Không tự merge PR hoặc bỏ qua approval/checks.
+- HTTPS và E2E model thật qua API đã đạt trên bản hiện tại. Phần bàn giao còn tag `pa3`/CI trên tag, video tối đa 5 phút và xác nhận GUI; kiểm chứng vận hành restart/backup/restore trên deployment hiện tại được theo dõi riêng. Không tự merge PR hoặc bỏ qua approval/checks.
 
 [Nguồn billing theo trạng thái VM](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing).

@@ -1,10 +1,58 @@
 # Phase 5 — trạng thái kiểm chứng 29/11/2026
 
+## Trạng thái hiện tại: Japan East, Gemini thật
+
+URL: <https://ctt5.japaneast.cloudapp.azure.com>. VM `leetkob-vm-2`, IP `20.89.18.85`, Standard_B2ls_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64 (thông tin Portal người dùng cung cấp). Application image tag `dcb650adf071` được đọc trực tiếp từ Compose; worker xác nhận `MODEL_OFF=0`, provider `gemini`, model `gemini-2.5-flash`, cap cấu hình $3/lab. Người dùng chạy script upload/prepare/start-new, áp dụng thành công bốn migration và seed năm tài khoản.
+
+Nghiệm thu live qua HTTPS/API thật, không dùng Vitest/Supertest trên DB deploy và không phải eval dev set. Credentials được đọc riêng trong maintenance; Gemini key chỉ ở worker. Một lab preorder riêng được tạo, giữ lại sau nghiệm thu; không sửa các lab có sẵn.
+
+| Bước                    | Kết quả quan sát                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Login                   | `admin`, `ta.a`, `ta.b`, `sv.an`, `sv.binh` đều trả 200                                                         |
+| Tạo lab / nộp           | API tạo lab 201; nộp source C++ hoàn chỉnh trả 202/QUEUED                                                       |
+| Sandbox thật            | JUDGED/ACCEPTED, 6/6: rỗng, một nút, cân bằng, lệch trái, lệch phải, giá trị âm/trùng                           |
+| C1 cấm `std::sort`      | PASS, source HARD_RULE                                                                                          |
+| C2 preorder bằng đệ quy | PASS, source MODEL; evidence được checker chấp nhận                                                             |
+| Quyền riêng tư          | SV nhận tests rỗng, không có deduction trong constraints; submission trước publish không chứa verdict/deduction |
+| Phân quyền              | TA lớp khác đọc lab bị 403 problem details; SV publish bị 403 problem details                                   |
+| TA review               | Confirm cả hai verdict qua API, `isReviewed=true`, pendingCount=0                                               |
+| Publish / replay        | PUBLISHED; gọi lại trả cùng publishedAt và `Idempotent-Replayed: true`                                          |
+| SV đọc kết quả          | Đọc được lab PUBLISHED và submission ACCEPTED                                                                   |
+
+Lab: [`7919dca0-a688-40ec-a5ff-dca6aa59053b`](https://ctt5.japaneast.cloudapp.azure.com/labs/7919dca0-a688-40ec-a5ff-dca6aa59053b). Submission: `3c453647-8e81-4ac2-b86a-f0c384525951`.
+
+Metadata từ đúng một ModelCall của submission này:
+
+```json
+{
+  "provider": "gemini",
+  "model": "gemini-2.5-flash",
+  "requestId": "rcALa92YG9by2roP8vu3wAM",
+  "status": "OK",
+  "inputTokens": 722,
+  "outputTokens": 114,
+  "ms": 3707,
+  "costUsd": 0.0005016
+}
+```
+
+`costUsd` là giá trị adapter ghi nhận, không phải hóa đơn được đối chiếu từ provider. Đây là lời gọi thật có request ID, không mock. Lần nghiệm thu này không phát sinh review bắt buộc từ hai PASS, nên không kiểm chứng lại nhánh 409 REVIEWS_PENDING trên deployment hiện tại; nhánh đó đã có unit/contract tests và smoke model-off trong các lần chạy trước. Không gọi kết quả API là đã tự động kiểm thử GUI.
+
+## PR và kiểm tra mới nhất
+
+[PR #15](https://github.com/minhthang2k5/leetkob/pull/15), commit `232c0e7`: cả 9 checks PASS ở [CI run 46230998397](https://github.com/minhthang2k5/leetkob/actions/runs/46230998397): lint, format-check, typecheck, test, frontend, sandbox, checker, eval-data và SonarCloud. Sonar Quality Gate trả OK; security/reliability/maintainability rating đều A, duplication 0.4%, hotspots reviewed 100%.
+
+Sửa Sonar đã kiểm tra local: 4 test bảo vệ request (fetch mock, không credentials/mạng), 10 test worker config/Gemini (mock HTTP), worker lint/typecheck/format, cú pháp Bash/Node và Compose config --quiet. Caddy non-root được build riêng và chạy trong container tạm local, UID/GID 10001, drop ALL capabilities, sysctl cho phép bind 80; frontend trả HTTP 200. Container tạm đã gỡ sau kiểm tra. Chưa deploy thay đổi Caddy/helper từ PR lên application release đang chạy; hướng dẫn nâng cấp quyền volume có trong README.
+
+## Các lần kiểm chứng trước — giữ làm lịch sử
+
+Các số liệu dưới đây thuộc release/môi trường được ghi ở từng mục, không phải trạng thái runtime hiện tại. Không dùng chúng để khẳng định backup, cron, restart hoặc benchmark đã được kiểm chứng trên deployment Japan.
+
 Nhánh `codex/pa3-azure-deploy`, nền `origin/main@8815b4a` (checker thật) được merge với `origin/codex/pa3-person1-contract@417b92a` (PR #11 sandbox/worker). PR #11 đã merge vào nhánh contract, nên main một mình chưa chứa implementation Người 1. Không ghi đè checker, backend, schema, CI hoặc eval.
 
-## Cập nhật Gemini ngày 29/11
+### Lần tích hợp Gemini trước nghiệm thu live
 
-Release hiện trên VM: `0968e2019a86`, thay release khởi tạo `809e7365b6b0` bên dưới. Đã fetch và xác nhận main `8815b4a` là ancestor; checker không có diff với main. Contract/AGENTS.md được đồng bộ sau xác nhận của người dùng; worker chỉ tạo adapter GeminiJudge có sẵn và truyền vào checkSubmission. Provider auto giống CLI: chỉ có Gemini key thì chọn Gemini, còn lại Anthropic; chọn rõ provider sẽ ưu tiên lựa chọn đó. Model override là tùy chọn theo adapter hiện có.
+Release ở lần tích hợp này: `0968e2019a86`, thay release khởi tạo `809e7365b6b0` bên dưới. Đã fetch và xác nhận main `8815b4a` là ancestor; checker không có diff với main. Contract/AGENTS.md được đồng bộ sau xác nhận của người dùng; worker chỉ tạo adapter GeminiJudge có sẵn và truyền vào checkSubmission. Provider auto giống CLI: chỉ có Gemini key thì chọn Gemini; còn lại Anthropic. Khi cấu hình Gemini bằng env, phải ghi model cụ thể hoặc bỏ hẳn biến; chuỗi rỗng không được adapter coi là undefined.
 
 Đã chạy 10 test worker cho cấu hình/provider và luồng checker/Gemini adapter (chỉ mock HTTP), 10 test regression checker; worker lint/typecheck và format đạt. Chưa chạy lại full suite DB/Docker của các workspace cho lần chỉnh config này, không cộng kết quả targeted vào số test full-suite bên dưới.
 
@@ -64,13 +112,13 @@ Snapshot sau bài merge sort: web 16.1 MiB, worker 203.1 MiB, backend 95.69 MiB,
 
 Lỗi thao tác đã sửa: Compose không hỗ trợ `run --no-build`; dùng `run --pull never` khi image đã build. Lần lỗi xảy ra trước migration, lệnh đúng sau đó thành công. curl Schannel trên PC lỗi LSA cục bộ; dùng Node fetch với TLS validation, không dùng `-k` hay tắt kiểm tra chứng chỉ.
 
-## Phần còn lại
+## Phần còn lại hiện tại
 
 - Người dùng tự mở GUI TA/SV; không tuyên bố đã chạy browser test public.
-- Chưa gọi Anthropic thật; `MODEL_OFF=1`, cần key deploy/model/cap do N2 chốt. Azure credit không thanh toán Anthropic.
+- Gemini thật và E2E API đã đạt như mục đầu; không yêu cầu thêm một lần gọi Anthropic để chứng minh cùng luồng. Azure credit không trả phí model provider.
 - N0 còn cần chốt chặn publish khi QUEUED/RUNNING; smoke chỉ publish khi đã JUDGED.
-- Chưa đo peak/tải nhiều người/CPU credit hoặc reboot/crash VM trên Azure; đã nghiệm thu restart dịch vụ. Giá Portal/resource group/thời gian demo chưa đối chiếu.
-- Rollback có hướng dẫn, chưa drill quay về release production trước vì đây là bản deploy đầu tiên. Chưa push/PR/CI từ xa cho phase 5, chưa tag/video.
+- Chưa đo peak/tải nhiều người/CPU credit hoặc reboot/crash trên deployment Japan. Giá Portal/resource group/thời gian demo chưa đối chiếu; các số đo và restart ở phần lịch sử không thay thế kiểm chứng môi trường hiện tại.
+- Backup/restore/cron, restart và rollback trên deployment Japan chưa được nghiệm thu lại. PR và CI từ xa đã đạt; tag `pa3`/CI trên tag, video tối đa 5 phút và tài liệu nộp chung còn chưa hoàn thành.
 
 ## Lịch sử VM 1 GiB — không áp dụng cho VM 4 GiB
 
