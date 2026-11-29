@@ -172,11 +172,12 @@ Rules:
 4. **Cost cap per lab** (brief, section 3): before calling the model the checker is told the lab's spend so far;
    past the cap it does not call the model and the semantic constraints become `UNSURE` with
    `reason: "lab cost cap reached"`. The cap amount is N2's decision and is recorded in `README.md`.
-5. Deployments may explicitly select Anthropic or Gemini. The worker defaults to `MODEL_OFF=1`;
+5. Deployments support Anthropic or Gemini. The worker defaults to `MODEL_OFF=1`;
    merely providing a key never enables calls. With `MODEL_OFF=0`, `CHECKER_PROVIDER` selects
-   `anthropic` (legacy default) or `gemini`; unknown/auto providers are rejected rather than inferred
-   from available keys. The selected provider's key is required; Gemini also requires an explicit
-   `GEMINI_MODEL` so deployment does not silently use an outdated model default. Keys are supplied
+   `anthropic`, `gemini`, or `auto` (default). Auto matches the checker CLI: only a Gemini key
+   selects Gemini; otherwise Anthropic is selected. Explicit selection takes precedence and
+   unknown providers are rejected. The selected key is required. Optional model variables use
+   the existing adapter defaults, just as in the checker CLI. Keys are supplied
    only to the trusted worker environment, never frontend, CI, image builds or student sandboxes.
    One call per submission, anonymisation, guardrails, timeout and cost-cap rules apply to both providers.
 
