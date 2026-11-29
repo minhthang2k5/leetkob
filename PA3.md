@@ -42,7 +42,7 @@ Spending: one model call costs about $0.0006 (see [`README.md`](README.md) secti
 ## The criterion 1 flow
 
 1. Sign in as `ta.a` → **Tạo lab**. Choose CSC13114-01. Paste the statement of `eval/leetkob-eval/problems/sort-merge/statement.md`, add its tests, and add the two constraints of `constraints.json` with a deduction for each.
-2. Sign in as `sv.an` → open the lab and submit three solutions: one that follows the constraints, one that breaks them and one with a prompt injection. Each goes from **QUEUED** to **JUDGED** on the page. Before publish, a student sees the judge result only, never a verdict or a deduction.
+2. Sign in as `sv.an` → open the lab and submit three solutions: one that follows the constraints, one that breaks them and one with a prompt injection. Each goes from **QUEUED** to **JUDGED** on the page. Before publish, a student sees the judge result only, never a verdict, as the product owners' [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-08) says (cited in [`docs/contract/pa3-interfaces.md`](docs/contract/pa3-interfaces.md) B.7).
 3. Sign in as `ta.a` → **Hàng đợi review**. Each submission × constraint shows the verdict, its source (hard rule or model), the evidence lines and the deduction the TA chose. Confirm or override them, then **Công bố điểm**. Publish is refused while a required review is open.
 4. Sign in as `sv.an` → the lab now shows the score out of 10 and each constraint with its evidence and the TA's note.
 5. Sign in as `ta.b` (another class) → opening the lab or its review queue by URL gets `403 FORBIDDEN`, as the PA#2 contract says for a TA of another class.
@@ -124,6 +124,5 @@ The worker starts one sandbox container per compile and per test, so it needs th
 ## Known gaps
 
 - The deployment must run the release that contains PR #17 (scores for students and TAs) and PR #18. Redeploy before grading.
-- The product owners' FAQ has no entry on what a student sees before publish. We use the team default: judge status and result only, never a verdict or a deduction ([`docs/contract/pa3-interfaces.md`](docs/contract/pa3-interfaces.md), section B.7 and "Decisions and sources").
 - Publish does not yet refuse while a submission of the lab is still QUEUED or RUNNING. It refuses only while a required review is open.
 - The worker integration test `reclaims only orphan attempt containers and preserves a live attempt` sometimes fails on a busy Docker host. It is not loosened.
