@@ -318,3 +318,76 @@ Verified:
   - **`unsure rate`**: **`1.0%` (`1/102`)** (target `<= 20.0%`)
   - **Call log**: **39/39 `OK`**, **`0` missing `requestId`**, tổng chi phí ước tính **`$0.022116`** (~**`$0.0454`** cho 1 lab 80 bài, dưới trần `$3.0/lab`).
 
+
+## 2026-11-22 – 2026-11-23 — N0 (Minh Thắng): phân công PA#3, contract v1, workspaces và CI
+Tool: Claude Code (Anthropic Claude).  
+Asked for: cập nhật file phân công theo lịch mới, gom các mục đã chốt (chữ ký `judge()`, `checkSubmission()`, `SemanticJudge`, queue, enum, ai tạo key) vào plan, rồi viết `docs/contract/pa3-interfaces.md`, npm workspaces và CI cho cả nhóm.  
+Kept:
+- Contract v1 với phần A (interface giữa các package) và phần B (endpoint, lỗi RFC 9457, thứ tự kiểm tra `400 → 404 → 403`), commit `1f542a9`, `f2a0cef`, `ce2546c`, `94cda28`.
+- Workspaces `shared` / `sandbox` / `checker` / `worker` / `backend` (`0191b74`) và CI chạy 4 check ở gốc repo (`42c7c0b`); thêm job `frontend`, `sandbox`, `checker`, `eval-data`, chạy cả trên tag `pa3` (`ae79c06`).
+- `AGENTS.md` thêm danh sách "never" lấy từ bảng "bắt lỗi assistant" của rubric (`81ade35`).  
+Changed: assistant đề xuất tách bước 1 và bước 2 thành nhiều PR; tôi yêu cầu gộp các bước còn lại vào một PR, mỗi bước một commit, để review gọn mà vẫn giữ lịch sử từng phần.  
+Rejected: tên thật của hai bạn trong file phân công trước khi các bạn tự chọn việc (đổi thành Người 1 / Người 2); chép mã hoặc tên case của dev set vào rule hay prompt.  
+Verified: `npm run lint`, `format:check`, `typecheck`, `npm test` ở gốc repo xanh trước khi mở PR #7 và #8.
+
+## 2026-11-23 — N0: database, đăng nhập, labs, submissions, review queue (PR #9)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: làm các bước 3–8 của phần tôi: bảng Prisma, đăng nhập bằng username + mật khẩu, API labs/submissions/review theo contract B.3–B.6, nối frontend với API thật.  
+Kept:
+- Bảng `submissions` làm queue (`attempts`, `lockedAt`), `constraint_verdicts`, `model_calls`, `sessions` (`f45fd9e`); mật khẩu băm `scrypt`, token lưu dạng SHA-256, hạn 12 giờ (`3557b8d`).
+- Giới hạn 5 bài / 10 phút / lab / sinh viên, khoá bằng `pg_advisory_xact_lock` để 4 request cùng lúc không lọt quá giới hạn (`925a79f`).
+- Publish đếm verdict cần review trong `constraint_verdicts` (`4412177`, `0b1c833`).  
+Changed:
+- `prisma migrate dev` từ chối chạy khi không có terminal tương tác; dùng `prisma migrate diff ... --script` để sinh SQL rồi `migrate deploy`.
+- Fixture lớp học dùng id có chữ số phiên bản 0 nên các route mới trả 400 đúng theo contract; sửa riêng fixture thành UUID v4 trong commit `7593c1d`, không đổi code.
+- Script dev chạy `tsx --conditions=source watch ...` nên `tsx` coi `watch` là tên file và thoát ngay; đổi thành `tsx watch --conditions=source ...` (`4b2e34c`).
+- SonarCloud báo S5145 (log injection) vì `respond()` ghi `error.message`; đổi sang chỉ ghi tên lớp lỗi, rồi sửa luôn error middleware cho đồng bộ (`e609d7c`, `03e69ac`).
+- Regex `bannedNames` ghép nhầm hai dấu backtick nằm ở hai dòng khác nhau; đổi thành `` /`([^`\n]*)`/g `` kèm test (`0a04399`).
+- Test body quá 2 MB làm kết nối bị ngắt (ECONNRESET) thay vì trả 413; thay bằng unit test với giới hạn 1 KB.  
+Rejected: nới assertion của bất kỳ test nào để CI xanh; chạy test trên database dev.  
+Verified: test khoá giới hạn nộp bài được kiểm chứng bằng cách tạm gỡ khoá: không có khoá thì cả 4 bài lọt qua và test đỏ; có khoá thì xanh. Backend 97/97 test xanh lúc mở PR #17.
+
+## 2026-11-24 — N0: đưa dev set vào repo nguyên byte (PR #12)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: đọc repo `fithcmus/awad-leetkob-eval`, xác nhận đó là dev set của đề, rồi chép vào `eval/leetkob-eval/`.  
+Kept: chép từ commit `552c811` của repo gốc; thêm `.gitattributes` với `eval/leetkob-eval/** -text` vì các file gốc dùng CRLF, Git tự đổi xuống dòng thì SHA-256 sẽ sai (`ec16f05`); `scripts/check-eval-data.mjs` và job CI `eval-data`.  
+Changed: không có.  
+Rejected: sửa bất kỳ file nào trong dev set, kể cả chuẩn hoá xuống dòng.  
+Verified: SHA-256 `eval.mjs` bắt đầu bằng `c836edd8713521bb`, `labels.jsonl` bằng `262cda7b0ef5612e`; chạy checker ở chế độ tắt model trên dev set: 0 trừ oan, 55/55 cặp ban-list quyết định đúng.
+
+## 2026-11-29 — N0: review và sửa nhánh, guardrail của checker (PR #14, #16)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: review phần của Người 1 sau khi merge, xử lý PR #11 bị squash vào sai base, resolve xung đột PR #15, và kiểm tra guardrail của checker.  
+Kept:
+- PR #16 mở lại từ nhánh gốc của PR #11 và merge bằng "Create a merge commit", để lịch sử giữ đủ các commit riêng (`51fa920`, `ed76b28`, ...). Commit squash `417b92a` vẫn còn trên main và được ghi rõ trong self-assessment.
+- Guardrail chấp nhận bằng chứng trích từ dòng đã bỏ comment, và verdict VIOLATION bắt buộc có bằng chứng (`df2e143`); key Gemini gửi qua header `x-goog-api-key` thay vì URL (`c0f0afa`); call log khi TIMEOUT vẫn giữ tên model và prompt (`caf5ff0`).  
+Changed: khi resolve PR #15, giữ bản của Người 1 cho `AI-LOG.md`, `worker/README.md`, `worker/src/main.ts` và spec tích hợp của worker; sau khi merge, cây thư mục khớp đúng commit `f80a323`.  
+Rejected: approve hay merge thay cho người khác; ruleset `Protect-main` cũng chặn việc tôi tự duyệt PR có commit do tôi push.  
+Verified: CI xanh trên PR #14 và #16; test worker `reclaims only orphan attempt containers…` lúc pass lúc fail cả trên main lẫn trên nhánh (main ✗✓✗, nhánh ✓✗✓), đã báo cho Người 1 và không nới test.
+
+## 2026-11-29 — N0: điểm cho sinh viên và TA, thiết kế lại giao diện, xem lại code đã nộp (PR #17)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: sinh viên không thấy điểm sau khi công bố, TA không thấy tổng điểm khi review; thiết kế lại toàn bộ giao diện theo ảnh mẫu "Labs · TA home"; cho xem lại code đã nộp trên một trang riêng.  
+Kept:
+- Contract B.4 thêm `stats` / `mine`, B.7 thêm `GET /v1/labs/{labId}/results` (`f07c5c5`, `e388301`); B.5: lấy một bài nộp thì trả cả `code` (`089b28a`, `2e1369b`). Mỗi thay đổi contract đều được tôi duyệt trước khi sửa.
+- Công thức điểm `max(0, 10 − tổng mức trừ)` trên bài Accepted mới nhất; verdict chưa review chỉ hiện ở bản xem trước của TA và không trừ điểm.  
+Changed:
+- Kỳ vọng ban đầu của test RS-01 trừ điểm cả verdict đang chờ review, trái với contract; sửa test trước khi commit.
+- CSS `.submission-layout` ghi đè làm khung code co lại còn khoảng 85px; chỉ cho bố cục hai cột khi màn hình rộng từ 1101px.
+- Hộp xác nhận công bố được sắp lại theo yêu cầu: "Công bố điểm" bên trái, "Huỷ" bên phải và được focus sẵn (`44a8222`, `b303771`).  
+Rejected: hiển thị điểm cho sinh viên trước khi công bố; đưa test ẩn hay mức trừ ra frontend của sinh viên.  
+Verified: backend 97/97, frontend 14/14 test xanh; chạy thử frontend và backend thật trên máy với các tài khoản test và kiểm tra từng trang trên trình duyệt.
+
+## 2026-11-29 — N0: tài liệu nộp bài, FAQ và các lỗi assistant đã nói sai (PR #19)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: viết `PA3.md`, mục 7 của README (model và chi phí một lab), self-assessment PA#3, đọc FAQ của product owners và trích entry phù hợp; review PR #18 của Người 2.  
+Kept:
+- Chi phí một lab 80 bài tính từ 27 lời gọi `gemini-2.5-flash` trong `eval/runs/2026-11-29/calls.jsonl`: $0.000625 mỗi lời gọi, $0.050 mỗi lab (`bde0cd7`).
+- Self-assessment chấm theo bằng chứng, mỗi dòng ghi lý do không chấm cao hơn (`38ad684`); trích FAQ-08 vào contract (`33de9d3`), tiêu chí 5 lên 10.
+- Ghi trung thực: lượt chạy dev set dùng lẫn hai model, giá của `gemini-3.5-flash` đang lấy theo giá `gemini-2.5-flash`, video quay trên máy local.  
+Changed: assistant đã nói sai ba lần trong cuộc trao đổi, tôi phát hiện khi đối chiếu với code và FAQ:
+- Nói TA lớp khác mở lab sẽ nhận 404; contract và test LB-14, RV-03 cho thấy là 403.
+- Nói đề không yêu cầu mời sinh viên vào lớp; FAQ-01 yêu cầu mỗi nhóm làm ít nhất một cách (mã mời hoặc TA thêm).
+- Nói quy tắc ẩn test với sinh viên có từ contract PA#2; `git log` cho thấy nó nằm trong contract PA#3 tạo ngày 23/11.  
+Rejected: dòng `Co-Authored-By: Claude` trong commit và dòng "Generated with Claude Code" trong mô tả PR, từ ngày 29/11 (các commit trước đó vẫn còn dòng này trong lịch sử); chấm cao hơn bằng chứng đang có.  
+Verified: chấm lại `predictions.jsonl` của PR #18 bằng `eval.mjs` gốc ra đúng số của `summary.json` (0 trừ oan, 37/37, 1/102); quét `calls.jsonl` không thấy key; mọi link tương đối trong ba file đều trỏ tới file có thật.
