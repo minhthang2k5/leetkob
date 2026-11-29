@@ -434,8 +434,12 @@ StudentResult = {
   (no proof, no deduction). `PENDING_REVIEW` appears only in a staff preview, for a verdict still needing review; it
   deducts nothing. The model's own verdict, source and reason are never in this response.
 - A student gets `409 RESULTS_NOT_PUBLISHED` before publish. Order of answers: `400` → `404` → `403` → `409`, as in B.4.
-- What a student sees after publish (per constraint: outcome, deduction, evidence lines, TA note) is a team decision;
-  cite the product owners' FAQ entry here once there is one.
+- What a student sees follows the product owners'
+  [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-08): before publish, the judge result
+  only, never a verdict of the hard rules or the model; after publish, each deduction with its constraint, deduction,
+  evidence lines and reason (here the TA note). A student never sees a proposal the TA rejected, an `UNSURE` verdict
+  or whether the submission was in the 10% sample: this response has no model verdict, source or reason, and an
+  `OVERRIDDEN_PASS` or a confirmed `UNSURE` shows as `PASS`.
 
 ---
 
@@ -452,6 +456,7 @@ StudentResult = {
 | 2026-11-23 | v1 (clarification, user approved)              | A.4: claim order is createdAt, then id for timestamp ties. CI exposed a shutdown fixture assuming two same-millisecond inserts had distinct ages; no queue behavior or timeout changes.                                                                                     |
 | 2026-11-29 | v1 (additive, user approved)                   | B.4: optional `stats` (staff) and `mine` (student) on `LabSummary`. B.7: new `GET /v1/labs/{labId}/results` with score = 10 - deductions on the latest Accepted submission; B.2: `results-not-published`. No existing field or status changes.                              |
 | 2026-11-29 | v1 (additive, user approved)                   | B.5: `GET /v1/submissions/{submissionId}` also returns `code` (owner, TA of the class, admin); the list stays without it. No existing field or status changes.                                                                                                              |
+| 2026-11-29 | v1 (clarification, user approved)              | B.7 and "Decisions and sources": what a student sees before and after publish now cites the product owners' FAQ-08 instead of a team default. No path, field or status changes.                                                                                            |
 
 ## Decisions and sources
 
@@ -463,6 +468,6 @@ StudentResult = {
 | Queue = Postgres table with `SKIP LOCKED`, payload `{ submissionId }`.                                                       | Team decision, 23/11 meeting.                                                             | `CHOT_INTERFACES.md` (team notes).           |
 | Providers Anthropic or Gemini; model and cost caps chosen explicitly for deployment.                                         | Gemini deployment support approved by the user on 29/11; adapter already present on main. | Team notes and user authorisation.           |
 | Hard rules parse C++ with `web-tree-sitter` (new dependency, agreed by the team).                                            | Team decision, 23/11 meeting.                                                             | Team notes.                                  |
-| Students see judge status and result only, never verdicts or deductions, before publish.                                     | **Team default**; cite the product owners' FAQ entry here once there is one.              | Team notes.                                  |
+| Students see judge status and result only, never verdicts or deductions, before publish.                                     | From the product owners' FAQ.                                                             | [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-08) (2026-10-25). |
 | Login with username + password (`scrypt`), opaque session token.                                                             | Team default.                                                                             | Team notes.                                  |
 | Submission limit 5 per 10 minutes per lab.                                                                                   | Team default (N0).                                                                        | Team notes.                                  |
