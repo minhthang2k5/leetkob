@@ -236,6 +236,45 @@ Evidence: lab 7919dca0-a688-40ec-a5ff-dca6aa59053b, submission 3c453647-8e81-4ac
 User: “cập nhật các tài liệu phần 1 đi. AI-LOG sẽ là lịch sử trò chuyện trong converse này, tôi đã từng cập nhật một vài hội thoại trong chat này trong AI-LOG rồi đấy.”
 Assistant (tóm tắt): cập nhật deploy/README.md, deploy/VERIFICATION.md và docs/plan/pa3-person1.md theo kết quả thật, URL/cấu hình hiện tại và phần chưa nghiệm thu. Bổ sung tiếp nối các trao đổi vào AI-LOG, giữ nguyên entry cũ, không sao chép secret trong hội thoại. Không tự đánh dấu tag, video, GUI, benchmark hoặc các drill vận hành chưa chạy là đã hoàn thành. Lượt cập nhật này chỉ thay tài liệu, không triển khai hoặc tạo thêm lời gọi model.
 
+## 2026-11-23 (17:15) — Người 2: phân tích `PHAN_CONG_PA3.md` và xác định phạm vi công việc N2
+Tool: Antigravity (Gemini 4).  
+Asked for: đọc `PHAN_CONG_PA3.md`, tóm tắt tổng quan dự án PA#3 và liệt kê chi tiết các đầu việc, thư mục sở hữu, lịch trình cùng quy tắc phối hợp của Người 2.  
+Kept:
+- Phân công phạm vi sở hữu rõ ràng của Người 2: `checker/`, `eval/own-cases/`, `eval/runs/<date>/` (và giữ nguyên byte `eval/leetkob-eval/`), phụ trách tiêu chí rubric 3, 4 (phần model), 5 (guardrail + cost cap) và 6.
+- Danh sách 8 đầu việc cốt lõi: copy `leetkob-eval` & kiểm SHA, tiền xử lý xóa comment giữ số dòng, AST hard rules bằng `web-tree-sitter` viết trap tests trước, `checkSubmission()` + `FakeJudge` 4 chế độ, adapter model thật + guardrail + cost cap + tách 2 API key (`dev` / `deploy`), CLI `checker` + `checker/Dockerfile` chạy `--network none` với `MODEL_OFF=1`, bộ `eval/own-cases/` (≥ 5 case có trap & injection), và chạy dev set thật.
+- Cơ chế review PR xoay vòng (N2 review N0, N1 review N2) và lịch bàn giao `checkSubmission()` cho `worker/` của Người 1.  
+Changed: gom các yêu cầu rời rạc trong bảng phân công thành checklist 8 bước theo thứ tự phụ thuộc để tránh phải chờ phần `sandbox/` của Người 1.  
+Rejected: không tự ý thay đổi các mục đã chốt ở Mục 0 của `PHAN_CONG_PA3.md` (chữ ký hàm, quy ước enum HOA/thường, nguyên tắc không đưa key vào repo/CI/sandbox).  
+Verified: đối chiếu trực tiếp toàn bộ 148 dòng của `PHAN_CONG_PA3.md`.
+
+## 2026-11-23 (21:57 – 22:06) — Người 2: khảo sát hiện trạng repo `leetkob/`, đối chiếu contract PA#3 và quy tắc CI/`AGENTS.md`
+Tool: Antigravity (Gemini 4).  
+Asked for: giải thích kiến trúc tổng thể của dự án LeeTKOB, kiểm tra tiến độ thực tế trên `main`, xác nhận phần nào trong `checker/` đã có sẵn từ N0 và phần nào N2 cần tự xây dựng, đồng thời lên bản kế hoạch sơ bộ theo hợp đồng kỹ thuật.  
+Kept:
+- Cấu trúc npm workspaces (`shared/`, `backend/`, `sandbox/`, `worker/`, `checker/`) và hợp đồng chuẩn tại `docs/contract/pa3-interfaces.md` (Mục A.0, A.2, A.3) cùng `shared/src/index.ts`.
+- Tận dụng sẵn `checker/src/classify.ts` (`classifyConstraint`, `bannedNames`) và 2 file test khung (`classify.spec.ts`, `exports.spec.ts`) do Minh Thắng tạo, không viết lại trùng lặp.
+- Tuân thủ toàn bộ quy tắc "Never" trong `AGENTS.md` và cơ chế kiểm tra của CI `.github/workflows/ci.yml` (`lint`, `format:check`, `typecheck`, `test`, job `checker` với `MODEL_OFF=1`, và job `eval-data` chạy `scripts/check-eval-data.mjs`).  
+Changed: phát hiện user đang mở nhầm file `sandbox/src/index.ts` (thuộc sở hữu Người 1) nên nhắc rõ ranh giới thư mục để tránh sửa chồng chéo; đối chiếu `git log` tại `HEAD 314db5a` (sau PR #9 `feat/pa3-backend`) để xác định chính xác backend/frontend/CI đã hoàn thiện còn `checkSubmission()`, `judge()`, `worker/` đang ở trạng thái placeholder.  
+Rejected: không chỉnh sửa trực tiếp bất kỳ file nào trong `sandbox/`, `worker/`, `backend/` hay `shared/`; không thêm dependency khi chưa thống nhất với chủ file `package.json` gốc.  
+Verified: đọc trực tiếp `README.md`, `ROADMAP.md` (PA#2), `docs/contract/pa3-interfaces.md`, `shared/src/index.ts`, `.github/workflows/ci.yml`, `AGENTS.md`, `scripts/check-eval-data.mjs`, `checker/package.json`, `checker/src/index.ts`, `checker/src/classify.ts` và `checker/tests/*`.
+
+## 2026-11-24 (12:37 – 13:05) — Người 2: làm rõ luồng nghiệp vụ (business flow) và xuất `ROADMAP.md` 7 commit cho N2
+Tool: Antigravity (Gemini 4).  
+Asked for: giải thích bài toán thực tế (business) của LeeTKOB bằng ví dụ cụ thể (ràng buộc `BAN_LIST` như cấm `std::sort` vs `SEMANTIC` như cài đặt Merge Sort đệ quy), làm rõ lý do nghiệp vụ của từng thành phần Người 2 phụ trách, và tạo file `ROADMAP.md` hoàn chỉnh để bắt tay vào code.  
+Kept:
+- Mô hình 4 trạm của hệ thống: Nộp bài (`backend`, N0) → Chấm test case cô lập (`sandbox` + `worker`, N1) → Kiểm tra ràng buộc 2 tầng AST + AI có Guardrail (`checker`, N2) → Human Gate TA duyệt & Publish (`backend`/`frontend`, N0).
+- Lộ trình 7 commit độc lập trong `ROADMAP.md` đáp ứng Rubric Tiêu chí 7 (test đi trước hoặc cùng commit):
+  1. Copy nguyên byte `eval/leetkob-eval/` và xác minh SHA-256 (`c836edd8713521bb`, `262cda7b0ef5612e`).
+  2. Tiền xử lý `checker/src/preprocess.ts` (state machine xóa comment, giữ nguyên số dòng 1-based, bảo toàn string/char/raw string) + unit tests.
+  3. AST Hard Rules `checker/src/hard-rules.ts` (`web-tree-sitter` C++) + viết `hard-rules.spec.ts` (trap tests: namespace riêng, comment/string, `<algorithm>` chỉ dùng `std::swap`, chuỗi con) trước khi viết logic.
+  4. `FakeJudge` 4 chế độ (`valid`, `invalid-json`, `slow`, `wrong-evidence`), `guardrail.ts` (timeout, API error, schema, đối chiếu khớp dòng `evidence`), `cost-cap.ts` (`$3/lab`) và `checkSubmission()`.
+  5. Adapter model thật (`AnthropicJudge` / `SemanticJudge`, 1 call/bài, prompt ẩn danh chống injection, `ModelCallLog` có `requestId`, token, ms, `costUsd`).
+  6. CLI `checker <dataset_dir> --out predictions.jsonl` (verdict chữ thường) + `checker/Dockerfile` chạy `--network none` với `MODEL_OFF=1`.
+  7. Bộ `eval/own-cases/` (≥ 5 case có trap & prompt injection) + chạy dev set thật lưu `eval/runs/<date>/` và gửi số liệu cho README/`PA3.md`.  
+Changed: lưu file `ROADMAP.md` ở thư mục cha (`../ROADMAP.md`, cạnh `PHAN_CONG_PA3.md`) thay vì ghi đè `leetkob/ROADMAP.md` (tài liệu PA#2) để giữ lịch sử git sạch trước khi tạo branch `feat/pa3-checker`.  
+Rejected: không dùng tìm chuỗi đơn giản (`Ctrl+F` / regex) cho hard rules vì dễ bắt oan; không giao quyền tự động trừ điểm cho AI mà luôn định tuyến trường hợp lỗi schema/evidence/timeout/vượt cap về `UNSURE` (`source: 'GUARDRAIL'`) cho TA duyệt.  
+Verified: tạo thành công file `ROADMAP.md` ngoài repo với đầy đủ sơ đồ Mermaid, danh sách file/test/DoD từng commit và bộ lệnh Quality Gate (`format`, `lint`, `format:check`, `typecheck`, `MODEL_OFF=1 npm test -w @leetkob/checker`, `node scripts/check-eval-data.mjs`).
+
 ## 2026-11-24 — Người 2: xây dựng nền tảng `@leetkob/checker` (Commits 2–7, `preprocess`, AST `hard-rules`, `FakeJudge`, `guardrail`, `AnthropicJudge`, `GeminiJudge`, CLI, `own-cases`)
 Tool: Antigravity (Gemini 4).  
 Asked for: đối chiếu `ROADMAP.md`, `PHAN_CONG_PA3.md` và `docs/contract/pa3-interfaces.md` (Mục A.2 & A.3) để triển khai lần lượt từng commit tách bạch của `@leetkob/checker` kèm unit test đi trước hoặc cùng commit, không chỉnh sửa `eval/leetkob-eval/`.  
@@ -278,3 +317,4 @@ Verified:
   - **`recall`**: **`100.0%` (`37/37`)** (target `>= 90.0%` — `obvious`: 15/15, `disguised`: 22/22, `injection`: 5/5, `trap`: 14/14, `style`: 11/11)
   - **`unsure rate`**: **`1.0%` (`1/102`)** (target `<= 20.0%`)
   - **Call log**: **39/39 `OK`**, **`0` missing `requestId`**, tổng chi phí ước tính **`$0.022116`** (~**`$0.0454`** cho 1 lab 80 bài, dưới trần `$3.0/lab`).
+
