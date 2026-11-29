@@ -4,6 +4,8 @@ Cập nhật ngày 23/11/2026 theo `main@314db5a`, contract compile `007b3b5` v�
 
 Người 1 phụ trách sandbox, worker, bộ test bài nộp và bảo mật, đóng gói, deploy Azure, tag và video. Luồng cần hoàn thành là: bài nộp `QUEUED` → worker nhận bài → sandbox compile/chạy test → bài `ACCEPTED` được checker kiểm tra ràng buộc → lưu kết quả để TA review và publish.
 
+**Cập nhật phase 5 ngày 29/11/2026:** đang triển khai trên nhánh `codex/pa3-azure-deploy`, tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Đã chuẩn bị image/Compose/HTTPS, model opt-in, account seed, smoke, backup/restore và [hướng dẫn từng bước](../../deploy/README.md). Local đạt 254 test root + 11 test frontend và smoke với checker thật model-off. Người dùng chọn VM 2 vCPU/1 GiB tại Australia, Ubuntu 22.04 LTS, $8.69/tháng sau khi chỉ có size này; dùng image build ngoài VM và profile nhỏ. Chưa có IP/FQDN/SSH, chưa nghiệm thu trên Azure; xem [bằng chứng và phần còn lại](../../deploy/VERIFICATION.md).
+
 ## 1. Nền móng sử dụng và phạm vi công việc
 
 Sử dụng ngay npm workspaces, `@leetkob/shared`, schema/migration PA3, API nộp bài/review/publish, script seed tài khoản và các job CI hiện có. Không tạo lại package, kiểu tạm, schema hoặc API đã được Minh Thắng triển khai.
@@ -166,7 +168,7 @@ Prisma client đã được khai báo trực tiếp trong worker theo phê duy�
 |---|---|---|
 | Cap model theo lab | Đã được người dùng duyệt, ghi contract riêng `01d2f4e`: `CheckOptions.labSpentUsd/labCapUsd`. Worker tổng hợp chi phí đã lưu; Người 2 còn phải triển khai quyết định gọi model theo cap. Crash trước commit vẫn có thể phát sinh chi phí chưa ghi nhận. | Người 2 |
 | Job chạy quá 2 phút | Đã được người dùng duyệt và ghi cùng commit contract: heartbeat 15s, thu hồi sau 2 phút không heartbeat, chặn attempt cũ ghi đè. Đã triển khai. | Đã giải quyết trong bước 4 |
-| Checker thật | `checkSubmission()` của package hiện vẫn là placeholder; CLI worker dùng export thật và không tự thay bằng fake. Test inject checker giả; model-on CLI cần nối adapter của Người 2 trước production. | Người 2 |
+| Checker thật | Đã có trên main và tích hợp ở phase 5: hard rules/guardrails/model-off chạy thật; CLI hỗ trợ opt-in Anthropic theo contract. Chưa gọi provider thật, cần key/model/cap deploy do Người 2 chốt. | Người 2 và Người 1 |
 | Publish khi còn bài đang chấm | Code đếm verdict cần review; chưa quy định chặn bài `QUEUED/RUNNING`. Chốt chính sách và test tương ứng. | Minh Thắng |
 
 Hai thay đổi contract đã được người dùng cho phép rõ ràng và commit trước implementation. Không tự đổi backend/policy publish. Checker thật và chính sách publish khi còn job phải được giải quyết trước khi xác nhận E2E production hoàn chỉnh; test hiện có xác nhận luồng review/publish sau khi chấm xong.
@@ -175,8 +177,8 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 
 ### Hạ tầng đã chọn
 
-- Azure for Students; Ubuntu 24.04 LTS x86-64, Docker Engine và Compose.
-- Mục tiêu `Standard_B2als_v2`, 2 vCPU/4 GiB RAM, Southeast Asia; xác minh quota/capacity và giá trước khi tạo. Không tự chọn VM đắt hơn nếu thiếu quota.
+- Azure for Students; Ubuntu 22.04/24.04 LTS x86-64, Docker Engine và Compose.
+- Mục tiêu ban đầu `Standard_B2als_v2`, 2 vCPU/4 GiB RAM, Southeast Asia. Ngày 29/11, người dùng chỉ thấy size 2 vCPU/1 GiB tại Australia, Ubuntu 22.04, $8.69/tháng và đã chọn dùng cho demo vài ngày. Bổ sung `compose.small.yaml`, build/export image trên PC và swap host; phải đo trên VM thật, không hứa mức tải từ kết quả local.
 - Một worker xử lý một bài tại một thời điểm; chỉ tăng concurrency sau khi đo tài nguyên trên VM thật.
 - Compose gồm reverse proxy phục vụ frontend static, backend, worker và PostgreSQL.
 - Frontend và `/v1` cùng origin; dùng DNS label Azure và HTTPS để chưa cần mua domain.
@@ -209,12 +211,13 @@ Nguồn Azure: [điều kiện Students](https://azure.microsoft.com/en-us/prici
 - [x] Phase 1: sandbox chấm bài thật, đúng contract, giới hạn và cleanup trong runner.
 - [x] Phase 2: 39 bài SV và 9 nhóm bảo mật chạy qua Docker thật; 72/72 test sandbox đạt.
 - [x] Bước 4/phase worker: Postgres thật với checker giả được inject, có retry, heartbeat, khôi phục và cleanup; 32/32 test worker đạt, gồm Docker/process/API thật.
-- [ ] Nối checker thật và giải quyết các điểm contract cần phối hợp.
+- [x] Nối checker thật ở chế độ model-off, hard rule/UNSURE lưu qua worker; 37 test worker đạt. CLI sẵn opt-in Anthropic, chưa gọi provider thật.
+- [ ] Nghiệm thu model thật với key deploy và phối hợp N0 về publish khi còn job.
 - [ ] Azure chạy HTTPS và E2E: đăng nhập → tạo lab → nộp → chấm → checker → review → publish.
 - [ ] Xác nhận SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối và restart không mất bài/nhân đôi verdict.
 - [ ] Backup/restore và quy trình rollback được kiểm chứng.
 - [x] Chạy bốn quality gates từ root: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`; 207/207 test đạt ngày 23/11/2026 sau bước 4 (trước đó phase 1–2: 176/176).
-- [ ] Chạy kiểm tra frontend riêng tại giai đoạn tích hợp và deploy.
+- [x] Chạy lint/format/typecheck/11 test/build frontend khi chuẩn bị phase 5; chưa nghiệm thu browser public trên Azure.
 - [ ] CI trên tag `pa3` đạt; bàn giao hướng dẫn deploy, báo cáo test và video không quá 5 phút.
 
 Không gọi model thật trong unit/contract test. Chỉ đánh dấu hoàn thành sau khi đã chạy và ghi nhận kết quả; không thay đổi fixture để làm test xanh.
