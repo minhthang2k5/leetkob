@@ -164,7 +164,33 @@ A complete Postman test suite is provided under `backend/postman/`:
 
 ## 7. AI and model usage
 
-PA#2 calls no model: the endpoint has no LLM step and the tests never call a real model. No model API key exists in this repository. When a provider is chosen for PA#3, its key will be created with a spending cap, kept out of git (`.env` is ignored) and listed without a value in `.env.example`; this section will then name the model and the cost of one lab.
+**Model.** Google `gemini-2.5-flash` through the Gemini REST API (adapter: `checker/src/gemini-judge.ts`). The deployed worker uses this model (`deploy/README.md`). An Anthropic adapter exists, but it is not used.
+
+**When the model is called.** Only for an Accepted submission, only for its semantic constraints, and once per submission for all of them. Ban-list constraints (`Do not use` / `Do not call` + names in backticks) are decided by the AST hard rules and never reach the model. The prompt holds the lab statement, the semantic constraints and the code with comments stripped. It holds no student name, no student id and no deduction. The model returns `pass` / `violation` / `unsure` with evidence lines. A TA sets every deduction.
+
+**Cost of one lab of 80 submissions.** Measured on the 27 `gemini-2.5-flash` calls of the committed dev-set run (`eval/runs/2026-11-29/calls.jsonl`): 21,615 input and 4,157 output tokens, so on average 800.6 input and 154.0 output tokens per call. At $0.30 per million input tokens and $2.50 per million output tokens:
+
+```text
+one call   = 800.6 × 0.30 / 1,000,000 + 154.0 × 2.50 / 1,000,000
+           = 0.000240 + 0.000385 = $0.000625
+one lab    = 80 Accepted submissions × 1 call × $0.000625 = $0.050
+```
+
+A student may resubmit, and each Accepted resubmission is one more call. A lab where every one of the 80 students resubmits once costs about $0.10. A longer statement or longer code costs more; the live call on the deployment used 722 + 114 tokens ($0.0005).
+
+**Limits.** Each call has a timeout, and its output is validated against a schema. Evidence must match a line of the submitted code. A timeout, a schema failure or evidence that does not match turns the verdict into `unsure`. The checker stops calling the model for a lab once its recorded spend reaches $3 (`CHECKER_LAB_COST_CAP_USD`); the remaining verdicts become `unsure` for the TA. The key has a budget set at the provider.
+
+**Keys.** The key lives only in the git-ignored `checker/.env` (local runs) and `deploy/.env.worker` on the VM (worker). It is never in the repository, CI, the frontend, the sandbox or a log; `checker/.env.example` lists the variable names without values. Unit and contract tests use a fake model and never call the provider; `MODEL_OFF=1` turns every model call off.
+
+**Checker command.** From the repository root, after `npm ci` and `npm run build:libs`:
+
+```bash
+MODEL_OFF=1 node checker/dist/cli.js eval/leetkob-eval --model-off --out predictions.jsonl
+node eval/leetkob-eval/eval.mjs --data eval/leetkob-eval --predictions predictions.jsonl
+docker build -f checker/Dockerfile -t leetkob-checker .
+```
+
+The commands with Docker and the model on are in `PA3.md` and `checker/README.md`.
 
 ---
 
