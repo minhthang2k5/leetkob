@@ -4,6 +4,15 @@ import type { WorkerOptions } from './runner';
 
 type JudgeFactory = (apiKey: string, model?: string) => SemanticJudge;
 
+function resolveProvider(env: NodeJS.ProcessEnv): 'anthropic' | 'gemini' {
+  const selection = env.CHECKER_PROVIDER ?? 'auto';
+  if (selection === 'anthropic' || selection === 'gemini') return selection;
+  if (selection !== 'auto')
+    throw new Error('CHECKER_PROVIDER must be auto, anthropic or gemini');
+  if (env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY) return 'gemini';
+  return 'anthropic';
+}
+
 /** Explicit opt-in to provider calls; never infer permission from a key's presence. */
 export function workerModelOptions(
   env: NodeJS.ProcessEnv = process.env,
@@ -19,27 +28,17 @@ export function workerModelOptions(
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
     throw new Error('Invalid checker timeout');
   if (mode === '1') return { labCapUsd, checkOptions: { modelOff: true, timeoutMs } };
-  const selection = env.CHECKER_PROVIDER ?? 'auto';
-  if (!['auto', 'anthropic', 'gemini'].includes(selection))
-    throw new Error('CHECKER_PROVIDER must be auto, anthropic or gemini');
-  const provider =
-    selection === 'auto'
-      ? env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY
-        ? 'gemini'
-        : 'anthropic'
-      : selection;
+  const provider = resolveProvider(env);
   let judge: SemanticJudge;
   if (provider === 'gemini') {
     if (!env.GEMINI_API_KEY?.trim()) throw new Error('GEMINI_API_KEY is required');
     judge = makeGeminiJudge(env.GEMINI_API_KEY, env.GEMINI_MODEL);
-  } else if (provider === 'anthropic') {
+  } else {
     if (!env.ANTHROPIC_API_KEY?.trim()) throw new Error('ANTHROPIC_API_KEY is required');
     judge = makeJudge(
       env.ANTHROPIC_API_KEY,
       env.ANTHROPIC_MODEL || DEFAULT_ANTHROPIC_MODEL
     );
-  } else {
-    throw new Error('CHECKER_PROVIDER must be anthropic or gemini');
   }
   return {
     labCapUsd,
