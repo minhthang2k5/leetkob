@@ -207,14 +207,6 @@ function PublishBox({
           <div className="confirm-actions">
             <button
               type="button"
-              className="btn btn-secondary"
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              Huỷ
-            </button>
-            <button
-              type="button"
               className="btn btn-danger"
               disabled={publish.isPending}
               onClick={() =>
@@ -222,6 +214,15 @@ function PublishBox({
               }
             >
               {publish.isPending ? 'Đang công bố…' : 'Công bố điểm'}
+            </button>
+            {/* Focus still starts on the safe choice, wherever it sits. */}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              Huỷ
             </button>
           </div>
         </div>
