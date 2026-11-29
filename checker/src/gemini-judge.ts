@@ -120,7 +120,8 @@ export class GeminiJudge implements SemanticJudge {
   ): Promise<Response> {
     const res = await this.fetchFn(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // The key goes in a header, never in the URL, so it cannot leak through a logged URL.
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
       signal,
       body
     });
@@ -157,7 +158,7 @@ export class GeminiJudge implements SemanticJudge {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
