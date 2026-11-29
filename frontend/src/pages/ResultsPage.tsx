@@ -204,7 +204,7 @@ export function ResultDetail({ result }: { result: StudentResult }) {
   );
 }
 
-function Breakdown({ constraints }: { constraints: ResultConstraint[] }) {
+export function Breakdown({ constraints }: { constraints: ResultConstraint[] }) {
   return (
     <ol className="breakdown">
       {constraints.map((c) => (

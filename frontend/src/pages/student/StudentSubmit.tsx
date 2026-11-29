@@ -1,12 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
 import type { Lab, Submission } from '../../api';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { SubmissionState } from '../../components/Badges';
-import { SubmissionCode } from '../../components/SubmissionCode';
-import type { Mark } from '../../components/CodeListing';
 import { formatTime } from '../../lib/format';
 
 const MAX_BYTES = 64 * 1024;
@@ -26,7 +25,7 @@ export function StudentSubmit({
   const queryClient = useQueryClient();
   const size = new Blob([code]).size;
   const closed = lab.status === 'PUBLISHED';
-  // After publish, the counted submission's violations are marked on its code.
+  // After publish, tag the submission that counted for marks.
   // Same query key as the lab page's result panel, so this costs no extra request.
   const results = useQuery({
     queryKey: ['results', lab.id],
@@ -35,14 +34,6 @@ export function StudentSubmit({
   });
   const mine = results.data?.items[0];
   const countedId = mine?.submissionId ?? null;
-  const marks: Mark[] = (mine?.constraints ?? []).flatMap((c) =>
-    c.evidence.map((e) => ({
-      line: e.line,
-      label: c.code,
-      tone: 'VIOLATION',
-      matches: true
-    }))
-  );
 
   const submit = useMutation({
     mutationFn: () => api.submit(lab.id, code),
@@ -126,12 +117,7 @@ export function StudentSubmit({
         {subs && subs.length > 0 && (
           <ol className="sub-list">
             {subs.map((s) => (
-              <SubmissionRow
-                key={s.id}
-                s={s}
-                counted={s.id === countedId}
-                marks={s.id === countedId ? marks : undefined}
-              />
+              <SubmissionRow key={s.id} s={s} counted={s.id === countedId} />
             ))}
           </ol>
         )}
@@ -146,45 +132,17 @@ export function StudentSubmit({
   );
 }
 
-function SubmissionRow({
-  s,
-  counted,
-  marks
-}: {
-  s: Submission;
-  counted: boolean;
-  marks?: Mark[];
-}) {
-  const [open, setOpen] = useState(false);
-  const panelId = `code-${s.id}`;
+function SubmissionRow({ s, counted }: { s: Submission; counted: boolean }) {
   return (
     <li>
       <span className="num">{formatTime(s.createdAt)}</span>
       <SubmissionState s={s} />
       {counted && <span className="counted-tag">Bài tính điểm</span>}
-      <button
-        type="button"
-        className="btn-link sub-toggle"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? 'Ẩn code' : 'Xem code'}
-      </button>
+      <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
+        Xem code
+        <span className="sr-only"> của bài nộp lúc {formatTime(s.createdAt)}</span>
+      </Link>
       {s.compileOutput && <pre className="compile-out">{s.compileOutput}</pre>}
-      {open && (
-        <div id={panelId} className="sub-code">
-          <SubmissionCode
-            submissionId={s.id}
-            marks={marks}
-            caption={
-              marks && marks.length > 0
-                ? 'Code đúng như bạn đã nộp; dòng tô đỏ là dòng vi phạm'
-                : 'Code đúng như bạn đã nộp'
-            }
-          />
-        </div>
-      )}
     </li>
   );
 }

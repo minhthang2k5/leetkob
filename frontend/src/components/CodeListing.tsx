@@ -16,19 +16,27 @@ interface Props {
   /** Constraint code currently selected: its marks are drawn stronger. */
   focus?: string | null;
   caption?: string;
+  /** "full": its own page, larger text and no inner scroll height. */
+  size?: 'compact' | 'full';
 }
 
 /**
  * The submission printed like a line-printer listing: banded rows, line numbers, and the
  * grader's marks in the margin next to every evidence line.
  */
-export function CodeListing({ code, marks = [], focus = null, caption }: Props) {
+export function CodeListing({
+  code,
+  marks = [],
+  focus = null,
+  caption,
+  size = 'compact'
+}: Props) {
   const lines = code.replace(/\n$/, '').split('\n');
   const byLine = new Map<number, Mark[]>();
   for (const m of marks) byLine.set(m.line, [...(byLine.get(m.line) ?? []), m]);
 
   return (
-    <figure className="listing">
+    <figure className={`listing${size === 'full' ? ' listing-full' : ''}`}>
       {caption && <figcaption className="listing-caption">{caption}</figcaption>}
       <div className="listing-paper" role="table" aria-label="Mã nguồn bài nộp">
         {lines.map((text, i) => {

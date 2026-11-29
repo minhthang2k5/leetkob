@@ -2044,6 +2044,25 @@ kbd {
   color: var(--primary-ink);
 }
 
-.sub-code {
-  flex-basis: 100%;
+/* ---------------------------------------------------------------- submission page */
+
+/* Two columns only where there is room; below 1100px .two-col already stacks. */
+@media (min-width: 1101px) {
+  .submission-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.listing-full .listing-paper {
+  max-height: none;
+  font-size: var(--t-sm);
+  line-height: 1.75;
+}
+
+.listing-full .listing-row {
+  grid-template-columns: 52px minmax(max-content, 1fr) auto;
+}
+
+.listing-full .listing-caption {
+  font-size: var(--t-sm);
 }

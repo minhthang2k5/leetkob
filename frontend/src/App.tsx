@@ -13,6 +13,7 @@ import {
 } from './pages/OverviewPages';
 import { LabPage } from './pages/LabPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { SubmissionPage } from './pages/SubmissionPage';
 import { CreateLabPage } from './pages/ta/CreateLabPage';
 import { ReviewQueuePage } from './pages/ta/ReviewQueuePage';
 
@@ -54,6 +55,7 @@ export function App() {
         <Route path="labs/:labId" element={<LabPage />} />
         <Route path="labs/:labId/review" element={staffOnly(<ReviewQueuePage />)} />
         <Route path="labs/:labId/results" element={<ResultsPage />} />
+        <Route path="submissions/:submissionId" element={<SubmissionPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
