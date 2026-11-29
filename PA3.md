@@ -125,4 +125,4 @@ The worker starts one sandbox container per compile and per test, so it needs th
 
 - The video was recorded on a local run of the same code, not on the deployment; there was no time to record it again. The team lead walked the whole flow above through the UI on the deployment on 2026-11-29; an earlier API run of it is in [`deploy/VERIFICATION.md`](deploy/VERIFICATION.md).
 - Publish does not yet refuse while a submission of the lab is still QUEUED or RUNNING. It refuses only while a required review is open.
-- The worker integration test `reclaims only orphan attempt containers and preserves a live attempt` sometimes fails on a busy Docker host. It is not loosened.
+- The worker integration test `reclaims only orphan attempt containers and preserves a live attempt` sometimes fails on a busy local Docker host. It passes in the CI run of the `pa3` tag and is not loosened.
