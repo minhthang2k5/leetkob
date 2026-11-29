@@ -1,6 +1,6 @@
 # Tự dùng demo Azure
 
-URL: <https://ctt5ttq.eastasia.cloudapp.azure.com>. Bản đang chạy `MODEL_OFF=1`: compile/chạy C++ và luật cứng thật; ràng buộc ngữ nghĩa trả UNSURE để TA quyết định. Chưa gọi model Anthropic.
+URL: <https://ctt5ttq.eastasia.cloudapp.azure.com>. Bản đang chạy `MODEL_OFF=1`: compile/chạy C++ và luật cứng thật; ràng buộc ngữ nghĩa trả UNSURE để TA quyết định. Worker đã hỗ trợ Gemini/Anthropic, chưa gọi provider thật.
 
 ## 1. Lấy mật khẩu riêng
 

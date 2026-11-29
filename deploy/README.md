@@ -4,7 +4,7 @@ Hướng dẫn ngày 29/11/2026 cho Azure for Students còn $100 credit. Mục t
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
 
-**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `809e7365b6b0`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. [Hướng dẫn tự dùng demo](DEMO.md). Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
+**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `0968e2019a86`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. [Hướng dẫn tự dùng demo](DEMO.md). Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
 
 ## Luồng deploy VM 4 GiB
 

@@ -2,6 +2,14 @@
 
 Nhánh `codex/pa3-azure-deploy`, nền `origin/main@8815b4a` (checker thật) được merge với `origin/codex/pa3-person1-contract@417b92a` (PR #11 sandbox/worker). PR #11 đã merge vào nhánh contract, nên main một mình chưa chứa implementation Người 1. Không ghi đè checker, backend, schema, CI hoặc eval.
 
+## Cập nhật Gemini ngày 29/11
+
+Release hiện trên VM: `0968e2019a86`, thay release khởi tạo `809e7365b6b0` bên dưới. Đã fetch và xác nhận main `8815b4a` là ancestor; checker không có diff với main. Contract/AGENTS.md được đồng bộ sau xác nhận của người dùng; worker chỉ tạo adapter GeminiJudge có sẵn và truyền vào checkSubmission. Provider auto giống CLI: chỉ có Gemini key thì chọn Gemini, còn lại Anthropic; chọn rõ provider sẽ ưu tiên lựa chọn đó. Model override là tùy chọn theo adapter hiện có.
+
+Đã chạy 10 test worker cho cấu hình/provider và luồng checker/Gemini adapter (chỉ mock HTTP), 10 test regression checker; worker lint/typecheck và format đạt. Chưa chạy lại full suite DB/Docker của các workspace cho lần chỉnh config này, không cộng kết quả targeted vào số test full-suite bên dưới.
+
+VM đã backup trước update, build tuần tự 4 image tag mới rồi recreate dịch vụ, giữ DB/credentials/sandbox image. Bốn service chạy, backend/Postgres/web healthy; HTTPS public `/health` và `/` vẫn 200. Factory ngay trong worker mới trả GeminiJudge với env test, không gọi mạng. Tên biến Gemini còn thiếu được thêm trống vào `.env.worker`, không ghi đè giá trị có sẵn. `MODEL_OFF=1` được giữ; chưa dùng key thật hoặc thực hiện lời gọi Gemini thật. Lệnh build đầu có flag `--tag` không hợp lệ, dừng trước build; chạy lại đúng bằng RELEASE_TAG trong môi trường Compose thành công. Chưa push/PR hoặc thiết lập tự động deploy.
+
 ## Đã chạy local
 
 | Kiểm tra                                  | Kết quả quan sát                                                                                                                                                        |
