@@ -320,7 +320,7 @@ requiredReviews, reviewedRequired }`: all submissions of the lab, distinct stude
 | ------ | -------------------------------- | ---------------------------------------------- | ---------------------------------------- |
 | POST   | `/v1/labs/{labId}/submissions`   | student of the class                           | `202 Submission` with `status: "QUEUED"` |
 | GET    | `/v1/labs/{labId}/submissions`   | student: own only; TA of the class, admin: all | `Submission[]`, newest first             |
-| GET    | `/v1/submissions/{submissionId}` | owner, TA of the class, admin                  | `Submission`                             |
+| GET    | `/v1/submissions/{submissionId}` | owner, TA of the class, admin                  | `Submission & { code }`                  |
 
 ```jsonc
 // POST /v1/labs/{labId}/submissions
@@ -344,6 +344,10 @@ Submission = {
   requests at the same moment cannot both pass the limit. The numbers are N0's decision and may change in a PR to this file.
 - Before the lab is published, a student's `Submission` **never** contains constraint verdicts or deductions.
 - A student asking for another student's submission gets `404 SUBMISSION_NOT_FOUND` (does not reveal that it exists).
+- Only `GET /v1/submissions/{submissionId}` carries `code`: the source exactly as submitted (comments included), for
+  the owner, a TA of the class or an admin, so a student can re-read what was judged (and later appeal, PA#5). The list
+  `GET /v1/labs/{labId}/submissions` never carries `code`: up to 64 KB per submission would make a lab's list heavy,
+  and the list is polled while judging runs. (Additive, 2026-11-29.)
 
 ### B.6 Review queue (TA of the class, admin)
 
@@ -447,6 +451,7 @@ StudentResult = {
 | 2026-11-23 | v1 (additive and clarification, user approved) | A.2/A.4: worker supplies lab spend/cap values; lockedAt is a renewable lease with a 15s heartbeat, 2-minute expiry and attempt fencing. No schema change.                                                                                                                   |
 | 2026-11-23 | v1 (clarification, user approved)              | A.4: claim order is createdAt, then id for timestamp ties. CI exposed a shutdown fixture assuming two same-millisecond inserts had distinct ages; no queue behavior or timeout changes.                                                                                     |
 | 2026-11-29 | v1 (additive, user approved)                   | B.4: optional `stats` (staff) and `mine` (student) on `LabSummary`. B.7: new `GET /v1/labs/{labId}/results` with score = 10 - deductions on the latest Accepted submission; B.2: `results-not-published`. No existing field or status changes.                              |
+| 2026-11-29 | v1 (additive, user approved)                   | B.5: `GET /v1/submissions/{submissionId}` also returns `code` (owner, TA of the class, admin); the list stays without it. No existing field or status changes.                                                                                                              |
 
 ## Decisions and sources
 
