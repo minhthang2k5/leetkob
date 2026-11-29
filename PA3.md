@@ -29,11 +29,11 @@ The deployment holds no real data. Anyone may use these accounts.
 
 | Role | Username | Class | Password |
 |---|---|---|---|
-| Admin | `admin` | every class | _TODO_ |
-| TA of the first class | `ta.a` | CSC13114-01 | _TODO_ |
-| TA of the second class | `ta.b` | CSC13114-02 | _TODO_ |
-| Student of the first class | `sv.an` | CSC13114-01 | _TODO_ |
-| Student of the first class | `sv.binh` | CSC13114-01 | _TODO_ |
+| Admin | `admin` | every class | `qwe123456789@` |
+| TA of the first class | `ta.a` | CSC13114-01 | `qwe123456789@` |
+| TA of the second class | `ta.b` | CSC13114-02 | `qwe123456789@` |
+| Student of the first class | `sv.an` | CSC13114-01 | `qwe123456789@` |
+| Student of the first class | `sv.binh` | CSC13114-01 | `qwe123456789@` |
 
 The accounts are created by `node backend/seed-dist/prisma/accounts.js` from `SEED_PASSWORD_*` values on the VM ([`deploy/README.md`](deploy/README.md) section 5). No lab is seeded: a TA creates every lab through the UI or the API.
 
