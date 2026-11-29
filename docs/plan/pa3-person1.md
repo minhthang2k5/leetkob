@@ -1,10 +1,10 @@
 # Kế hoạch thực hiện phần Người 1 PA3
 
-Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; bước 4/worker đã hoàn thành ngày 23/11 theo contract compile `007b3b5` và contract worker `01d2f4e`, với 32/32 test worker và 207/207 test toàn repo ở thời điểm đó. Xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Hiện đã tích hợp checker thật, chuẩn bị và kiểm chứng local phần deploy; phase 5 đang chờ thông tin VM 4 GiB để thực hiện trên Azure.
+Cập nhật ngày 29/11/2026. Phase 1–2 đã hoàn thành tại `51fa920`; bước 4/worker đã hoàn thành ngày 23/11 theo contract compile `007b3b5` và contract worker `01d2f4e`, với 32/32 test worker và 207/207 test toàn repo ở thời điểm đó. Xem [báo cáo worker](../../worker/VERIFICATION.md) và [hướng dẫn chạy](../../worker/README.md). Đã deploy và nghiệm thu API/queue/Docker/checker thật ở chế độ model-off trên Azure VM 4 GiB; model thật và bàn giao cuối còn theo checklist bên dưới.
 
 Người 1 phụ trách sandbox, worker, bộ test bài nộp và bảo mật, đóng gói, deploy Azure, tag và video. Luồng cần hoàn thành là: bài nộp `QUEUED` → worker nhận bài → sandbox compile/chạy test → bài `ACCEPTED` được checker kiểm tra ràng buộc → lưu kết quả để TA review và publish.
 
-**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Đã chuẩn bị image/Compose/HTTPS, model opt-in, account seed, smoke, backup/restore và [hướng dẫn từng bước](../../deploy/README.md). Local đạt 254 test root + 11 test frontend và smoke với checker thật model-off. VM **B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64** đã được người dùng cung cấp; dùng production Compose và build tuần tự trên VM. DNS đã trỏ đúng IP, cổng SSH phản hồi; đang đối chiếu host key trước khi đăng nhập. Phương án 1 GiB được thay thế; chưa nghiệm thu trên VM 4 GiB. Xem [bằng chứng và phần còn lại](../../deploy/VERIFICATION.md).
+**Cập nhật phase 5 ngày 29/11/2026:** nhánh `codex/pa3-azure-deploy` tích hợp checker thật từ main `8815b4a` và phần Người 1 từ nhánh contract `417b92a` (PR #11 đã merge vào đó). Local đạt 254 test root + 11 test frontend khi chuẩn bị phase 5. Release `809e7365b6b0` đã build trên **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64, East Asia** và chạy tại [URL demo](https://ctt5ttq.eastasia.cloudapp.azure.com). HTTPS, smoke thật model-off, giữ bài qua restart stack và backup/restore đều đạt; bản dump đã tải ra PC theo xác nhận của người dùng. Xem [bằng chứng](../../deploy/VERIFICATION.md), [hướng dẫn deploy](../../deploy/README.md) và [cách dùng demo](../../deploy/DEMO.md).
 
 ## 1. Nền móng sử dụng và phạm vi công việc
 
@@ -178,7 +178,7 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 ### Hạ tầng đã chọn
 
 - Azure for Students; Ubuntu 22.04/24.04 LTS x86-64, Docker Engine và Compose.
-- Ngày 29/11, người dùng xác nhận đã tạo được **VM 4 GiB RAM** và yêu cầu chuyển plan sang VM này. Chờ thông tin VM trước khi deploy; SKU/vCPU/region/OS/kiến trúc/giá còn cần xác nhận, không mặc định là cấu hình hoặc IP của VM cũ.
+- VM xác nhận qua SSH/metadata: `Standard_B2als_v2`, 2 vCPU/4 GiB, East Asia, Ubuntu 24.04.5 LTS x86-64. RAM host khoảng 3.8 GiB; filesystem root 29 GiB, còn 21 GiB sau deploy. Giá thực tế còn chờ đối chiếu Portal.
 - Dùng `compose.prod.yaml`, đặt `DEPLOY_SMALL=0`. Không áp dụng `compose.small.yaml`, heap/pool/RAM rút gọn hoặc bắt buộc tạo swap của phương án 1 GiB. File hỗ trợ 1 GiB được giữ như phương án cũ, không nằm trong luồng thực hiện hiện tại.
 - Một worker xử lý một bài tại một thời điểm; chỉ tăng concurrency sau khi đo tài nguyên trên VM thật.
 - Compose gồm reverse proxy phục vụ frontend static, backend, worker và PostgreSQL.
@@ -198,14 +198,15 @@ Hai thay đổi contract đã được người dùng cho phép rõ ràng và co
 - Tạo `.env`, `.env.worker`, `.env.accounts` mới trên VM; không sao chép cấu hình hay credentials của VM 1 GiB. Khởi động với `MODEL_OFF=1`.
 - Giữ nguyên giới hạn sandbox: compile 10s CPU/20s wall; chạy SV 2s CPU/5s wall, RAM 256 MiB bằng memory-swap, pids 64 và toàn bộ cờ cách ly.
 
-### Thông tin VM 4 GiB và phần còn cần xác nhận
+### VM đã xác nhận và trạng thái vận hành
 
 - Người dùng cung cấp: VM `leetkob-vm`, SKU B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64; IP `20.205.43.217`, DNS `ctt5ttq.eastasia.cloudapp.azure.com`.
-- Key mới thay tại đường dẫn cũ trên PC; đã sửa ACL của đúng file để chỉ tài khoản hiện tại truy cập. Không đọc nội dung key/password. SSH username tạm dùng `azureuser` theo lần deploy trước, còn cần xác thực khi đăng nhập.
-- DNS A đã đối chiếu khớp IP, SSH cổng 22 trả banner; chờ người dùng đối chiếu fingerprint ED25519 qua Azure Run Command trước khi lưu known_hosts.
-- Region/resource group, dung lượng disk, giá Portal và thời gian dự kiến chạy demo còn cần xác nhận. Giá $8.69/tháng của VM 1 GiB không áp dụng cho VM mới.
+- SSH `azureuser` thành công. Key mới thay tại đường dẫn cũ trên PC; ACL chỉ tài khoản hiện tại truy cập, không đọc/log key. Người dùng đã đối chiếu ED25519 qua Azure Run Command trước khi lưu known_hosts; các kết nối sau giữ strict checking.
+- DNS A khớp IP; frontend/API health trả 200 qua HTTPS từ PC, HTTP redirect 308. Bốn dịch vụ đang chạy; chỉ web publish 80/443 ra host.
+- Backup root cron 02:15 UTC hằng ngày, giữ 7 bản; restore drill vào `drill_20261129_4g_restore_test` đủ 5 users/2 submissions. Dump ngoài VM: `deploy/backups/azure-4g-20261129T030939.dump`, gitignored và ACL giới hạn.
+- Giá Portal, resource group và thời gian dự kiến demo còn chờ người dùng đối chiếu. Giá $8.69/tháng của VM 1 GiB không áp dụng cho VM mới.
 
-Tiếp tục deploy trên VM mới theo yêu cầu ban đầu khi đã xác nhận host key. Không dùng thông tin SSH/DNS hay tiếp tục chẩn đoán VM 1 GiB cũ.
+`MODEL_OFF=1`: hard rules chạy thật, semantic thành UNSURE để TA review; DB có 0 ModelCall. Chưa bật model thật hoặc tự kiểm tra GUI; người dùng tự mở demo theo hướng dẫn. Không tiếp tục thao tác VM 1 GiB cũ.
 
 ### Trình tự deploy VM 4 GiB
 
@@ -233,17 +234,18 @@ Nguồn Azure: [điều kiện Students](https://azure.microsoft.com/en-us/prici
 
 ### Thứ tự thực hiện và nghiệm thu
 
-Tiến độ Azure ngày 29/11: đã nhận VM 4 GiB và thông tin IP/DNS/key, sửa ACL key, xác nhận DNS và phản hồi SSH. Đang đối chiếu host key trước khi đăng nhập; chưa build/migrate hoặc nghiệm thu trên VM 4 GiB. Kết quả Docker/swap/upload trước đó thuộc VM 1 GiB, chỉ giữ làm lịch sử ở `deploy/VERIFICATION.md`, không tính là đã hoàn thành bước nào trên VM mới.
+Tiến độ Azure ngày 29/11: đã cài Docker/Compose cgroup v2, build tuần tự, chạy 4 migration và seed 5 tài khoản. Smoke HTTPS model-off đạt; bài merge sort 5 test nộp khi worker dừng, chấm khi bật lại và giữ nguyên sau restart cả stack. DB có 2 submission ACCEPTED, mỗi bài 1 attempt, tổng 4 verdict không trùng, 0 ModelCall. Backup/restore và dump ngoài VM đã kiểm chứng. Chưa nghiệm thu model thật, reboot/crash VM, tải nhiều người hoặc GUI; chưa push/PR/tag/video phase 5.
 
 - [x] Phase 1: sandbox chấm bài thật, đúng contract, giới hạn và cleanup trong runner.
 - [x] Phase 2: 39 bài SV và 9 nhóm bảo mật chạy qua Docker thật; 72/72 test sandbox đạt.
 - [x] Bước 4/phase worker: Postgres thật với checker giả được inject, có retry, heartbeat, khôi phục và cleanup; 32/32 test worker đạt, gồm Docker/process/API thật.
 - [x] Nối checker thật ở chế độ model-off, hard rule/UNSURE lưu qua worker; 37 test worker đạt. CLI sẵn opt-in Anthropic, chưa gọi provider thật.
 - [ ] Nghiệm thu model thật với key deploy và phối hợp N0 về publish khi còn job.
-- [ ] Nhận thông tin và kiểm tra VM 4 GiB, cài Docker, build production images, migration/seed.
-- [ ] Azure chạy HTTPS và E2E: đăng nhập → tạo lab → nộp → chấm → checker → review → publish.
-- [ ] Xác nhận SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối và restart không mất bài/nhân đôi verdict.
-- [ ] Backup/restore và quy trình rollback được kiểm chứng.
+- [x] Nhận thông tin và kiểm tra VM 4 GiB, cài Docker, build production images, migration/seed.
+- [x] Azure chạy HTTPS và smoke API model-off: đăng nhập → tạo lab → nộp → chấm → checker → review → publish.
+- [x] Xác nhận qua API: SV không thấy verdict/deduction trước publish, TA lớp khác bị từ chối và restart stack không mất bài/nhân đôi verdict.
+- [x] Backup/restore DB riêng, dump ngoài VM và lịch backup hằng ngày.
+- [ ] Người dùng tự nghiệm thu GUI TA/SV; model thật, đo tải và drill rollback app khi có release production trước.
 - [x] Chạy bốn quality gates từ root: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`; 207/207 test đạt ngày 23/11/2026 sau bước 4 (trước đó phase 1–2: 176/176).
 - [x] Chạy lint/format/typecheck/11 test/build frontend khi chuẩn bị phase 5; chưa nghiệm thu browser public trên Azure.
 - [ ] CI trên tag `pa3` đạt; bàn giao hướng dẫn deploy, báo cáo test và video không quá 5 phút.

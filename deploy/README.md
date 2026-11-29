@@ -4,7 +4,7 @@ Hướng dẫn ngày 29/11/2026 cho Azure for Students còn $100 credit. Mục t
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
 
-**Cấu hình hiện tại:** ngày 29/11, bạn cung cấp VM **B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64**, public IP `20.205.43.217`, DNS `ctt5ttq.eastasia.cloudapp.azure.com`. Key mới được thay tại đường dẫn cũ trên PC. DNS đã đối chiếu khớp IP; cần đối chiếu SSH host key trước lần đăng nhập đầu tiên. Region/disk/giá thực tế còn cần xác nhận, không dùng thông số hoặc giá của VM 1 GiB cũ.
+**Bản đang chạy:** <https://ctt5ttq.eastasia.cloudapp.azure.com>, release `809e7365b6b0`, `MODEL_OFF=1`. VM **Standard_B2als_v2, 2 vCPU/4 GiB, Ubuntu 24.04.5 x64, East Asia**; IP `20.205.43.217`, filesystem root 29 GiB. HTTPS, smoke API/worker, queue/restart và backup/restore đã kiểm chứng; xem `VERIFICATION.md`. [Hướng dẫn tự dùng demo](DEMO.md). Giá Portal vẫn cần đối chiếu riêng, không dùng giá VM 1 GiB cũ.
 
 ## Luồng deploy VM 4 GiB
 
@@ -114,8 +114,8 @@ sudo bash deploy/compose.sh --profile tools build web
 sudo bash deploy/compose.sh --profile tools build maintenance
 sudo docker build -t leetkob-sandbox:pa3 sandbox
 sudo bash deploy/compose.sh up -d --no-build postgres
-sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance
-sudo bash deploy/compose.sh --profile tools run --rm --no-build maintenance node backend/seed-dist/prisma/accounts.js
+sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance
+sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node backend/seed-dist/prisma/accounts.js
 ```
 
 Maintenance mặc định chỉ chạy migration chính thức `prisma migrate deploy`; lệnh thứ hai seed 5 tài khoản thật, không seed token mock/lab test. Seed chạy lại sẽ đổi password theo file và xóa session cũ. Không dùng `prisma migrate dev`, reset database hoặc chạy Vitest trên DB deploy.
@@ -142,7 +142,7 @@ Theo dõi `free -h` và `sudo docker stats --no-stream` khi idle và khi có bà
 Giữ `MODEL_OFF=1`, chạy:
 
 ```bash
-sudo bash deploy/compose.sh --profile tools run --rm maintenance node deploy/smoke.mjs "https://$SITE_ADDRESS"
+sudo bash deploy/compose.sh --profile tools run --rm --pull never maintenance node deploy/smoke.mjs "https://$SITE_ADDRESS"
 ```
 
 Lệnh tạo một lab có tên `Deployment verification ...` qua API thật, thử 5 login, nộp bài, đợi worker/Docker chấm, kiểm tra luật cứng/UNSURE, tenant và privacy, publish bị chặn trước review, TA review rồi publish/replay. Nó không gọi model, không sửa/xóa dữ liệu sẵn có; lab nghiệm thu được giữ trong DB để xem lại. Chỉ chấp nhận thông báo PASS sau khi lệnh thật chạy xong.
@@ -150,6 +150,25 @@ Lệnh tạo một lab có tên `Deployment verification ...` qua API thật, th
 Mở browser cùng URL: login `ta.a` bằng password riêng → lớp `CSC13114-01` → tạo lab hoặc mở lab nghiệm thu → review queue. Login `sv.an` trong browser profile khác → nộp C++ hoàn chỉnh → thấy QUEUED/RUNNING/JUDGED. Trước publish SV không thấy verdict/deduction. TA review mọi VIOLATION/UNSURE/sampled PASS rồi publish.
 
 Kiểm tra restart: nộp một bài khác vào lab còn DRAFT, restart worker, xác nhận vẫn có một bộ verdict; restart stack, xác nhận tài khoản/lab còn nguyên. Không publish một lab khi vẫn còn job đang chấm: chính sách chặn QUEUED/RUNNING ở backend còn cần N0 chốt, không tự coi review count = 0 là đã xử lý hết hàng đợi.
+
+Helper `deploy/restart-check.mjs` kiểm chứng bằng một bài merge sort đệ quy hoàn chỉnh với 5 input gồm rỗng, một phần tử, số âm/trùng, đảo ngược và đã sắp xếp. Chạy lúc demo chưa có người dùng, giữ `MODEL_OFF=1`:
+
+```bash
+sudo bash deploy/compose.sh stop worker
+sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
+  node --input-type=module - queue "https://$SITE_ADDRESS" < deploy/restart-check.mjs
+# Ghi lại labId và submissionId vừa in; bài phải còn QUEUED khi worker dừng.
+sudo bash deploy/compose.sh up -d --no-build worker
+sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
+  node --input-type=module - verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID < deploy/restart-check.mjs
+sudo bash deploy/compose.sh stop web backend worker postgres
+sudo bash deploy/compose.sh up -d --no-build --wait backend worker web
+# Xác minh lại đúng bài cũ sau khi stack khởi động lại, không tạo bài thay thế.
+sudo bash deploy/compose.sh --profile tools run --rm --pull never -T maintenance \
+  node --input-type=module - verify "https://$SITE_ADDRESS" LAB_ID SUBMISSION_ID < deploy/restart-check.mjs
+```
+
+Helper đọc từ stdin trong container maintenance, không cần thay image ứng dụng hoặc mount thư mục vào sandbox. Nếu bước queue gặp lỗi, bật lại worker trước khi chẩn đoán. Lab được giữ DRAFT để kiểm tra/review thủ công; helper không tự publish hoặc xóa dữ liệu. Smoke API và helper không thay thế việc người dùng tự mở giao diện demo.
 
 ## 8. Bật model thật sau nghiệm thu offline
 
@@ -175,6 +194,8 @@ Backup custom-format, quyền hạn chế; script giữ 7 bản mới nhất. Re
 ```cron
 15 2 * * * bash /home/azureuser/leetkob/deploy/backup.sh >> /var/log/leetkob-backup.log 2>&1
 ```
+
+VM hiện tại đã cài lịch tương đương tại `/etc/cron.d/leetkob-backup` với user `root`, 02:15 UTC (09:15 giờ Việt Nam) mỗi ngày. Không cài thêm lịch trùng trong crontab. Bản đầu đã backup/restore thủ công thành công; lần chạy tự động đầu còn chờ đến lịch.
 
 Copy ít nhất một bản dump ra máy cá nhân qua scp sau nghiệm thu và trước nộp. File do root cron tạo có mode 600; để tải qua tài khoản SSH, dùng `sudo install -o "$(id -u)" -g "$(id -g)" -m 600 deploy/backups/TEN_FILE.dump "$HOME/leetkob-backup.dump"`, rồi scp file đó về máy bạn. Bản chỉ nằm trên cùng OS disk không bảo vệ khi mất VM/disk. Backup secret `.env*` riêng trong kho an toàn; chúng không nằm trong DB dump. Không upload backup hoặc credentials vào git.
 

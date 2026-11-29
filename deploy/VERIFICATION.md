@@ -27,18 +27,42 @@ Lỗi packaging phát hiện/sửa trong quá trình thử: tmpfs flow-list YAML
 
 Root/FE dependency install dùng lockfile, không upgrade. npm audit hiện báo vấn đề trong dependency đã có (root 12, frontend 14 trong lượt cài); stage runtime sau prune báo 0. Không chạy audit fix/force hoặc coi việc build được là một cuộc audit bảo mật đầy đủ.
 
-## Mục tiêu hiện tại: VM 4 GiB, đang kiểm tra kết nối
+## Đã chạy trên Azure VM 4 GiB
 
-Ngày 29/11, người dùng xác nhận đã tạo được **VM 4 GiB RAM** và yêu cầu bỏ luồng deploy 1 GiB. Đã cập nhật `docs/plan/pa3-person1.md` và `deploy/README.md`: dùng `compose.prod.yaml`, `DEPLOY_SMALL=0`, build image tuần tự trên VM; không bắt buộc upload image bundle hoặc tạo swap. Profile nhỏ không nằm trong luồng deploy hiện tại.
+URL: <https://ctt5ttq.eastasia.cloudapp.azure.com>, IP `20.205.43.217`. Metadata xác nhận `eastasia`, `Standard_B2als_v2`, 2 CPU; SSH xác nhận Ubuntu 24.04.5 LTS x86-64, RAM 3.8 GiB, filesystem root 29 GiB. Docker 29.10.1, Compose v5.8.1, cgroup v2; Docker enabled lúc boot. Dùng production compose, `DEPLOY_SMALL=0`, không bật swap.
 
-- Người dùng đã cung cấp VM `leetkob-vm`, B2als v2, 2 vCPU/4 GiB, Ubuntu 24.04 x64; IP `20.205.43.217`, FQDN `ctt5ttq.eastasia.cloudapp.azure.com`. Key mới thay tại đường dẫn cũ; đã sửa ACL trên đúng file, không đọc key. Region/disk/giá và SSH username còn cần đối chiếu.
-- DNS A khớp IP. SSH cổng 22 phản hồi OpenSSH 9.6p1 Ubuntu; strict checking từ chối đăng nhập vì VM mới chưa có trong known_hosts. Fingerprint ED25519 quan sát được `SHA256:JYNzbdTARrlTdkn645aMfq9Sgih24QemB4TEbvOjwCg`, đang chờ đối chiếu từ Azure Run Command. Không tắt kiểm tra host key.
-- Chưa xác thực SSH/cài Docker/build/migrate/seed/start app hoặc đo tài nguyên trên VM 4 GiB. TCP 80/443 chưa kết nối được khi VM chưa chạy web; chưa kết luận lỗi NSG từ kết quả này.
-- Chưa quan sát HTTPS public, NSG, peak RAM/CPU hoặc CPU credit nếu SKU mới là B-series.
-- Chưa gọi Anthropic thật; mặc định model-off, bật model cần key deploy/model/cap do N2 chốt. Azure credit không thanh toán Anthropic.
-- Chưa nghiệm thu restart/khôi phục job/backup ngoài VM/restore trên VM 4 GiB, chưa tạo tag hoặc video.
-- Backend vẫn cần N0 chốt chặn publish khi có QUEUED/RUNNING; smoke publish sau khi job JUDGED.
-- Chưa chạy CI từ xa cho nhánh phase 5 hoặc push/PR phần mới. Không đánh dấu phase 5 hoàn thành từ kết quả local hoặc kết quả trên VM cũ.
+Người dùng đối chiếu ED25519 qua Azure Run Command: `SHA256:JYNzbdTARrlTdkn645aMfq9Sgih24QemB4TEbvOjwCg`; chỉ sau khi khớp mới lưu known_hosts. SSH `azureuser` thành công, các kết nối sau dùng strict checking. Key mới có ACL chỉ chủ file, không đọc/log key. Windows ssh-keyscan lỗi KEX nên dùng hộp thoại SSH chuẩn và nhập đúng fingerprint đã xác minh; không tắt kiểm tra.
+
+Source release `809e7365b6b0`, SHA-256 archive `eaa704bbb403938d2922e8cc4a581fc52e0110331a565d9f1619d6a3e9bf6199` khớp trên VM. Build tuần tự backend/worker/web/tools/sandbox; GCC digest giữ nguyên. Credentials tạo riêng trên VM, `.env*` mode 600, không cấp secret cho image build. Helper restart được tải riêng, chạy qua stdin maintenance, không thay image ứng dụng.
+
+| Kiểm tra trên VM 4 GiB | Kết quả quan sát                                                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database               | 4 migration chính thức thành công; seed admin/2 TA/2 SV với password ngẫu nhiên                                                                          |
+| Public HTTPS từ PC     | Node fetch với TLS validation: `/health` 200 JSON, `/` 200 HTML; HTTP redirect 308; Caddy cấp chứng chỉ Let's Encrypt                                    |
+| Smoke HTTPS            | PASS 5 login, API 202/QUEUED, GCC/Docker thật, hard rule VIOLATION, semantic UNSURE model-off, tenant/privacy/problem details, review, publish và replay |
+| Queue khi worker dừng  | Nộp merge sort đệ quy hoàn chỉnh, xác nhận còn QUEUED; bật worker → ACCEPTED 5/5, hard rule PASS, semantic GUARDRAIL UNSURE                              |
+| Restart stack          | Stop/start Postgres/backend/worker/web, giữ volumes; verify đúng lab/submission cũ PASS; public HTTPS health/frontend vẫn 200                            |
+| DB đối chiếu           | 5 users, 2 labs, 2 submissions JUDGED/ACCEPTED, mỗi bài 1 attempt, 4 verdict không trùng cặp submission/constraint; 0 ModelCall                          |
+| Backup/restore         | Dump custom mode 600; restore vào DB mới `drill_20261129_4g_restore_test` đủ 5 users/2 submissions, không ghi đè DB gốc                                  |
+| Backup ngoài VM        | Người dùng cho phép tải về `deploy/backups/azure-4g-20261129T030939.dump`; checksum khớp, gitignored và ACL chỉ chủ file                                 |
+| Backup tự động         | Root cron 02:15 UTC mỗi ngày (09:15 UTC+7), giữ 7 bản; cron active. Chưa chờ đến lần chạy theo lịch đầu tiên                                             |
+| Trạng thái cuối        | Postgres/backend/web healthy, worker running; 4 container OOMKilled=false/RestartCount=0; inventory chỉ còn 4 service, không có sandbox                  |
+
+Lab smoke đã publish: `e5d51956-8ce2-4562-ae64-7ccdde01fe0f`. Lab restart còn DRAFT để demo/review: `20a05717-b917-4d95-922e-ce8f7054bee6`, submission `d787764d-2779-4a0e-b1db-5345df70c6c1`. Bài helper có 5 input: rỗng, một phần tử, số âm/trùng, đảo ngược và đã sắp xếp; không sửa fixture/timeout/expected để làm pass.
+
+Backup nguồn `leetkob-20261129T030939-12766.dump`, SHA-256 `c11c29d561f70277c095191870ca3a82be5159b58a127c900a778f74517fda05`. Automatic approval review ban đầu chặn xuất DB; chỉ tải lại sau khi người dùng cho phép đúng file và đích. Không tải `.env`/key hoặc in payload DB. Cron ở `/etc/cron.d/leetkob-backup`.
+
+Snapshot sau bài merge sort: web 16.1 MiB, worker 203.1 MiB, backend 95.69 MiB, Postgres 35.81 MiB, tổng khoảng 351 MiB. Sau restart/verify: web 11.46 MiB, worker 21.47 MiB, backend 41.14 MiB, Postgres 44.64 MiB; host còn 3.0 GiB available, disk còn 21 GiB. **Đây là snapshot, không phải peak hoặc benchmark nhiều người, không gồm sandbox đang chạy.** Giữ một worker và toàn bộ giới hạn sandbox.
+
+Lỗi thao tác đã sửa: Compose không hỗ trợ `run --no-build`; dùng `run --pull never` khi image đã build. Lần lỗi xảy ra trước migration, lệnh đúng sau đó thành công. curl Schannel trên PC lỗi LSA cục bộ; dùng Node fetch với TLS validation, không dùng `-k` hay tắt kiểm tra chứng chỉ.
+
+## Phần còn lại
+
+- Người dùng tự mở GUI TA/SV theo `DEMO.md`; không tuyên bố đã chạy browser test public.
+- Chưa gọi Anthropic thật; `MODEL_OFF=1`, cần key deploy/model/cap do N2 chốt. Azure credit không thanh toán Anthropic.
+- N0 còn cần chốt chặn publish khi QUEUED/RUNNING; smoke chỉ publish khi đã JUDGED.
+- Chưa đo peak/tải nhiều người/CPU credit hoặc reboot/crash VM trên Azure; đã nghiệm thu restart dịch vụ. Giá Portal/resource group/thời gian demo chưa đối chiếu.
+- Rollback có hướng dẫn, chưa drill quay về release production trước vì đây là bản deploy đầu tiên. Chưa push/PR/CI từ xa cho phase 5, chưa tag/video.
 
 ## Lịch sử VM 1 GiB — không áp dụng cho VM 4 GiB
 
