@@ -1,10 +1,12 @@
-import { Constraint, Lab, TestCase } from '@prisma/client';
+import { Constraint, Lab, LabStatus, TestCase } from '@prisma/client';
 import { classifyConstraint } from '@leetkob/checker';
 import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
 import { NewLab } from '../validation/lab.validation';
-import { requireClassAccess, requireLabAccess } from './access.service';
+import { ClassAccess, requireClassAccess, requireLabAccess } from './access.service';
+import { pendingReviewWhere } from './lab.service';
+import { ownScore } from './results.service';
 
 // Response shapes of contract B.4.
 
@@ -53,13 +55,60 @@ const withDetails = {
   constraints: true
 } as const;
 
+/** Contract B.4 `stats`: the numbers on a TA's lab card. */
+async function labStats(lab: Lab, students: number) {
+  const required = pendingReviewWhere(lab.id);
+  const [submissions, submitters, constraints, requiredReviews, pending] =
+    await Promise.all([
+      prisma.submission.count({ where: { labId: lab.id } }),
+      prisma.submission.groupBy({ by: ['studentId'], where: { labId: lab.id } }),
+      prisma.constraint.count({ where: { labId: lab.id } }),
+      // Every verdict that needs review, reviewed or not (pendingReviewWhere minus the isReviewed filter).
+      prisma.constraintVerdict.count({ where: { ...required, isReviewed: undefined } }),
+      prisma.constraintVerdict.count({ where: required })
+    ]);
+  return {
+    submissions,
+    studentsSubmitted: submitters.length,
+    students,
+    constraints,
+    requiredReviews,
+    reviewedRequired: requiredReviews - pending
+  };
+}
+
+/** Contract B.4 `mine`: the numbers on a student's lab card. */
+async function labMine(lab: Lab, user: AuthenticatedUser) {
+  const [submissions, constraints, score] = await Promise.all([
+    prisma.submission.count({ where: { labId: lab.id, studentId: user.id } }),
+    prisma.constraint.count({ where: { labId: lab.id } }),
+    ownScore(lab.id, user, lab.status === LabStatus.PUBLISHED)
+  ]);
+  return { submissions, constraints, score };
+}
+
+async function withCardData(
+  lab: Lab,
+  user: AuthenticatedUser,
+  access: ClassAccess,
+  students: number
+) {
+  if (access.isStaff)
+    return { ...toLabSummary(lab), stats: await labStats(lab, students) };
+  if (access.isEnrolledStudent)
+    return { ...toLabSummary(lab), mine: await labMine(lab, user) };
+  return toLabSummary(lab);
+}
+
 export async function listLabs(user: AuthenticatedUser, classId: string) {
-  await requireClassAccess(user, classId);
-  const labs = await prisma.lab.findMany({
-    where: { classId },
-    orderBy: { createdAt: 'desc' }
-  });
-  return labs.map(toLabSummary);
+  const access = await requireClassAccess(user, classId);
+  const [labs, students] = await Promise.all([
+    prisma.lab.findMany({ where: { classId }, orderBy: { createdAt: 'desc' } }),
+    access.isStaff
+      ? prisma.classStudent.count({ where: { classId } })
+      : Promise.resolve(0)
+  ]);
+  return Promise.all(labs.map((lab) => withCardData(lab, user, access, students)));
 }
 
 export async function createLab(user: AuthenticatedUser, classId: string, input: NewLab) {

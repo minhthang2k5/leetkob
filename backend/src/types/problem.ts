@@ -81,6 +81,12 @@ export const PROBLEM_TYPES = {
     code: 'LAB_PUBLISHED',
     title: 'Lab already published'
   },
+  RESULTS_NOT_PUBLISHED: {
+    slug: 'results-not-published',
+    status: 409,
+    code: 'RESULTS_NOT_PUBLISHED',
+    title: 'Results not published'
+  },
   RATE_LIMITED: {
     slug: 'rate-limited',
     status: 429,
