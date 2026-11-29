@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
 import type { NewLab } from '../../api';
 import { useMe } from '../../auth/AuthContext';
 import { ErrorNote } from '../../components/Feedback';
+import { Icon, PageHead } from '../../components/ui';
 
 interface DraftConstraint {
   text: string;
@@ -15,9 +16,12 @@ interface DraftConstraint {
 const BAN = /^do not (use|call)\b/i;
 
 export function CreateLabPage() {
-  const { classId = '' } = useParams();
+  const { classId: routeClass } = useParams();
+  const [search] = useSearchParams();
   const me = useMe();
-  const cls = me.classes.find((c) => c.id === classId);
+  const [classId, setClassId] = useState(
+    routeClass ?? search.get('class') ?? me.classes[0]?.id ?? ''
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -32,7 +36,7 @@ export function CreateLabPage() {
   const create = useMutation({
     mutationFn: (lab: NewLab) => api.createLab(classId, lab),
     onSuccess: (lab) => {
-      queryClient.invalidateQueries({ queryKey: ['labs', classId] });
+      queryClient.invalidateQueries({ queryKey: ['labs'] });
       navigate(`/labs/${lab.id}`);
     }
   });
@@ -69,15 +73,31 @@ export function CreateLabPage() {
 
   return (
     <form className="form-page" onSubmit={onSubmit} noValidate>
-      <header className="page-head">
-        <div>
-          <p className="crumb">{cls?.code}</p>
-          <h1>Tạo lab mới</h1>
-        </div>
-      </header>
+      <PageHead
+        back={
+          <Link to="/">
+            <Icon name="back" size={16} />
+            Labs
+          </Link>
+        }
+        title="Tạo lab"
+        sub="Lab mở cho sinh viên nộp ngay sau khi tạo. Bạn review rồi mới công bố điểm."
+      />
 
-      <fieldset className="block">
+      <fieldset className="panel">
         <legend>Đề bài</legend>
+        {me.classes.length > 1 && (
+          <label className="field">
+            <span>Lớp</span>
+            <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+              {me.classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code}: {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>Tên lab</span>
           <input
@@ -97,7 +117,7 @@ export function CreateLabPage() {
         </label>
       </fieldset>
 
-      <fieldset className="block">
+      <fieldset className="panel">
         <legend>Test</legend>
         <p className="hint">
           Sinh viên không thấy test. Bài nộp phải qua hết test mới được kiểm tra ràng
@@ -134,7 +154,7 @@ export function CreateLabPage() {
             {tests.length > 1 && (
               <button
                 type="button"
-                className="btn-quiet"
+                className="btn-link"
                 onClick={() => setTests(tests.filter((_, k) => k !== i))}
               >
                 Xoá test {i + 1}
@@ -144,14 +164,14 @@ export function CreateLabPage() {
         ))}
         <button
           type="button"
-          className="btn-ghost"
+          className="btn btn-secondary"
           onClick={() => setTests([...tests, { input: '', expectedOutput: '' }])}
         >
           Thêm test
         </button>
       </fieldset>
 
-      <fieldset className="block">
+      <fieldset className="panel">
         <legend>Ràng buộc</legend>
         <p className="hint">
           Ràng buộc bắt đầu bằng “Do not use” hoặc “Do not call”, với tên bị cấm đặt trong
@@ -161,7 +181,7 @@ export function CreateLabPage() {
         </p>
         {constraints.map((c, i) => (
           <div className="constraint-edit" key={i}>
-            <span className="constraint-code">C{i + 1}</span>
+            <span className="code-chip">C{i + 1}</span>
             <label className="field grow">
               <span>Nội dung</span>
               <input
@@ -204,7 +224,7 @@ export function CreateLabPage() {
             {constraints.length > 1 && (
               <button
                 type="button"
-                className="btn-quiet"
+                className="btn-link"
                 onClick={() => setConstraints(constraints.filter((_, k) => k !== i))}
               >
                 Xoá C{i + 1}
@@ -214,7 +234,7 @@ export function CreateLabPage() {
         ))}
         <button
           type="button"
-          className="btn-ghost"
+          className="btn btn-secondary"
           onClick={() => setConstraints([...constraints, { text: '', deduction: '' }])}
         >
           Thêm ràng buộc
@@ -234,10 +254,10 @@ export function CreateLabPage() {
       <ErrorNote error={create.error} title="Máy chủ từ chối" />
 
       <div className="actions">
-        <button className="btn" type="submit" disabled={create.isPending}>
+        <button className="btn btn-primary" type="submit" disabled={create.isPending}>
           {create.isPending ? 'Đang tạo…' : 'Tạo lab'}
         </button>
-        <button type="button" className="btn-quiet" onClick={() => navigate(-1)}>
+        <button type="button" className="btn-link" onClick={() => navigate(-1)}>
           Huỷ
         </button>
       </div>

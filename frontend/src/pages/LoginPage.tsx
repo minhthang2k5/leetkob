@@ -41,6 +41,14 @@ export function LoginPage() {
   return (
     <div className="login">
       <section className="login-intro" aria-hidden="true">
+        <p className="login-brand">
+          <span className="brand-mark">LK</span>
+          LeeTKOB
+        </p>
+        <p className="login-pitch">
+          Mọi bài Accepted được kiểm tra ràng buộc, mọi vi phạm có dòng code làm bằng
+          chứng, và điểm chỉ ra tay sinh viên sau khi trợ giảng review.
+        </p>
         <div className="listing-paper specimen">
           {SPECIMEN.map((t, i) => (
             <div
@@ -58,10 +66,9 @@ export function LoginPage() {
       </section>
 
       <section className="login-form">
-        <h1 className="wordmark-lg">LeeTKOB</h1>
+        <h1>Đăng nhập</h1>
         <p className="lede">
-          Kiểm tra ràng buộc của bài lab C++ trước khi công bố điểm. Mọi vi phạm đều có
-          dòng code làm bằng chứng, và chỉ trợ giảng mới công bố được điểm.
+          Dùng tài khoản trợ giảng, sinh viên hoặc quản trị được cấp.
         </p>
 
         <form onSubmit={onSubmit} noValidate>
@@ -86,7 +93,11 @@ export function LoginPage() {
             />
           </label>
           <ErrorNote error={error} />
-          <button className="btn" type="submit" disabled={busy || !username || !password}>
+          <button
+            className="btn btn-primary btn-block"
+            type="submit"
+            disabled={busy || !username || !password}
+          >
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
         </form>
@@ -103,7 +114,7 @@ export function LoginPage() {
                 <li key={a.username}>
                   <button
                     type="button"
-                    className="btn-quiet"
+                    className="btn-link"
                     onClick={() => {
                       setUsername(a.username);
                       setPassword(MOCK_PASSWORD);

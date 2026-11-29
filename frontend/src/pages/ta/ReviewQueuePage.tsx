@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult } from '@tanstack/react-query';
-import { api } from '../../api';
+import { api, FULL_MARKS } from '../../api';
 import type {
   PublishReceipt,
   ReviewDecision,
@@ -14,6 +14,7 @@ import { CodeListing } from '../../components/CodeListing';
 import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { VerdictMark } from '../../components/Badges';
+import { Icon, PageHead } from '../../components/ui';
 import {
   decisionLabel,
   effectiveDeduction,
@@ -82,15 +83,16 @@ export function ReviewQueuePage() {
 
   return (
     <div className="review">
-      <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to={`/labs/${labId}`}>{lab.data.title}</Link>
-          </p>
-          <h1>Hàng đợi review</h1>
-        </div>
-        <PublishBox queue={q} published={published} publish={publish} />
-      </header>
+      <PageHead
+        back={
+          <Link to={`/labs/${labId}`}>
+            <Icon name="back" size={16} />
+            {lab.data.title}
+          </Link>
+        }
+        title="Hàng đợi review"
+        actions={<PublishBox queue={q} published={published} publish={publish} />}
+      />
 
       <div className="review-grid">
         <nav className="queue" aria-label="Bài nộp cần review">
@@ -159,7 +161,13 @@ function PublishBox({
   publish: UseMutationResult<PublishReceipt, Error, void>;
 }) {
   const [confirming, setConfirming] = useState(false);
-  if (published) return <p className="publish-done">Điểm đã được công bố.</p>;
+  if (published)
+    return (
+      <p className="publish-done">
+        Điểm đã được công bố.{' '}
+        <Link to={`/labs/${queue.labId}/results`}>Xem bảng điểm</Link>
+      </p>
+    );
 
   const pending = queue.pendingCount;
   return (
@@ -174,7 +182,7 @@ function PublishBox({
       {!confirming ? (
         <button
           type="button"
-          className="btn"
+          className="btn btn-primary"
           disabled={pending > 0}
           onClick={() => setConfirming(true)}
         >
@@ -196,11 +204,7 @@ function PublishBox({
           >
             {publish.isPending ? 'Đang công bố…' : 'Công bố'}
           </button>
-          <button
-            type="button"
-            className="btn-quiet"
-            onClick={() => setConfirming(false)}
-          >
+          <button type="button" className="btn-link" onClick={() => setConfirming(false)}>
             Huỷ
           </button>
         </div>
@@ -277,7 +281,14 @@ function SubmissionReview({
       <div className="sheet-head">
         <h2>{item.submission.studentName ?? 'Ẩn danh'}</h2>
         <p className="sheet-total">
-          Tổng trừ hiện tại <strong className="num">{total}</strong> điểm
+          <span className="sheet-score">
+            <strong className="num">{Math.max(0, FULL_MARKS - total)}</strong>
+            <span>/ {FULL_MARKS}</span>
+          </span>
+          <span className="sheet-deduct">
+            {total === 0 ? 'Chưa trừ điểm nào' : `Trừ ${total} điểm`}
+            <small>theo quyết định review hiện tại</small>
+          </span>
         </p>
       </div>
       <div className="sheet-body">
@@ -345,7 +356,7 @@ function VerdictCard({
       <div className="verdict-top">
         <button
           type="button"
-          className="constraint-code as-button"
+          className="code-chip as-button"
           onClick={onFocus}
           aria-pressed={focused}
         >
@@ -387,11 +398,7 @@ function VerdictCard({
           {!locked && !editing && (
             <>
               {' '}
-              <button
-                type="button"
-                className="btn-quiet"
-                onClick={() => setEditing(true)}
-              >
+              <button type="button" className="btn-link" onClick={() => setEditing(true)}>
                 Sửa quyết định
               </button>
             </>
@@ -408,7 +415,7 @@ function VerdictCard({
           <div className="actions">
             <button
               type="button"
-              className="btn"
+              className="btn btn-primary"
               disabled={review.isPending}
               onClick={() => review.mutate('CONFIRMED')}
             >
@@ -417,7 +424,7 @@ function VerdictCard({
             {v.verdict !== 'PASS' && (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn btn-secondary"
                 disabled={review.isPending}
                 onClick={() => review.mutate('OVERRIDDEN_PASS')}
               >
@@ -427,7 +434,7 @@ function VerdictCard({
             {v.verdict !== 'VIOLATION' && (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn btn-secondary"
                 disabled={review.isPending}
                 onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
               >

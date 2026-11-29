@@ -5,9 +5,14 @@ import type { Role } from './api';
 import { Layout } from './components/Layout';
 import { Loading } from './components/Feedback';
 import { LoginPage } from './pages/LoginPage';
-import { HomePage, NotFoundPage } from './pages/HomePage';
-import { ClassPage } from './pages/ClassPage';
+import { LabsPage } from './pages/LabsPage';
+import {
+  MarksOverviewPage,
+  NotFoundPage,
+  ReviewOverviewPage
+} from './pages/OverviewPages';
 import { LabPage } from './pages/LabPage';
+import { ResultsPage } from './pages/ResultsPage';
 import { CreateLabPage } from './pages/ta/CreateLabPage';
 import { ReviewQueuePage } from './pages/ta/ReviewQueuePage';
 
@@ -27,6 +32,7 @@ function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }
 }
 
 const STAFF: Role[] = ['TA', 'ADMIN'];
+const staffOnly = (page: ReactNode) => <RequireRole roles={STAFF}>{page}</RequireRole>;
 
 export function App() {
   return (
@@ -39,25 +45,15 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<HomePage />} />
-        <Route path="classes/:classId" element={<ClassPage />} />
-        <Route
-          path="classes/:classId/labs/new"
-          element={
-            <RequireRole roles={STAFF}>
-              <CreateLabPage />
-            </RequireRole>
-          }
-        />
+        <Route index element={<LabsPage />} />
+        <Route path="classes/:classId" element={<LabsPage />} />
+        <Route path="review" element={staffOnly(<ReviewOverviewPage />)} />
+        <Route path="marks" element={<MarksOverviewPage />} />
+        <Route path="labs/new" element={staffOnly(<CreateLabPage />)} />
+        <Route path="classes/:classId/labs/new" element={staffOnly(<CreateLabPage />)} />
         <Route path="labs/:labId" element={<LabPage />} />
-        <Route
-          path="labs/:labId/review"
-          element={
-            <RequireRole roles={STAFF}>
-              <ReviewQueuePage />
-            </RequireRole>
-          }
-        />
+        <Route path="labs/:labId/review" element={staffOnly(<ReviewQueuePage />)} />
+        <Route path="labs/:labId/results" element={<ResultsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
