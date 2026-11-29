@@ -245,11 +245,9 @@ function StudentCard({ lab }: { lab: LabWithClass }) {
         </p>
       )}
       <div className="card-actions">
-        <Link
-          className="btn btn-secondary"
-          to={state === 'PUBLISHED' ? `/labs/${lab.id}/results` : `/labs/${lab.id}`}
-        >
-          {state === 'PUBLISHED' ? 'Xem chi tiết điểm' : 'Mở lab và nộp bài'}
+        {/* Same page as the title link: the lab, with the score panel once published. */}
+        <Link className="btn btn-secondary" to={`/labs/${lab.id}`}>
+          {state === 'PUBLISHED' ? 'Xem chi tiết' : 'Mở lab và nộp bài'}
           <span className="sr-only">: {lab.title}</span>
         </Link>
       </div>

@@ -75,13 +75,8 @@ export function LabPage() {
                 {pending > 0 && <span className="btn-count num">{pending}</span>}
               </Link>
             </>
-          ) : (
-            published && (
-              <Link className="btn btn-primary" to={`/labs/${labId}/results`}>
-                Xem chi tiết điểm
-              </Link>
-            )
-          )
+          ) : undefined
+          // A student's score and its breakdown are already on this page, below the title.
         }
       />
 
