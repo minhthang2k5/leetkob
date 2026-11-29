@@ -224,14 +224,15 @@ Every permission check happens on the server. The UI only hides what the server 
 
 RFC 9457 problem details exactly as in `publish.md` section 2. Every slug there keeps its meaning. New slugs:
 
-| Slug                   | HTTP Status | Code                   | Title                 | Trigger Condition                                                                                                          |
-| ---------------------- | ----------- | ---------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `invalid-credentials`  | 401         | `INVALID_CREDENTIALS`  | Invalid credentials   | Login with an unknown username or a wrong password. The same answer for both, so it does not reveal which usernames exist. |
-| `class-not-found`      | 404         | `CLASS_NOT_FOUND`      | Class not found       | `classId` is a valid UUID but no class exists.                                                                             |
-| `submission-not-found` | 404         | `SUBMISSION_NOT_FOUND` | Submission not found  | `submissionId` is a valid UUID but no submission exists, or it belongs to another student.                                 |
-| `verdict-not-found`    | 404         | `VERDICT_NOT_FOUND`    | Verdict not found     | `verdictId` is a valid UUID but no verdict exists.                                                                         |
-| `lab-published`        | 409         | `LAB_PUBLISHED`        | Lab already published | Submitting to, or reviewing a verdict of, a lab that is already published.                                                 |
-| `rate-limited`         | 429         | `RATE_LIMITED`         | Too many submissions  | A student exceeded the submission limit (B.5). The response has a `Retry-After` header in seconds.                         |
+| Slug                    | HTTP Status | Code                    | Title                 | Trigger Condition                                                                                                          |
+| ----------------------- | ----------- | ----------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `invalid-credentials`   | 401         | `INVALID_CREDENTIALS`   | Invalid credentials   | Login with an unknown username or a wrong password. The same answer for both, so it does not reveal which usernames exist. |
+| `class-not-found`       | 404         | `CLASS_NOT_FOUND`       | Class not found       | `classId` is a valid UUID but no class exists.                                                                             |
+| `submission-not-found`  | 404         | `SUBMISSION_NOT_FOUND`  | Submission not found  | `submissionId` is a valid UUID but no submission exists, or it belongs to another student.                                 |
+| `verdict-not-found`     | 404         | `VERDICT_NOT_FOUND`     | Verdict not found     | `verdictId` is a valid UUID but no verdict exists.                                                                         |
+| `lab-published`         | 409         | `LAB_PUBLISHED`         | Lab already published | Submitting to, or reviewing a verdict of, a lab that is already published.                                                 |
+| `rate-limited`          | 429         | `RATE_LIMITED`          | Too many submissions  | A student exceeded the submission limit (B.5). The response has a `Retry-After` header in seconds.                         |
+| `results-not-published` | 409         | `RESULTS_NOT_PUBLISHED` | Results not published | A student asks for the results (B.7) of a lab that is not published yet.                                                   |
 
 `invalid-request` (400) also covers a body that fails validation; `errors[]` lists each `{ pointer, detail }`.
 
@@ -286,7 +287,14 @@ RFC 9457 problem details exactly as in `publish.md` section 2. Every slug there 
 }
 ```
 
-- `LabSummary = { id, classId, title, status: "DRAFT" | "PUBLISHED", publishedAt, createdAt }`
+- `LabSummary = { id, classId, title, status: "DRAFT" | "PUBLISHED", publishedAt, createdAt, stats?, mine? }`
+  (additive, 2026-11-29; clients that ignore them keep working):
+  - `stats` (TA of the class and admin only) `= { submissions, studentsSubmitted, students, constraints,
+requiredReviews, reviewedRequired }`: all submissions of the lab, distinct students who submitted, students
+    enrolled in the class, constraints of the lab, verdicts needing review (VIOLATION, UNSURE, sampled PASS) and how
+    many of those are reviewed. `requiredReviews - reviewedRequired` equals the publish `pendingCount`.
+  - `mine` (student only) `= { submissions, constraints, score }`: their own submission count, the lab's constraint
+    count, and their score from B.7 once the lab is published (`null` before publish or with no Accepted submission).
 - `Lab = LabSummary & { statement, tests: TestCase[], constraints: Constraint[] }`
 - `Constraint = { id, code, text, deduction, kind: "BAN_LIST" | "SEMANTIC" }`. `kind` is set by the server with
   `classifyConstraint()` (A.2); a client value is ignored.
@@ -385,6 +393,46 @@ Verdict = {
   keeps refusing with `409 REVIEWS_PENDING` while it is above 0, as in `publish.md`.
 - The automatic verdict is kept; the TA's decision is stored next to it, so the eval can compare model and human.
 
+### B.7 Results (marks)
+
+| Method | Path                       | Who                                                                                                                                  | Response     |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| GET    | `/v1/labs/{labId}/results` | TA of the class, admin: every student, any time (a preview before publish); student of the class: only their own, only after publish | `LabResults` |
+
+```jsonc
+LabResults = {
+  "labId", "labStatus", "publishedAt",
+  "items": [StudentResult]          // staff: one per enrolled student, by name; student: exactly one (theirs)
+}
+StudentResult = {
+  "studentId", "studentName",
+  "status": "SCORED" | "NO_ACCEPTED_SUBMISSION",
+  "submissionId": null | "…",       // the counted submission: the student's latest ACCEPTED one
+  "submittedAt": null | "…",
+  "score": null | 7,                // max(0, 10 - totalDeduction); null when NO_ACCEPTED_SUBMISSION
+  "totalDeduction": 3,
+  "constraints": [{                 // by constraint code; empty when NO_ACCEPTED_SUBMISSION
+    "constraintId", "code", "text", "deduction",
+    "outcome": "PASS" | "VIOLATION" | "PENDING_REVIEW",
+    "deducted": 3,                  // deduction when outcome is VIOLATION, else 0
+    "evidence": [{ "line": 6, "text": "std::sort(a, a + 3);" }],   // only when outcome is VIOLATION
+    "note": null | "TA's review note"
+  }]
+}
+```
+
+- **Scale:** a lab is marked out of 10 and each constraint's `deduction` is taken off that 10 (the dev set's README:
+  "the number of points out of 10 that the TA takes off"). `score = max(0, 10 - totalDeduction)`. Team decision.
+- **Counted submission:** the student's latest submission with result `ACCEPTED`; only those reach the checker. A
+  student without one is `NO_ACCEPTED_SUBMISSION` with `score: null`. Team decision.
+- **Outcome** is the final one, after review: `OVERRIDDEN_PASS` → PASS, `OVERRIDDEN_VIOLATION` → VIOLATION; otherwise
+  the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` the TA confirmed counts as PASS
+  (no proof, no deduction). `PENDING_REVIEW` appears only in a staff preview, for a verdict still needing review; it
+  deducts nothing. The model's own verdict, source and reason are never in this response.
+- A student gets `409 RESULTS_NOT_PUBLISHED` before publish. Order of answers: `400` → `404` → `403` → `409`, as in B.4.
+- What a student sees after publish (per constraint: outcome, deduction, evidence lines, TA note) is a team decision;
+  cite the product owners' FAQ entry here once there is one.
+
 ---
 
 ## Changelog
@@ -398,6 +446,7 @@ Verdict = {
 | 2026-11-23 | v1 (clarification, user approved)              | A.1: CPU/wall limits apply per test execution; compilation has a separate 10s CPU/20s wall budget with the same isolation and other resource restrictions. Real GCC compilation of valid submissions sometimes exceeded 2 CPU seconds. No interface or result enum changes. |
 | 2026-11-23 | v1 (additive and clarification, user approved) | A.2/A.4: worker supplies lab spend/cap values; lockedAt is a renewable lease with a 15s heartbeat, 2-minute expiry and attempt fencing. No schema change.                                                                                                                   |
 | 2026-11-23 | v1 (clarification, user approved)              | A.4: claim order is createdAt, then id for timestamp ties. CI exposed a shutdown fixture assuming two same-millisecond inserts had distinct ages; no queue behavior or timeout changes.                                                                                     |
+| 2026-11-29 | v1 (additive, user approved)                   | B.4: optional `stats` (staff) and `mine` (student) on `LabSummary`. B.7: new `GET /v1/labs/{labId}/results` with score = 10 - deductions on the latest Accepted submission; B.2: `results-not-published`. No existing field or status changes.                              |
 
 ## Decisions and sources
 
