@@ -16,6 +16,7 @@ test("only explicitly approved deployment origins can receive account credential
     undefined,
     "https://example.org",
     "http://169.254.169.254",
+    "http://web",
     "https://ctt5.japaneast.cloudapp.azure.com.example.org",
     "https://ctt5.japaneast.cloudapp.azure.com@evil.example",
     "https://ctt5.japaneast.cloudapp.azure.com/private",
@@ -83,7 +84,7 @@ test("preserves bearer authentication and canonical UUID API routes", async () =
     assert.equal(options.headers.Authorization, "Bearer test-token");
     return new Response("{}", { status: 200 });
   });
-  const request = createVerificationClient("http://web");
+  const request = createVerificationClient("http://localhost");
   for (const path of [
     "/v1/me",
     `/v1/classes/${id}/labs`,

@@ -9,8 +9,6 @@ export function verificationOrigin(input) {
       return "http://localhost";
     case "http://localhost:8080":
       return "http://localhost:8080";
-    case "http://web":
-      return "http://web";
     default:
       throw new Error(
         "Verification target is not an approved deployment origin.",
