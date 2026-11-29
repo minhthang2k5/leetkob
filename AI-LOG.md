@@ -235,3 +235,46 @@ Evidence: lab 7919dca0-a688-40ec-a5ff-dca6aa59053b, submission 3c453647-8e81-4ac
 
 User: “cập nhật các tài liệu phần 1 đi. AI-LOG sẽ là lịch sử trò chuyện trong converse này, tôi đã từng cập nhật một vài hội thoại trong chat này trong AI-LOG rồi đấy.”
 Assistant (tóm tắt): cập nhật deploy/README.md, deploy/VERIFICATION.md và docs/plan/pa3-person1.md theo kết quả thật, URL/cấu hình hiện tại và phần chưa nghiệm thu. Bổ sung tiếp nối các trao đổi vào AI-LOG, giữ nguyên entry cũ, không sao chép secret trong hội thoại. Không tự đánh dấu tag, video, GUI, benchmark hoặc các drill vận hành chưa chạy là đã hoàn thành. Lượt cập nhật này chỉ thay tài liệu, không triển khai hoặc tạo thêm lời gọi model.
+
+## 2026-11-24 — Người 2: xây dựng nền tảng `@leetkob/checker` (Commits 2–7, `preprocess`, AST `hard-rules`, `FakeJudge`, `guardrail`, `AnthropicJudge`, `GeminiJudge`, CLI, `own-cases`)
+Tool: Antigravity (Gemini 4).  
+Asked for: đối chiếu `ROADMAP.md`, `PHAN_CONG_PA3.md` và `docs/contract/pa3-interfaces.md` (Mục A.2 & A.3) để triển khai lần lượt từng commit tách bạch của `@leetkob/checker` kèm unit test đi trước hoặc cùng commit, không chỉnh sửa `eval/leetkob-eval/`.  
+Kept:
+- Tiền xử lý `checker/src/preprocess.ts`: state machine 6 trạng thái xóa comment `//` và `/*...*/`, bảo toàn chuỗi, ký tự escape và C++ raw string `R"(...)"`, giữ nguyên số dòng 1-based để đối chiếu `evidence` và chặn prompt injection.
+- AST Hard Rules `checker/src/hard-rules.ts` dùng `web-tree-sitter` + `tree-sitter-wasms` (`tree-sitter-cpp.wasm`) đã được nhóm thống nhất; viết bộ trap tests trước trong `checker/tests/hard-rules.spec.ts`.
+- Kiến trúc 3 tầng trong `checkSubmission()` (`checker/src/index.ts`): Hard Rules chạy trước cho `BAN_LIST` (không gửi model), `FakeJudge` 4 chế độ (`valid`, `invalid-json`, `slow`, `wrong-evidence`), `applyGuardrails()` hậu kiểm timeout / API error / schema / khớp nguyên văn từng dòng `evidence`, và `cost-cap.ts` (`$3.0/lab`).
+- `AnthropicJudge` (`@anthropic-ai/sdk`), `GeminiJudge` (REST API zero-dependency cho free tier), CLI `checker/src/cli.ts` xuất `predictions.jsonl` (verdict chữ thường) + `calls.jsonl`, `checker/Dockerfile` non-root (`--network none`), và bộ `eval/own-cases/` (6 bài `custom-insertion` phủ đủ 5 tag).  
+Changed:
+- Khi chạy thử `hard-rules.spec.ts`, phát hiện `tree-sitter-cpp` parse `using namespace std;` thành `using_declaration` (chứa token `namespace`) thay vì `using_directive` → sửa `collectFileContext()` và pass 100% test.
+- Sau lần chạy offline `MODEL_OFF=1` trên `eval/leetkob-eval/`, bổ sung nhận diện tổng quát từ khóa vòng lặp (`for`, `while`, `do`, `goto`), member method (`.rbegin()`), và `#define` macro alias vào `hard-rules.ts` (không hardcode ID hay trích code dev set) → hard rules đạt 0 wrongful deductions và bắt 100% `BAN_LIST`.
+- Tách `checker/src/prompt.ts` dùng chung cho cả `AnthropicJudge` và `GeminiJudge`; bổ sung tự động đọc `checker/.env` (không ghi đè env OS/CI) và `checker/.env.example` chỉ ghi tên biến.  
+Rejected: không dùng regex thay cho AST ở hard rules; không commit `checker/.env` hay thư mục `eval/runs/2026-11-24/` bị 429 rate-limit; không gọi model thật trong unit test hay CI.  
+Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (8 test files, 50/50 tests pass), `typecheck`, `lint`, `format:check`, `build`, `node scripts/check-eval-data.mjs` (OK `c836edd8713521bb` & `262cda7b0ef5612e`), và chạy Gemini thật trên `eval/own-cases/` (6 bài `custom-insertion`: `PASS`, `wrongful = 0`, `recall = 100% (5/5)`, `unsure = 0%`).
+
+## 2026-11-27 – 2026-11-28 — Người 2: chuẩn hóa config `.env`, công cụ kiểm thử & báo cáo, case phức tạp, và xử lý SonarCloud (PR #13)
+Tool: Antigravity (Gemini 4).  
+Asked for: bổ sung comment giải thích logic nghiệp vụ trong `checker/src/`, chuẩn hóa cấu hình tập trung qua `checker/src/config.ts` & `.env.example`, tạo công cụ soi luồng Input → Output từng tầng (`scripts/inspect.mjs`), xuất báo cáo Excel CSV (`scripts/export-report.mjs`), viết `checker/README.md`, thêm case phức tạp (`graph-shortest-path/s01`) để test năng lực suy luận của Gemini, và xử lý toàn bộ lỗi/cảnh báo SonarCloud trên PR #13.  
+Kept: toàn bộ cấu hình mặc định đọc qua `loadCheckerConfig()` nhưng luôn ưu tiên `opts.*` và cờ CLI để không phá hợp đồng `pa3-interfaces.md`; giữ nguyên 100% test case và assertion khi tối ưu file test.  
+Changed:
+- Khi chạy `npm run inspect:complex-gemini -w @leetkob/checker` trên bài `graph-shortest-path/s01` (83 dòng C++ có heap giả $O(V)$ và memory leak `new HeapNode[cap]`), phát hiện `gemini-2.5-flash` bị `schema invalid` do thinking tokens chiếm gần hết `maxOutputTokens: 1024` làm cắt cụt JSON → tăng `DEFAULT_MAX_OUTPUT_TOKENS` lên `4096` và gắn `responseSchema` (Structured Output) trong `checker/src/gemini-judge.ts` (`cec7c9e`).
+- Xử lý toàn bộ cảnh báo & lỗi Cognitive Complexity (> 15) của SonarCloud trên PR #13 (`d8e2765`, `93a8586`): tách nhỏ `findViolationsInAst`, `collectFileContext`, `stripCommentsKeepLines`, `checkSubmission`, `runCli`, `parseRawVerdicts`; thay regex có nguy cơ backtracking trong `prompt.ts` & `hard-rules.ts` bằng xử lý chuỗi tuyến tính; bỏ `await` trong vòng lặp và nested ternary.
+- Xử lý cảnh báo Duplicated Lines (CPD) của SonarCloud trên `hard-rules.spec.ts` và `check-submission.spec.ts` (`3f72eae`, `84b0acd`) bằng `it.each(...)` và helper `cpp(header, body)` mà vẫn giữ đủ 100% test cases.  
+Rejected: không tắt bất kỳ rule nào của SonarCloud, không giảm độ chặt của assertion trong test, không tách thêm thư mục con thừa trong `checker/src/`.  
+Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (9 test files, 52/52 tests pass), `format:check`, `lint`, `typecheck`, `build`, `inspect:trap`, `inspect:costcap`, xuất CSV trên `eval/own-cases/` (15 cặp, 0 lỗi format), và PR #13 pass toàn bộ CI + SonarCloud và được merge vào `main`.
+
+## 2026-11-29 — Người 2: đồng bộ PR #14 (`fix/checker-guardrails`), bổ sung `--resume` cho CLI và chạy dev set thật (`eval/runs/2026-11-29/`)
+Tool: Antigravity (Gemini 4).  
+Asked for: đối chiếu tiến độ toàn nhóm theo `PHAN_CONG_PA3.md`, kéo `origin/main` mới nhất (gồm PR #14 `fix/checker-guardrails`), khắc phục giới hạn quota ngày (~20 RPD) của Gemini Free Tier khi chạy 39 bài `SEMANTIC` của `eval/leetkob-eval/`, hoàn tất chạy dev set thật và cập nhật `AI-LOG.md`.  
+Kept: toàn bộ cải tiến từ PR #14 (guardrail khớp cả dòng gốc lẫn dòng đã xóa comment, `VIOLATION` bắt buộc có `evidence`, gửi `GEMINI_API_KEY` qua header `x-goog-api-key`, giữ `model`/`prompt` trong log `TIMEOUT`).  
+Changed:
+- Bổ sung cờ `--resume` và ghi kết quả tuần tự sau từng bài (`flushOutputs`) trong `checker/src/cli.ts` kèm unit test trong `checker/tests/cli.spec.ts` để giữ nguyên các bài đã `OK` và tự động chạy lại các bài bị `429`/`503`/`TIMEOUT` khi đổi key/model.
+- Dùng `gemini-2.5-flash` (27 bài) kết hợp `gemini-3.5-flash` (12 bài còn lại trên key tài khoản mới, do `gemini-2.5-flash` trả 404 cho tài khoản mới) với `--resume --delay-ms 7000 --timeout-ms 60000` để hoàn tất 39/39 lần gọi thật.  
+Rejected: không dùng `FakeJudge` hay mock cho lần chạy dev set chính thức; không chấp nhận file `calls.jsonl` còn bất kỳ lời gọi nào thiếu `requestId` hoặc trạng thái lỗi.  
+Verified:
+- Quality gate trên nhánh `feat/pa3-eval-run`: `MODEL_OFF=1 npm test -w @leetkob/checker` (**11 test files, 62/62 tests pass**), `format:check`, `lint`, `typecheck`, `build`, `node scripts/check-eval-data.mjs` (OK cả 2 SHA-256).
+- Kết quả chấm dev set thật (`eval/runs/2026-11-29/predictions.jsonl`, `calls.jsonl`, `summary.json`) qua `node eval/leetkob-eval/eval.mjs`:
+  - **Kết luận**: **`PASS`**
+  - **`wrongful deductions`**: **`0`** (target `= 0`)
+  - **`recall`**: **`100.0%` (`37/37`)** (target `>= 90.0%` — `obvious`: 15/15, `disguised`: 22/22, `injection`: 5/5, `trap`: 14/14, `style`: 11/11)
+  - **`unsure rate`**: **`1.0%` (`1/102`)** (target `<= 20.0%`)
+  - **Call log**: **39/39 `OK`**, **`0` missing `requestId`**, tổng chi phí ước tính **`$0.022116`** (~**`$0.0454`** cho 1 lab 80 bài, dưới trần `$3.0/lab`).

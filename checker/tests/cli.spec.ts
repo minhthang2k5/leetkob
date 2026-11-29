@@ -101,4 +101,25 @@ describe('checker CLI', () => {
       delete process.env.TEST_CHECKER_B;
     }
   });
+
+  it('skips already-completed solutions when --resume is enabled', async () => {
+    const { dataDir, outPath } = createTempFixture();
+    const callsPath = `${outPath}.calls.jsonl`;
+    await runCli({
+      datasetDir: dataDir,
+      outPath,
+      callsOutPath: callsPath,
+      modelOff: true
+    });
+
+    const resumed = await runCli({
+      datasetDir: dataDir,
+      outPath,
+      callsOutPath: callsPath,
+      modelOff: true,
+      resume: true
+    });
+    expect(resumed.predictions).toHaveLength(2);
+    expect(resumed.predictions[0].verdict).toBe('violation');
+  });
 });

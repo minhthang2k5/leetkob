@@ -24,6 +24,7 @@ export interface CliOptions {
   callsOutPath?: string;
   provider?: 'anthropic' | 'gemini';
   modelOff: boolean;
+  resume?: boolean;
   timeoutMs?: number;
   delayMs?: number;
   judge?: SemanticJudge;
@@ -112,6 +113,9 @@ export function parseCliArgs(argv: string[]): CliOptions {
         break;
       case '--model-off':
         state.modelOff = true;
+        break;
+      case '--resume':
+        state.resume = true;
         break;
       default:
         if (!arg.startsWith('-') && !state.datasetDir) {
@@ -224,23 +228,110 @@ function collectDatasetTasks(root: string): SolutionTask[] {
   return tasks;
 }
 
-async function runSingleTask(
-  task: SolutionTask,
-  opts: CliOptions,
-  judge: SemanticJudge | undefined,
-  timeoutMs: number,
-  delayMs: number,
+function readJsonlIfExists<T>(filePath: string | undefined): T[] {
+  if (!filePath || !existsSync(filePath)) return [];
+  return readFileSync(filePath, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as T);
+}
+
+function flushOutputs(
+  outPath: string,
+  callsOutPath: string | undefined,
   predictions: PredictionRecord[],
   allCalls: Array<ModelCallLog & { solution: string }>
-): Promise<void> {
+): void {
+  const outFile = resolve(outPath);
+  mkdirSync(dirname(outFile), { recursive: true });
+  writeFileSync(
+    outFile,
+    predictions.map((p) => JSON.stringify(p)).join('\n') + '\n',
+    'utf8'
+  );
+
+  if (callsOutPath) {
+    const callsFile = resolve(callsOutPath);
+    mkdirSync(dirname(callsFile), { recursive: true });
+    writeFileSync(
+      callsFile,
+      allCalls.map((c) => JSON.stringify(c)).join('\n') + '\n',
+      'utf8'
+    );
+  }
+}
+
+interface ResumeState {
+  completedSolutions: Set<string>;
+  predsBySolution: Map<string, PredictionRecord[]>;
+  okCallBySolution: Map<string, ModelCallLog & { solution: string }>;
+}
+
+function loadResumeState(opts: CliOptions, tasks: SolutionTask[]): ResumeState {
+  const empty: ResumeState = {
+    completedSolutions: new Set(),
+    predsBySolution: new Map(),
+    okCallBySolution: new Map()
+  };
+  if (!opts.resume) return empty;
+
+  const prevPreds = readJsonlIfExists<PredictionRecord>(resolve(opts.outPath));
+  const prevCalls = readJsonlIfExists<ModelCallLog & { solution: string }>(
+    opts.callsOutPath ? resolve(opts.callsOutPath) : undefined
+  );
+
+  const failedSolutions = new Set<string>();
+  for (const c of prevCalls) {
+    if (c.status === 'OK') empty.okCallBySolution.set(c.solution, c);
+    else failedSolutions.add(c.solution);
+  }
+
+  for (const p of prevPreds) {
+    const list = empty.predsBySolution.get(p.solution) ?? [];
+    list.push(p);
+    empty.predsBySolution.set(p.solution, list);
+  }
+
+  for (const t of tasks) {
+    const preds = empty.predsBySolution.get(t.solutionId);
+    const hasAll = preds !== undefined && preds.length === t.constraints.length;
+    if (hasAll && !failedSolutions.has(t.solutionId)) {
+      empty.completedSolutions.add(t.solutionId);
+    }
+  }
+  return empty;
+}
+
+interface RunContext {
+  opts: CliOptions;
+  judge: SemanticJudge | undefined;
+  timeoutMs: number;
+  delayMs: number;
+  resumeState: ResumeState;
+  predictions: PredictionRecord[];
+  allCalls: Array<ModelCallLog & { solution: string }>;
+}
+
+async function runSingleTask(task: SolutionTask, ctx: RunContext): Promise<void> {
   const isDirectCli = process.env.NODE_ENV !== 'test' && require.main === module;
+
+  if (ctx.resumeState.completedSolutions.has(task.solutionId)) {
+    const prevPreds = ctx.resumeState.predsBySolution.get(task.solutionId) ?? [];
+    ctx.predictions.push(...prevPreds);
+    const prevCall = ctx.resumeState.okCallBySolution.get(task.solutionId);
+    if (prevCall) ctx.allCalls.push(prevCall);
+    if (isDirectCli) console.log(`${task.solutionId} ... SKIPPED (resumed)`);
+    return;
+  }
+
   if (isDirectCli) {
     process.stdout.write(`${task.solutionId} ... `);
   }
 
   const result = await checkSubmission(
     { statement: task.statement, constraints: task.constraints, code: task.code },
-    { modelOff: opts.modelOff, judge, timeoutMs }
+    { modelOff: ctx.opts.modelOff, judge: ctx.judge, timeoutMs: ctx.timeoutMs }
   );
 
   if (isDirectCli) {
@@ -251,10 +342,8 @@ async function runSingleTask(
     console.log(callInfo);
   }
 
-  // Chuyển verdict sang chữ thường ("pass" | "violation" | "unsure") vì `eval.mjs`
-  // yêu cầu chữ thường (khác với DB/API dùng chữ HOA).
   for (const v of result.verdicts) {
-    predictions.push({
+    ctx.predictions.push({
       solution: task.solutionId,
       constraint: v.constraintCode,
       verdict: v.verdict.toLowerCase() as PredictionRecord['verdict'],
@@ -263,11 +352,13 @@ async function runSingleTask(
   }
 
   for (const call of result.calls) {
-    allCalls.push({ solution: task.solutionId, ...call });
+    ctx.allCalls.push({ solution: task.solutionId, ...call });
   }
 
-  if (result.calls.length > 0 && delayMs > 0) {
-    await new Promise((r) => setTimeout(r, delayMs));
+  flushOutputs(ctx.opts.outPath, ctx.opts.callsOutPath, ctx.predictions, ctx.allCalls);
+
+  if (result.calls.length > 0 && ctx.delayMs > 0) {
+    await new Promise((r) => setTimeout(r, ctx.delayMs));
   }
 }
 
@@ -279,37 +370,26 @@ export async function runCli(opts: CliOptions): Promise<{
   const cfg = loadCheckerConfig();
   const { judge, delayMs, timeoutMs } = resolveRuntimeJudge(opts, cfg);
   const tasks = collectDatasetTasks(root);
+  const resumeState = loadResumeState(opts, tasks);
 
-  const predictions: PredictionRecord[] = [];
-  const allCalls: Array<ModelCallLog & { solution: string }> = [];
+  const ctx: RunContext = {
+    opts,
+    judge,
+    timeoutMs,
+    delayMs,
+    resumeState,
+    predictions: [],
+    allCalls: []
+  };
 
   await tasks.reduce(
-    (chain, task) =>
-      chain.then(() =>
-        runSingleTask(task, opts, judge, timeoutMs, delayMs, predictions, allCalls)
-      ),
+    (chain, task) => chain.then(() => runSingleTask(task, ctx)),
     Promise.resolve()
   );
 
-  const outFile = resolve(opts.outPath);
-  mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(
-    outFile,
-    predictions.map((p) => JSON.stringify(p)).join('\n') + '\n',
-    'utf8'
-  );
+  flushOutputs(opts.outPath, opts.callsOutPath, ctx.predictions, ctx.allCalls);
 
-  if (opts.callsOutPath) {
-    const callsFile = resolve(opts.callsOutPath);
-    mkdirSync(dirname(callsFile), { recursive: true });
-    writeFileSync(
-      callsFile,
-      allCalls.map((c) => JSON.stringify(c)).join('\n') + '\n',
-      'utf8'
-    );
-  }
-
-  return { predictions, calls: allCalls };
+  return { predictions: ctx.predictions, calls: ctx.allCalls };
 }
 
 async function main(): Promise<void> {
