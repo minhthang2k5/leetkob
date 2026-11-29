@@ -77,6 +77,8 @@ export function describeProblem(err: unknown): string {
       return 'Verdict này không còn nữa. Tải lại hàng đợi review.';
     case 'LAB_PUBLISHED':
       return 'Lab đã công bố điểm: không nộp thêm và không sửa review được nữa.';
+    case 'RESULTS_NOT_PUBLISHED':
+      return 'Điểm của lab này chưa được công bố. Khi trợ giảng công bố, điểm sẽ hiện ở đây.';
     case 'RATE_LIMITED': {
       const minutes = Math.max(1, Math.ceil((err.problem.retryAfter ?? 60) / 60));
       return `Bạn đã nộp 5 lần trong 10 phút. Thử lại sau khoảng ${minutes} phút.`;

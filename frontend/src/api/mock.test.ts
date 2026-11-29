@@ -85,6 +85,50 @@ describe('mock API keeps the server rules the UI relies on', () => {
     expect(receipt.status).toBe('PUBLISHED');
   });
 
+  it('gives staff card stats whose pending count matches the review queue', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    const card = (await api.listLabs(lab.classId)).find((l) => l.id === lab.id)!;
+    expect(card.mine).toBeUndefined();
+    expect(card.stats!.requiredReviews - card.stats!.reviewedRequired).toBe(
+      queue.pendingCount
+    );
+  });
+
+  it('shows a student their marks only after publish: 10 minus the deductions', async () => {
+    const { lab } = await firstLabOf('sv.an');
+    await expect(api.getResults(lab.id)).rejects.toMatchObject({
+      status: 409,
+      code: 'RESULTS_NOT_PUBLISHED'
+    });
+
+    await as('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    for (const v of queue.items
+      .flatMap((i) => i.verdicts)
+      .filter((x) => x.requiresReview)) {
+      await api.review(v.id, 'CONFIRMED');
+    }
+    await api.publish(lab.id);
+
+    await as('sv.an');
+    const { items } = await api.getResults(lab.id);
+    expect(items).toHaveLength(1);
+    const [mine] = items;
+    if (mine.status === 'SCORED') {
+      const deducted = mine.constraints.reduce((sum, c) => sum + c.deducted, 0);
+      expect(mine.totalDeduction).toBe(deducted);
+      expect(mine.score).toBe(Math.max(0, 10 - deducted));
+      // Only the final outcome reaches the student, never the model's own verdict.
+      expect(JSON.stringify(mine)).not.toMatch(/"verdict"|"source"|UNSURE/);
+    } else {
+      expect(mine.score).toBeNull();
+    }
+    const card = (await api.listLabs(lab.classId)).find((l) => l.id === lab.id)!;
+    expect(card.stats).toBeUndefined();
+    expect(card.mine!.score).toBe(mine.score);
+  });
+
   it('cites evidence lines that exist in the submitted code', async () => {
     const { lab } = await firstLabOf('ta.a');
     const queue = await api.getReviewQueue(lab.id);
