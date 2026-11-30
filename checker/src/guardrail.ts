@@ -110,7 +110,11 @@ function verifyEvidenceLines(
     }
     const claimed = ev.text.trim();
     const submitted = originalLines[ev.line - 1].trim();
-    const shown = strippedLines?.[ev.line - 1]?.trim() ?? '';
+    const shown = strippedLines?.[ev.line - 1]?.trim();
+    // Reject lines that exist only inside stripped comments (no non-comment code on that line).
+    if (strippedLines !== undefined && !shown) {
+      return `evidence line ${ev.line} does not match`;
+    }
     if (!claimed || (claimed !== submitted && claimed !== shown)) {
       return `evidence line ${ev.line} does not match`;
     }
