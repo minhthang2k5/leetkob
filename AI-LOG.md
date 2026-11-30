@@ -437,3 +437,11 @@ Changed: Dockerfile N1 đổi từ phụ thuộc base image đặt tag sẵn san
 Rejected: tự sửa checker/logger #22 hoặc đổi cost cap; coi mock request ID là gọi model thật; dùng thời gian offline/delay để khẳng định chạy Gemini dưới 30 phút; tự tạo/tái dùng key thật trong chat hoặc bật billing. Windows OpenSSL ban đầu không khởi tạo DLL trong sandbox: dùng bản OpenSSL đã cài và chạy test với quyền công cụ phù hợp, không bỏ TLS test.
 
 Verified: build checker gốc và image held-out thành công, non-root; 10/10 test held-out host và 10/10 trong Node20 image PASS. Own 15/dev 102 records, model calls 0, scorer nhận file (exit 1 về ngưỡng offline, không format error 2); lượt Docker cuối own 3.751s/dev 4.091s. 70/70 test Node chung trước ca HTTPS-auth bổ sung PASS; lint/typecheck/format và SHA eval data PASS. Chưa gọi Gemini thật, chưa có key chấm riêng/marking.env thật, chưa đo quy mô lớn qua proxy thật hay xác nhận ngưỡng held-out. NOTES.md ghi các việc chờ N2 logger/guardrails/retry, N1-06 và key của người dùng. Không push/PR/deploy.
+
+## PA4 — sửa SonarCloud PR #23
+
+Tool: OpenAI Codex. Asked for: kiểm tra lỗi Sonar và sửa/push lại cùng nhánh. Đọc 26 annotations: ba hàm Cognitive Complexity quá ngưỡng, unsafe throw trong finally, await loop và các cảnh báo trình bày chuỗi/điều kiện.
+
+Kept: tách hàm theo nhiệm vụ, giữ xử lý tuần tự cho chấm bài, kiểm scope/rate limit/one-shot và audit; cleanup dùng exit code và lỗi an toàn thay vì throw che lỗi gốc. Changed: dùng String.raw cho literal C++/đường dẫn, kiểm byte-identical với source C++ trước sửa. Rejected: tắt rule, thêm NOSONAR, chạy các probe song song để tránh await-loop warning, sửa fixture/expected hoặc bỏ check.
+
+Verified: 61/61 test health/audit/red-team PASS, C++ literals giữ nguyên byte, hash eval data PASS. Sonar/CI cần xác nhận theo head commit mới sau push. Không sửa checker hoặc gọi model thật.

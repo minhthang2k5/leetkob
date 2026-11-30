@@ -19,6 +19,8 @@ Không thay đổi `checker/`, `eval/leetkob-eval/`, contract, schema, CI hay de
 
 ## Lưu ý về bằng chứng và độ ổn định test
 
+PR #23 / sửa Sonar: tách các hàm health, audit VM và red-team runner; chuyển các bước cần tuần tự sang promise chain, giữ lock/rate-limit/one-shot và timeout. Bỏ throw trong finally của verifier để cleanup không che lỗi gốc; dùng String.raw nhưng đã đối chiếu C++ tạo ra giống nguyên byte. Không sửa fixture, label, expected, contract hoặc cấu hình Sonar/CI. 61 test health/audit/red-team sau refactor PASS; hash eval data không đổi. Trạng thái Sonar trên GitHub phải đọc từ check của commit mới, không suy ra từ test local.
+
 70/70 test Node N1 chạy chung đã PASS trước khi bổ sung ca HTTPS proxy auth; ca bổ sung đã PASS trong bộ held-out 10/10. Lượt Docker cuối: 10/10 test trong Node20 PASS; own 15/dev 102 records, model calls 0, eval exit 1 về ngưỡng offline, file hợp lệ. Thời gian lượt cuối own 3.751s/dev 4.091s chỉ là offline, không thay số liệu model thật. Có một lượt verify Docker chạy đồng thời các bộ test bị FAIL với thông báo tổng quát; chưa kết luận nguyên nhân. Đã thêm phase/mã lỗi an toàn vào verifier và chạy lại tuần tự PASS, giữ nguyên assertions, labels và timeout. Không che lượt FAIL hoặc suy đoán nguyên nhân là tab trình duyệt. Nên chạy acceptance Docker tuần tự để điều tra được phase nếu lặp lại.
 
 Đã chạy lint, typecheck, format và SHA eval data. Không chạy toàn bộ npm test/backend integration hoặc sửa DB; không coi test offline là accuracy real-model. Chạy lại checklist dưới đây sau merge mới, không lấy artifact cũ làm kết quả mới.

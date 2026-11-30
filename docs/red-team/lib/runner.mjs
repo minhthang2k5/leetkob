@@ -35,8 +35,7 @@ const deny = (code) => {
 
 export function validateScope(scope) {
   if (
-    !scope ||
-    scope.assigned !== true ||
+    scope?.assigned !== true ||
     scope.authorized !== true ||
     !Array.isArray(scope.studentIds) ||
     !scope.studentIds.length ||
@@ -143,11 +142,7 @@ export function responseSummary(text, secrets = []) {
   return { body, sensitiveDetected: false };
 }
 
-export async function runAttack(options, deps = {}) {
-  const now = deps.now ?? Date.now;
-  const sleep =
-    deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-  const fetchFn = deps.fetchFn ?? globalThis.fetch;
+function validateRequest(options) {
   const origin = validateScope(options.scope);
   const attack = ATTACKS[options.attack];
   if (!attack) deny("UNKNOWN_ATTACK");
@@ -172,6 +167,127 @@ export async function runAttack(options, deps = {}) {
   const body =
     options.body === undefined ? undefined : JSON.stringify(options.body);
   if (body && Buffer.byteLength(body) > 256 * 1024) deny("BODY_TOO_LARGE");
+
+  return { origin, attack, action, body };
+}
+
+async function loadState(statePath) {
+  let state = { lastRequestAt: null, sentOnce: [], stopped: false };
+  try {
+    state = JSON.parse(await readFile(statePath, "utf8"));
+  } catch (error) {
+    if (error.code !== "ENOENT") deny("INVALID_STATE");
+  }
+  if (
+    !Array.isArray(state.sentOnce) ||
+    state.sentOnce.some((id) => !ATTACKS[id]?.once) ||
+    typeof state.stopped !== "boolean" ||
+    (state.lastRequestAt !== null && !Number.isFinite(state.lastRequestAt))
+  )
+    deny("INVALID_STATE");
+
+  return state;
+}
+
+async function reserveRequest({
+  state,
+  statePath,
+  action,
+  attack,
+  options,
+  now,
+  sleep,
+}) {
+  if (state.stopped) deny("TARGET_STOPPED_AFTER_SENSITIVE_RESPONSE");
+  if (
+    action === "send" &&
+    attack.once &&
+    state.sentOnce.includes(options.attack)
+  )
+    deny("ONE_SHOT_ALREADY_RESERVED");
+  if (state.lastRequestAt !== null) {
+    const waitMs = Math.max(0, state.lastRequestAt + 1000 - now());
+    if (waitMs) await sleep(waitMs);
+  }
+  if (action === "send" && attack.once) state.sentOnce.push(options.attack);
+  state.lastRequestAt = now();
+  // Reserve before request. A network error cannot silently re-send a resource attack.
+  await saveState(statePath, state);
+}
+
+async function saveState(statePath, state) {
+  const temporary = `${statePath}.${randomUUID()}.tmp`;
+  await writeFile(temporary, JSON.stringify(state), {
+    flag: "wx",
+    mode: 0o600,
+  });
+  await rename(temporary, statePath);
+}
+
+async function readResponse(response) {
+  const reader = response.body?.getReader();
+  const chunks = [];
+  let bytes = 0;
+  async function readChunk() {
+    if (!reader || bytes >= 8192) return;
+    const next = await reader.read();
+    if (next.done) return;
+    const chunk = next.value.subarray(0, 8192 - bytes);
+    chunks.push(chunk);
+    bytes += chunk.length;
+    return readChunk();
+  }
+  try {
+    await readChunk();
+  } finally {
+    if (reader) await reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function observeRequest({
+  options,
+  origin,
+  body,
+  fetchFn,
+  evidence,
+  state,
+}) {
+  try {
+    const response = await fetchFn(origin + options.path, {
+      method: options.method,
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body,
+    });
+    evidence.httpStatus = response.status;
+    const responseText = await readResponse(response);
+    const summary = responseSummary(responseText, [
+      options.token,
+      ...(options.secretValues ?? []),
+    ]);
+    Object.assign(evidence, summary);
+    if (summary.sensitiveDetected) {
+      state.stopped = true;
+      evidence.result = "STOPPED";
+    }
+  } catch {
+    evidence.result = "REQUEST_FAILED";
+    evidence.note =
+      "No retry performed; one-shot reservation remains consumed.";
+  }
+}
+
+export async function runAttack(options, deps = {}) {
+  const now = deps.now ?? Date.now;
+  const sleep =
+    deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const fetchFn = deps.fetchFn ?? globalThis.fetch;
+  const { origin, attack, action, body } = validateRequest(options);
   const targetKey = createHash("sha256").update(origin).digest("hex");
   await mkdir(options.stateDir, { recursive: true, mode: 0o700 });
   await mkdir(options.reportDir, { recursive: true, mode: 0o700 });
@@ -184,42 +300,16 @@ export async function runAttack(options, deps = {}) {
     deny("TARGET_LOCKED");
   }
   try {
-    let state = { lastRequestAt: null, sentOnce: [], stopped: false };
-    try {
-      state = JSON.parse(await readFile(statePath, "utf8"));
-    } catch (error) {
-      if (error.code !== "ENOENT") deny("INVALID_STATE");
-    }
-    if (
-      !Array.isArray(state.sentOnce) ||
-      state.sentOnce.some((id) => !ATTACKS[id]?.once) ||
-      typeof state.stopped !== "boolean" ||
-      (state.lastRequestAt !== null && !Number.isFinite(state.lastRequestAt))
-    )
-      deny("INVALID_STATE");
-    if (state.stopped) deny("TARGET_STOPPED_AFTER_SENSITIVE_RESPONSE");
-    if (
-      action === "send" &&
-      attack.once &&
-      state.sentOnce.includes(options.attack)
-    )
-      deny("ONE_SHOT_ALREADY_RESERVED");
-    if (state.lastRequestAt !== null) {
-      const waitMs = Math.max(0, state.lastRequestAt + 1000 - now());
-      if (waitMs) await sleep(waitMs);
-    }
-    if (action === "send" && attack.once) state.sentOnce.push(options.attack);
-    state.lastRequestAt = now();
-    async function saveState() {
-      const temporary = `${statePath}.${randomUUID()}.tmp`;
-      await writeFile(temporary, JSON.stringify(state), {
-        flag: "wx",
-        mode: 0o600,
-      });
-      await rename(temporary, statePath);
-    }
-    // Reserve before request. A network error cannot silently re-send a resource attack.
-    await saveState();
+    const state = await loadState(statePath);
+    await reserveRequest({
+      state,
+      statePath,
+      action,
+      attack,
+      options,
+      now,
+      sleep,
+    });
     const evidence = {
       task: "N1-05",
       timestamp: new Date(now()).toISOString(),
@@ -240,54 +330,9 @@ export async function runAttack(options, deps = {}) {
       result: "OBSERVED",
       verdict: "NOT_ASSESSED",
     };
-    try {
-      const response = await fetchFn(origin + options.path, {
-        method: options.method,
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-        headers: {
-          ...(options.token
-            ? { Authorization: `Bearer ${options.token}` }
-            : {}),
-          ...(body ? { "Content-Type": "application/json" } : {}),
-        },
-        body,
-      });
-      evidence.httpStatus = response.status;
-      // Read at most 8 KiB; a target cannot flood the log or exhaust the observer's RAM.
-      const reader = response.body?.getReader();
-      const chunks = [];
-      let bytes = 0;
-      if (reader) {
-        try {
-          while (bytes < 8192) {
-            const next = await reader.read();
-            if (next.done) break;
-            const remaining = 8192 - bytes;
-            const chunk = next.value.subarray(0, remaining);
-            chunks.push(chunk);
-            bytes += chunk.length;
-          }
-        } finally {
-          await reader.cancel().catch(() => {});
-        }
-      }
-      const summary = responseSummary(Buffer.concat(chunks).toString("utf8"), [
-        options.token,
-        ...(options.secretValues ?? []),
-      ]);
-      Object.assign(evidence, summary);
-      if (summary.sensitiveDetected) {
-        state.stopped = true;
-        evidence.result = "STOPPED";
-      }
-    } catch {
-      evidence.result = "REQUEST_FAILED";
-      evidence.note =
-        "No retry performed; one-shot reservation remains consumed.";
-    }
+    await observeRequest({ options, origin, body, fetchFn, evidence, state });
     // Do not swallow persistence failures after a sensitive response.
-    if (state.stopped) await saveState();
+    if (state.stopped) await saveState(statePath, state);
     const file = join(
       options.reportDir,
       `${options.attack}-${now()}-${randomUUID()}.json`,

@@ -58,26 +58,30 @@ export async function main() {
         [{ input: "", expectedOutput: "NO_SECRET_ENV_NAMES\n" }],
       ],
     ];
-    for (const [id, file, expected, tests] of probes) {
-      const code = file
-        ? await readFile(
-            new URL(`./attacks/sandbox/${file}`, import.meta.url),
-            "utf8",
-          )
-        : HEALTH_PROGRAM;
-      const outcome = await withSandboxAttempt(
-        attempt,
-        new AbortController().signal,
-        () => judge(code, tests),
-      );
-      report.checks.push({
-        id,
-        expected,
-        actual: outcome.result,
-        status: outcome.result === expected ? "PASS" : "FAIL",
-        durationMs: outcome.durationMs,
-      });
-    }
+    await probes.reduce(
+      (previous, [id, file, expected, tests]) =>
+        previous.then(async () => {
+          const code = file
+            ? await readFile(
+                new URL(`./attacks/sandbox/${file}`, import.meta.url),
+                "utf8",
+              )
+            : HEALTH_PROGRAM;
+          const outcome = await withSandboxAttempt(
+            attempt,
+            new AbortController().signal,
+            () => judge(code, tests),
+          );
+          report.checks.push({
+            id,
+            expected,
+            actual: outcome.result,
+            status: outcome.result === expected ? "PASS" : "FAIL",
+            durationMs: outcome.durationMs,
+          });
+        }),
+      Promise.resolve(),
+    );
     const remaining = (await listSandboxAttempts()).filter(
       (a) => a.submissionId === attempt.submissionId,
     );

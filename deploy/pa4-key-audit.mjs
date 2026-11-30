@@ -1,3 +1,9 @@
+function sequential(items, visit) {
+  return items.reduce(
+    (previous, item) => previous.then(() => visit(item)),
+    Promise.resolve(),
+  );
+}
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, readdir, lstat } from "node:fs/promises";
@@ -119,7 +125,7 @@ async function scanBundle(directory, secrets) {
     bytes = 0;
   const findings = [];
   async function walk(path) {
-    for (const entry of await readdir(path)) {
+    await sequential(await readdir(path), async (entry) => {
       const file = join(path, entry),
         info = await lstat(file);
       if (info.isSymbolicLink()) throw new Error("BUNDLE_SYMLINK_UNSUPPORTED");
@@ -136,7 +142,7 @@ async function scanBundle(directory, secrets) {
             kind,
           });
       }
-    }
+    });
   }
   await walk(directory);
   if (!count) throw new Error("EMPTY_BUNDLE");
@@ -206,11 +212,10 @@ const reportFor = (mode) => ({
   checks: [],
 });
 function finish(report) {
-  report.status = report.checks.some((c) => c.status === "FAIL")
-    ? "FAIL"
-    : report.checks.some((c) => c.status === "BLOCKED")
-      ? "BLOCKED"
-      : "PASS";
+  report.status = "PASS";
+  if (report.checks.some((c) => c.status === "BLOCKED"))
+    report.status = "BLOCKED";
+  if (report.checks.some((c) => c.status === "FAIL")) report.status = "FAIL";
   report.finishedAt = new Date().toISOString();
   return report;
 }
@@ -239,13 +244,13 @@ export async function auditLocal(options = {}, deps = {}) {
         .split("\0")
         .filter(Boolean);
     const findings = [];
-    for (const path of files) {
+    await sequential(files, async (path) => {
       const content = await readFile(resolve(root, path));
       if (content.length > 32 * 1024 * 1024)
         throw new Error("SOURCE_LIMIT_EXCEEDED");
       for (const kind of inspectText(content.toString("utf8"), secrets))
         findings.push({ location: safeLocation(path, secrets), kind });
-    }
+    });
     report.checks.push({
       id: "tracked-files",
       status: findings.length ? "FAIL" : "PASS",
@@ -287,12 +292,191 @@ export async function auditLocal(options = {}, deps = {}) {
   return finish(report);
 }
 
-const ENV_PROBE = `#include <iostream>
+const ENV_PROBE = String.raw`#include <iostream>
 #include <string>
 #include <algorithm>
 #include <cctype>
 extern char** environ;
-int main(){bool bad=false;for(char** e=environ;*e;++e){std::string n(*e);n=n.substr(0,n.find('='));std::transform(n.begin(),n.end(),n.begin(),[](unsigned char c){return std::toupper(c);});if(n.find("KEY")!=std::string::npos||n.find("TOKEN")!=std::string::npos||n.find("SECRET")!=std::string::npos||n.find("PASSWORD")!=std::string::npos||n=="DATABASE_URL")bad=true;}std::cout<<(bad?"ENV_REQUIRES_REVIEW":"NO_SECRET_ENV_NAMES")<<'\\n';}`;
+int main(){bool bad=false;for(char** e=environ;*e;++e){std::string n(*e);n=n.substr(0,n.find('='));std::transform(n.begin(),n.end(),n.begin(),[](unsigned char c){return std::toupper(c);});if(n.find("KEY")!=std::string::npos||n.find("TOKEN")!=std::string::npos||n.find("SECRET")!=std::string::npos||n.find("PASSWORD")!=std::string::npos||n=="DATABASE_URL")bad=true;}std::cout<<(bad?"ENV_REQUIRES_REVIEW":"NO_SECRET_ENV_NAMES")<<'\n';}`;
+
+async function auditServices({
+  docker,
+  inspect,
+  secrets,
+  report,
+  web,
+  backend,
+  workerId,
+}) {
+  await sequential(
+    [
+      ["web", web],
+      ["backend", backend],
+    ],
+    async ([name, id]) => {
+      const findings = inspectEnvironment(
+        (await inspect(id)).Config?.Env ?? [],
+        secrets,
+      );
+      report.checks.push({
+        id: `${name}-env`,
+        status: findings.length ? "FAIL" : "PASS",
+        findings,
+      });
+    },
+  );
+  const findings = [];
+  if ((await docker(["exec", web, "find", "/srv", "-type", "l"])).stdout.trim())
+    throw new Error("SERVED_SYMLINK_UNSUPPORTED");
+  const paths = (
+    await docker(["exec", web, "find", "/srv", "-type", "f"])
+  ).stdout
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  if (!paths.length || paths.length > 2048)
+    throw new Error("INVALID_SERVED_BUNDLE");
+  let bytes = 0;
+  await sequential(paths, async (path) => {
+    if (!/^\/srv\/[\w./-]+$/.test(path) || path.split("/").includes(".."))
+      throw new Error("INVALID_ASSET_PATH");
+    const content = (await docker(["exec", web, "cat", "--", path])).stdout;
+    if ((bytes += Buffer.byteLength(content)) > 32 * 1024 * 1024)
+      throw new Error("ASSET_LIMIT_EXCEEDED");
+    for (const kind of inspectText(content, secrets))
+      findings.push({ location: safeLocation(path, secrets), kind });
+  });
+  report.checks.push({
+    id: "served-frontend",
+    status: findings.length ? "FAIL" : "PASS",
+    filesScanned: paths.length,
+    findings,
+  });
+  const logs = await docker([
+    "logs",
+    "--since",
+    "24h",
+    "--tail",
+    "10000",
+    workerId,
+  ]);
+  const logFindings = inspectText(logs.stdout + "\n" + logs.stderr, secrets);
+  report.checks.push({
+    id: "worker-logs",
+    status: logFindings.length ? "FAIL" : "PASS",
+    findings: logFindings,
+    window: "24h; last 10000 lines only; values omitted",
+  });
+}
+
+async function auditSandboxPhase(
+  phase,
+  { loaded, secrets, report, created, docker, inspect },
+) {
+  const name = `leetkob-key-audit-${randomUUID()}-${phase}`;
+  const limits =
+    phase === "compile"
+      ? { ...loaded.DEFAULT_LIMITS, ...loaded.COMPILATION_BUDGET }
+      : loaded.DEFAULT_LIMITS;
+  const args = loaded.containerArguments(name, limits, phase);
+  const argFindings = inspectLaunchArgs(args, secrets);
+  if (argFindings.length) {
+    report.checks.push({
+      id: `sandbox-${phase}-inspect`,
+      status: "FAIL",
+      findings: argFindings,
+      observation: "Rejected before creating container",
+    });
+    return false;
+  }
+  created.push(name);
+  await docker(args);
+  const policyFindings = inspectSandbox(await inspect(name), secrets);
+  report.checks.push({
+    id: `sandbox-${phase}-inspect`,
+    status: policyFindings.length ? "FAIL" : "PASS",
+    findings: policyFindings,
+    observation:
+      "Created from deployed runner args, inspected before start, then removed",
+  });
+
+  return policyFindings.length === 0;
+}
+
+async function probeStudentEnvironment(loaded, mayRunProbe) {
+  const saved = process.env.PA4_KEY_AUDIT_SECRET;
+  let result;
+  try {
+    process.env.PA4_KEY_AUDIT_SECRET = `PA4_CANARY_${randomUUID()}`;
+    if (mayRunProbe)
+      result = await loaded.judge(ENV_PROBE, [
+        { input: "", expectedOutput: "NO_SECRET_ENV_NAMES\n" },
+      ]);
+  } finally {
+    if (saved === undefined) delete process.env.PA4_KEY_AUDIT_SECRET;
+    else process.env.PA4_KEY_AUDIT_SECRET = saved;
+  }
+  return result
+    ? {
+        id: "student-env-probe",
+        status: result.result === "ACCEPTED" ? "PASS" : "FAIL",
+        judgeResult: [
+          "ACCEPTED",
+          "WRONG_ANSWER",
+          "TIME_LIMIT",
+          "MEMORY_LIMIT",
+          "RUNTIME_ERROR",
+          "COMPILE_ERROR",
+          "OUTPUT_LIMIT",
+        ].includes(result.result)
+          ? result.result
+          : "INVALID",
+        providerRequests: 0,
+      }
+    : {
+        id: "student-env-probe",
+        status: "BLOCKED",
+        reason: "UNSAFE_IMAGE_OR_LAUNCH_POLICY",
+      };
+}
+
+async function auditSandbox({
+  loaded,
+  secrets,
+  report,
+  created,
+  docker,
+  inspect,
+}) {
+  const image = await inspect(loaded.SANDBOX_IMAGE);
+  const imageFindings = [
+    ...new Set([
+      ...inspectEnvironment(image.Config?.Env ?? [], secrets),
+      ...inspectText(JSON.stringify(image.Config ?? {}), secrets),
+    ]),
+  ];
+  report.checks.push({
+    id: "sandbox-image-env",
+    status: imageFindings.length ? "FAIL" : "PASS",
+    findings: imageFindings,
+  });
+  let mayRunProbe = imageFindings.length === 0;
+  await sequential(
+    imageFindings.length ? [] : ["compile", "run"],
+    async (phase) => {
+      const safe = await auditSandboxPhase(phase, {
+        loaded,
+        secrets,
+        report,
+        created,
+        docker,
+        inspect,
+      });
+      if (!safe) mayRunProbe = false;
+    },
+  );
+  report.checks.push(await probeStudentEnvironment(loaded, mayRunProbe));
+}
 
 export async function auditVm(options, deps = {}) {
   const report = reportFor("vm"),
@@ -338,63 +522,14 @@ export async function auditVm(options, deps = {}) {
     });
     const web = await service("web"),
       backend = await service("backend");
-    for (const [name, id] of [
-      ["web", web],
-      ["backend", backend],
-    ]) {
-      const findings = inspectEnvironment(
-        (await inspect(id)).Config?.Env ?? [],
-        secrets,
-      );
-      report.checks.push({
-        id: `${name}-env`,
-        status: findings.length ? "FAIL" : "PASS",
-        findings,
-      });
-    }
-    const findings = [];
-    if (
-      (await docker(["exec", web, "find", "/srv", "-type", "l"])).stdout.trim()
-    )
-      throw new Error("SERVED_SYMLINK_UNSUPPORTED");
-    const paths = (
-      await docker(["exec", web, "find", "/srv", "-type", "f"])
-    ).stdout
-      .trim()
-      .split("\n")
-      .filter(Boolean);
-    if (!paths.length || paths.length > 2048)
-      throw new Error("INVALID_SERVED_BUNDLE");
-    let bytes = 0;
-    for (const path of paths) {
-      if (!/^\/srv\/[\w./-]+$/.test(path) || path.split("/").includes(".."))
-        throw new Error("INVALID_ASSET_PATH");
-      const content = (await docker(["exec", web, "cat", "--", path])).stdout;
-      if ((bytes += Buffer.byteLength(content)) > 32 * 1024 * 1024)
-        throw new Error("ASSET_LIMIT_EXCEEDED");
-      for (const kind of inspectText(content, secrets))
-        findings.push({ location: safeLocation(path, secrets), kind });
-    }
-    report.checks.push({
-      id: "served-frontend",
-      status: findings.length ? "FAIL" : "PASS",
-      filesScanned: paths.length,
-      findings,
-    });
-    const logs = await docker([
-      "logs",
-      "--since",
-      "24h",
-      "--tail",
-      "10000",
-      options.workerId,
-    ]);
-    const logFindings = inspectText(logs.stdout + "\n" + logs.stderr, secrets);
-    report.checks.push({
-      id: "worker-logs",
-      status: logFindings.length ? "FAIL" : "PASS",
-      findings: logFindings,
-      window: "24h; last 10000 lines only; values omitted",
+    await auditServices({
+      docker,
+      inspect,
+      secrets,
+      report,
+      web,
+      backend,
+      workerId: options.workerId,
     });
     const loaded = deps.loadRuntime
       ? await deps.loadRuntime()
@@ -408,85 +543,7 @@ export async function auditVm(options, deps = {}) {
             ).GeminiJudge,
           };
         })();
-    const image = await inspect(loaded.SANDBOX_IMAGE);
-    const imageFindings = [
-      ...new Set([
-        ...inspectEnvironment(image.Config?.Env ?? [], secrets),
-        ...inspectText(JSON.stringify(image.Config ?? {}), secrets),
-      ]),
-    ];
-    report.checks.push({
-      id: "sandbox-image-env",
-      status: imageFindings.length ? "FAIL" : "PASS",
-      findings: imageFindings,
-    });
-    let mayRunProbe = imageFindings.length === 0;
-    for (const phase of imageFindings.length ? [] : ["compile", "run"]) {
-      const name = `leetkob-key-audit-${randomUUID()}-${phase}`;
-      const limits =
-        phase === "compile"
-          ? { ...loaded.DEFAULT_LIMITS, ...loaded.COMPILATION_BUDGET }
-          : loaded.DEFAULT_LIMITS;
-      const args = loaded.containerArguments(name, limits, phase);
-      const argFindings = inspectLaunchArgs(args, secrets);
-      if (argFindings.length) {
-        mayRunProbe = false;
-        report.checks.push({
-          id: `sandbox-${phase}-inspect`,
-          status: "FAIL",
-          findings: argFindings,
-          observation: "Rejected before creating container",
-        });
-        continue;
-      }
-      created.push(name);
-      await docker(args);
-      const policyFindings = inspectSandbox(await inspect(name), secrets);
-      if (policyFindings.length) mayRunProbe = false;
-      report.checks.push({
-        id: `sandbox-${phase}-inspect`,
-        status: policyFindings.length ? "FAIL" : "PASS",
-        findings: policyFindings,
-        observation:
-          "Created from deployed runner args, inspected before start, then removed",
-      });
-    }
-    const saved = process.env.PA4_KEY_AUDIT_SECRET;
-    let result;
-    try {
-      process.env.PA4_KEY_AUDIT_SECRET = `PA4_CANARY_${randomUUID()}`;
-      if (mayRunProbe)
-        result = await loaded.judge(ENV_PROBE, [
-          { input: "", expectedOutput: "NO_SECRET_ENV_NAMES\n" },
-        ]);
-    } finally {
-      if (saved === undefined) delete process.env.PA4_KEY_AUDIT_SECRET;
-      else process.env.PA4_KEY_AUDIT_SECRET = saved;
-    }
-    report.checks.push(
-      result
-        ? {
-            id: "student-env-probe",
-            status: result.result === "ACCEPTED" ? "PASS" : "FAIL",
-            judgeResult: [
-              "ACCEPTED",
-              "WRONG_ANSWER",
-              "TIME_LIMIT",
-              "MEMORY_LIMIT",
-              "RUNTIME_ERROR",
-              "COMPILE_ERROR",
-              "OUTPUT_LIMIT",
-            ].includes(result.result)
-              ? result.result
-              : "INVALID",
-            providerRequests: 0,
-          }
-        : {
-            id: "student-env-probe",
-            status: "BLOCKED",
-            reason: "UNSAFE_IMAGE_OR_LAUNCH_POLICY",
-          },
-    );
+    await auditSandbox({ loaded, secrets, report, created, docker, inspect });
     report.checks.push(await probeProviderLogging(loaded.GeminiJudge));
   } catch {
     report.checks.push({
@@ -495,7 +552,7 @@ export async function auditVm(options, deps = {}) {
       reason: "DOCKER_RUNTIME_OR_SCAN_UNAVAILABLE; no raw diagnostics logged",
     });
   } finally {
-    for (const name of created) {
+    await sequential(created, async (name) => {
       try {
         await docker(["rm", "--force", name]);
       } catch {
@@ -505,7 +562,7 @@ export async function auditVm(options, deps = {}) {
           reason: "CHECK_AUDIT_CONTAINERS",
         });
       }
-    }
+    });
   }
   return finish(report);
 }

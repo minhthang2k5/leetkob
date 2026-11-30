@@ -24,7 +24,7 @@ let stage = "TLS_FIXTURE";
 try {
   const openssl =
     process.platform === "win32"
-      ? "C:\\Program Files\\Git\\usr\\bin\\openssl.exe"
+      ? String.raw`C:\Program Files\Git\usr\bin\openssl.exe`
       : "/usr/bin/openssl";
   const certDirectory = join(directory, "tls");
   mkdirSync(certDirectory);
@@ -85,7 +85,7 @@ try {
     "deploy/heldout/heldout.test.mjs",
   ]);
   if (!/fail 0/.test(nodeTests)) throw new Error("CONTAINER_TESTS_FAILED");
-  const containerTests = Number(nodeTests.match(/(?:#|ℹ) tests (\d+)/)?.[1]);
+  const containerTests = Number(nodeTests.match(/[#ℹ] tests (\d+)/)?.[1]);
   if (!Number.isSafeInteger(containerTests) || containerTests < 1)
     throw new Error("MISSING_TEST_COUNT");
   const checks = [];
@@ -189,7 +189,17 @@ try {
   if (
     dirname(resolve(directory)) !== resolve(tmpdir()) ||
     !basename(directory).startsWith("leetkob-heldout-docker-")
-  )
-    throw new Error("Unsafe cleanup");
-  rmSync(directory, { recursive: true, force: true });
+  ) {
+    console.error(
+      "HELDOUT_CLEANUP_REFUSED: target outside owned temporary directory",
+    );
+    process.exitCode = 1;
+  } else {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      console.error("HELDOUT_CLEANUP_FAILED: original result retained");
+      process.exitCode = 1;
+    }
+  }
 }
