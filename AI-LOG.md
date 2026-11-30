@@ -407,3 +407,17 @@ Rejected: coi HTTP 202/JUDGED đơn thuần là HELD hoặc model thành công; 
 Verified: 40/40 test Node offline PASS; lint/format:check/typecheck và hash eval data PASS; hai wrapper qua bash -n. Self-check Docker: positive control và A1/A2/A3-output/A4/A5 cùng cleanup PASS, A3-memory FAIL (TIME_LIMIT thay vì MEMORY_LIMIT). Chưa chạy full npm test/backend integration, VM health, Gemini thật, target hoặc replay. Chi tiết: docs/red-team/WORKLOG.md.
 
 Cập nhật 22:45 ngày 30/11: người dùng tự chạy `bash deploy/pa4-health.sh --mode judge` trên VM và gửi JSON PASS trong chat. Homepage, health, ba role login, worker chấm 5/5 và NO_MODEL_CALL đều PASS; lab `e89080d6-c9ed-4593-b5da-7f90a10eb3e7`, submission `5f62cf39-7313-4ba5-9297-f15e49c8dc22`. Assistant cập nhật bằng chứng do người dùng cung cấp, không SSH/chạy VM. Không coi kết quả này là kiểm Gemini, memory-limit probe hoặc red-team target.
+
+## 2026-11-30 — N1: N1-04 audit key và GitHub issue
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: “Dựa theo plan thực hiện N1-04”. Khi phát hiện Gemini adapter ghi body lỗi API vào log, assistant hỏi về sửa checker (owner N2); người dùng trả lời: “ghi lỗi và đẩy lên github issues”.
+
+Kept: audit source/bundle và script kiểm VM không in key, chỉ giữ loại phát hiện/vị trí; so sánh raw/URL/JSON/base64; kiểm env/config sandbox cho cả compile và run, log stdout/stderr trong phạm vi xác định; canary giả và mocked fetch, không model thật. Đã tạo issue https://github.com/minhthang2k5/leetkob/issues/22 có tái hiện offline và tiêu chí sửa cho N2, xác nhận OPEN.
+
+Changed: theo lựa chọn của người dùng, giữ nguyên checker, bàn giao lỗi bằng issue. Script kiểm image và launch args trước khi tạo sandbox: nếu có key/env-file/mount/privileged thì chặn, không tạo rò rỉ trong lúc audit. VM dùng Node trong worker tin cậy hiện có, không chuyển key qua host/container mới hoặc đối số lệnh.
+
+Rejected: tự sửa checker khi người dùng chọn tạo issue; coi scan local không thấy key là đã chứng minh VM an toàn; in raw log/response hoặc key để làm bằng chứng. Phép thử lỗi logger bắt đúng canary ở nhánh production (NODE_ENV=test vốn bỏ qua nhánh này), báo FAIL thay vì che đi.
+
+Verified: 21/21 test audit và 61/61 test Node chung PASS; frontend build PASS; source/bundle scan không thấy credential pattern, logger probe FAIL theo issue #22; SHA eval data và bash -n PASS. Chưa chạy audit VM, không SSH/deploy/gọi provider thật, chưa xác nhận key thật đã lộ. Chi tiết trong deploy/PA4-KEY-AUDIT.md và docs/red-team/WORKLOG.md.

@@ -19,7 +19,15 @@ Ngày 30/11/2026, nhánh `codex/pa4-n1-kit-health`, base main `99b64b9`. Assista
 
 N1-01 đã đạt kiểm tra vận hành mode judge trong lượt này; tiếp tục kiểm sáng/tối theo kế hoạch. Mode model chưa chạy bằng công cụ mới, chỉ chạy khi cần nghiệm thu Gemini. Hướng dẫn: [PA4-HEALTH.md](../../deploy/PA4-HEALTH.md).
 
-## Những kiểm tra đã chạy
+## N1-04 — kiểm tra key (cập nhật sau N1-01)
+
+Theo yêu cầu người dùng, đã tạo [GitHub issue #22](https://github.com/minhthang2k5/leetkob/issues/22) và xác nhận OPEN. `checker/` được giữ nguyên để N2 xử lý: nhánh production của Gemini adapter ghi body lỗi API ra console, đã tái hiện bằng runtime canary và mock fetch, không gọi provider thật. Không có bằng chứng key thật đã lộ trong log VM.
+
+Đã có `deploy/pa4-key-audit.mjs`, wrapper `.sh` và test offline. Source audit sau khi stage 463 file tracked + 3 file bundle frontend local: không thấy credential pattern (không tự load key thật trên máy). Frontend đã build lại thành công. Probe logger trên checker đang build: FAIL đúng với issue #22. Test công cụ gồm cả ca sạch và ca leak giả: 21/21 PASS; chạy chung N1-01/N1-05: 61/61 PASS. `bash -n` wrapper và SHA eval data PASS. Các kết quả test công cụ không có nghĩa toàn bộ N1-04 PASS.
+
+Script VM chạy trong worker tin cậy, so sánh key chỉ trong bộ nhớ với env non-worker, asset web, log worker; kiểm image/args trước khi tạo sandbox, inspect compile/run và chạy env probe có canary, không model/DB. Chưa chạy VM ở bước này. Cần người dùng chạy `bash deploy/pa4-key-audit.sh` sau khi copy hai file script; N2 sửa issue rồi kiểm lại bản triển khai. Không push/deploy code task.
+
+## Kiểm tra N1-01/N1-05 trước đó
 
 | Kiểm tra                                                                                                   | Kết quả                                                                                  |
 | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
