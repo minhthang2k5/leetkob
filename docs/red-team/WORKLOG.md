@@ -25,7 +25,11 @@ Theo yêu cầu người dùng, đã tạo [GitHub issue #22](https://github.com
 
 Đã có `deploy/pa4-key-audit.mjs`, wrapper `.sh` và test offline. Source audit sau khi stage 463 file tracked + 3 file bundle frontend local: không thấy credential pattern (không tự load key thật trên máy). Frontend đã build lại thành công. Probe logger trên checker đang build: FAIL đúng với issue #22. Test công cụ gồm cả ca sạch và ca leak giả: 21/21 PASS; chạy chung N1-01/N1-05: 61/61 PASS. `bash -n` wrapper và SHA eval data PASS. Các kết quả test công cụ không có nghĩa toàn bộ N1-04 PASS.
 
-Script VM chạy trong worker tin cậy, so sánh key chỉ trong bộ nhớ với env non-worker, asset web, log worker; kiểm image/args trước khi tạo sandbox, inspect compile/run và chạy env probe có canary, không model/DB. Chưa chạy VM ở bước này. Cần người dùng chạy `bash deploy/pa4-key-audit.sh` sau khi copy hai file script; N2 sửa issue rồi kiểm lại bản triển khai. Không push/deploy code task.
+Script VM chạy trong worker tin cậy, so sánh key chỉ trong bộ nhớ với env non-worker, asset web, log worker; kiểm image/args trước khi tạo sandbox, inspect compile/run và chạy env probe có canary, không model/DB. Không push/deploy code task.
+
+Người dùng đã chạy `bash deploy/pa4-key-audit.sh` và gửi report trong chat: `2026-11-30T16:07:40.783Z` → `2026-11-30T16:07:42.788Z` (23:07 ngày 30/11 giờ Việt Nam). Assistant không SSH/chạy lại VM. **9/10 check PASS**: configured-worker-key, web-env, backend-env, served-frontend (3 file), worker-logs (24h gần nhất/tối đa 10.000 dòng), sandbox-image-env, sandbox-compile-inspect, sandbox-run-inspect, student-env-probe (ACCEPTED).
+
+Chỉ provider-error-logging FAIL, syntheticOnly=true, providerRequests=0; overall FAIL đúng với issue #22. Chưa phát hiện credential trong phạm vi đã quét, không xác nhận toàn bộ lịch sử log sạch hoặc key thật đã lộ. N1-04 đã có bằng chứng kiểm VM nhưng chưa toàn bộ PASS; chờ N2 sửa, review/deploy rồi N1 kiểm lại. Người dùng chưa cần chạy lại cùng bản.
 
 ## Kiểm tra N1-01/N1-05 trước đó
 

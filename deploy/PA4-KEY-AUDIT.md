@@ -1,6 +1,6 @@
 # N1-04 — kiểm tra key không lộ
 
-Tình trạng 30/11/2026: đã kiểm source/bundle local và tìm được lỗi log adapter Gemini. Theo yêu cầu người dùng, giữ nguyên checker và tạo [issue #22 cho N2](https://github.com/minhthang2k5/leetkob/issues/22). Chưa kiểm log/container/bundle trên VM bằng script mới; không khẳng định key thật đã lộ hoặc deployment đã an toàn hoàn toàn.
+Tình trạng 30/11/2026: đã kiểm local và nhận output kiểm VM do người dùng chạy lúc 23:07. **9/10 check PASS; provider-error-logging FAIL** bằng key/prompt giả. Chưa phát hiện key trong frontend đang phục vụ, env non-worker/sandbox hoặc phần log đã quét. Theo yêu cầu người dùng, giữ nguyên checker và tạo [issue #22 cho N2](https://github.com/minhthang2k5/leetkob/issues/22). Không khẳng định key thật đã lộ hay toàn bộ lịch sử log sạch.
 
 ## Chạy trên VM
 
@@ -39,4 +39,6 @@ Mode local quét file git đang track và `frontend/dist`; không tự đọc `.
 
 Test offline có ca sạch và ca cài credential giả vào source/JS build, env tên khác, stdout/stderr log; kiểm raw/URL/JSON/base64; sai cấu hình sandbox; missing build/key; cleanup khi inspect lỗi; probe logger có thể bắt leak và không bắt nhầm logger an toàn. Toàn bộ là fixture/canary giả, không dùng DB, key thật hoặc model thật.
 
-Việc còn lại: người dùng chạy script VM rồi gửi JSON; N2 xử lý issue #22, review và triển khai theo quy trình của nhóm; N1 kiểm lại trên bản đã sửa. N1-04 chưa được đánh dấu toàn bộ PASS.
+Người dùng đã chạy script và gửi JSON: `2026-11-30T16:07:40.783Z` → `2026-11-30T16:07:42.788Z` (23:07 giờ Việt Nam). Chín check PASS gồm configured-worker-key, web-env, backend-env, served-frontend (3 file), worker-logs (24h/10.000 dòng), sandbox-image-env, sandbox-compile-inspect, sandbox-run-inspect, student-env-probe (ACCEPTED). Provider-error-logging FAIL với `syntheticOnly=true`, `providerRequests=0`; overall FAIL đúng với issue #22. Assistant ghi nhận bằng chứng người dùng cung cấp, không tự chạy lại VM.
+
+Việc còn lại: N2 xử lý issue #22, review và triển khai theo quy trình của nhóm; N1 chạy lại audit trên bản đã sửa. Hiện người dùng không cần chạy lại cùng bản. N1-04 chưa được đánh dấu toàn bộ PASS.
