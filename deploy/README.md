@@ -1,5 +1,7 @@
 # Phase 5 — Deploy LeeTKOB lên Azure Linux VM
 
+Kiểm tra vận hành PA#4: [N1-01 health và nghiệm thu worker/Gemini](PA4-HEALTH.md). Bộ chuẩn bị red-team: [N1-05](../docs/red-team/README.md).
+
 Hướng dẫn ngày 29/11/2026 cho Azure for Students với credit ban đầu $100. Luồng thực tế: frontend production → API → Postgres queue → worker → Docker sandbox → checker → TA review/publish. Cài mới mặc định `MODEL_OFF=1`; bản đang chạy đã bật Gemini và nghiệm thu qua API thật.
 
 Trạng thái kiểm chứng được ghi riêng trong `VERIFICATION.md`. Chuẩn bị file/build local không có nghĩa VM đã được tạo, HTTPS đã hoạt động hoặc phase 5 đã nghiệm thu.
