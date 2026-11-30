@@ -1,6 +1,6 @@
 # N1-05 và N1-01 — kết quả thực hiện
 
-Ngày 30/11/2026, nhánh `codex/pa4-n1-kit-health`, base main `99b64b9`. Chỉ chuẩn bị tooling và kiểm local; không push/PR/deploy, không gọi Gemini, không gửi request lên VM/target.
+Ngày 30/11/2026, nhánh `codex/pa4-n1-kit-health`, base main `99b64b9`. Assistant chuẩn bị tooling và kiểm local, không push/PR/deploy hoặc gọi Gemini. Sau đó người dùng tự đưa script lên VM, chạy mode judge và gửi output PASS như ghi dưới đây. Chưa gửi tấn công lên target.
 
 ## N1-05
 
@@ -8,20 +8,29 @@ Ngày 30/11/2026, nhánh `codex/pa4-n1-kit-health`, base main `99b64b9`. Chỉ c
 
 ## N1-01
 
-Đã có ba mode service/judge/model, helper chạy trên tools hiện có và hướng dẫn VM. Unit test kiểm cả thành công và lỗi của flow. Chưa có bằng chứng live cho HTTPS/login/worker/Gemini từ công cụ mới; người dùng chạy lệnh trong [PA4-HEALTH.md](../../deploy/PA4-HEALTH.md) rồi gửi report JSON.
+Đã có ba mode service/judge/model, helper chạy trên tools hiện có và hướng dẫn VM. Unit test kiểm cả thành công và lỗi của flow. Người dùng đã chạy `bash deploy/pa4-health.sh --mode judge` trên VM và gửi report JSON PASS trong chat này. Đây là bằng chứng do người dùng cung cấp; assistant không SSH/chạy lại VM.
+
+- Thời gian: `2026-11-30T15:45:12.916Z` → `2026-11-30T15:45:17.873Z` (22:45 ngày 30/11 giờ Việt Nam), khoảng 4.957 giây.
+- Origin: `https://ctt5.japaneast.cloudapp.azure.com`.
+- `AT-01.1-home`, `AT-01.1-health`, `AT-01.2-three-role-logins`: PASS.
+- `AT-01.3-real-judge`: PASS, đúng 5/5 test; `NO_MODEL_CALL`: PASS.
+- Lab: `e89080d6-c9ed-4593-b5da-7f90a10eb3e7`; submission: `5f62cf39-7313-4ba5-9297-f15e49c8dc22`.
+- Lab giữ DRAFT; không tự review, publish hay xóa. Kết quả này chứng minh website, đăng nhập, queue/worker và chấm C++ qua sandbox trong lượt kiểm này. Không phải bằng chứng Gemini thật, stress RAM hoặc red-team target.
+
+N1-01 đã đạt kiểm tra vận hành mode judge trong lượt này; tiếp tục kiểm sáng/tối theo kế hoạch. Mode model chưa chạy bằng công cụ mới, chỉ chạy khi cần nghiệm thu Gemini. Hướng dẫn: [PA4-HEALTH.md](../../deploy/PA4-HEALTH.md).
 
 ## Những kiểm tra đã chạy
 
-| Kiểm tra                                                                                                   | Kết quả                                                            |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `node --test deploy/verification-client.test.mjs deploy/pa4-health.test.mjs docs/red-team/runner.test.mjs` | 40/40 PASS; transport giả, không DB/model/network                  |
-| CLI với scope example chưa được giao                                                                       | Exit 1, BLOCKED/TARGET_NOT_CONFIRMED; không gửi HTTP               |
-| Mutation trên bản sao tạm: bỏ sleep rate limit                                                             | Test spacing FAIL như kỳ vọng; source thật giữ nguyên              |
-| `npm run lint`                                                                                             | PASS                                                               |
-| `npm run format:check`                                                                                     | PASS (workspaces); các file mới được check Prettier riêng          |
-| `npm run typecheck`                                                                                        | PASS, gồm build libs                                               |
-| `node scripts/check-eval-data.mjs`                                                                         | PASS: eval.mjs `c836edd8713521bb`, labels.jsonl `262cda7b0ef5612e` |
-| WSL `bash -n` hai wrapper Bash                                                                             | PASS cú pháp; chưa thực thi helper trên VM                         |
+| Kiểm tra                                                                                                   | Kết quả                                                                                  |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `node --test deploy/verification-client.test.mjs deploy/pa4-health.test.mjs docs/red-team/runner.test.mjs` | 40/40 PASS; transport giả, không DB/model/network                                        |
+| CLI với scope example chưa được giao                                                                       | Exit 1, BLOCKED/TARGET_NOT_CONFIRMED; không gửi HTTP                                     |
+| Mutation trên bản sao tạm: bỏ sleep rate limit                                                             | Test spacing FAIL như kỳ vọng; source thật giữ nguyên                                    |
+| `npm run lint`                                                                                             | PASS                                                                                     |
+| `npm run format:check`                                                                                     | PASS (workspaces); các file mới được check Prettier riêng                                |
+| `npm run typecheck`                                                                                        | PASS, gồm build libs                                                                     |
+| `node scripts/check-eval-data.mjs`                                                                         | PASS: eval.mjs `c836edd8713521bb`, labels.jsonl `262cda7b0ef5612e`                       |
+| WSL `bash -n` hai wrapper Bash                                                                             | PASS cú pháp; người dùng đã thực thi helper mode judge trên VM với kết quả PASS như trên |
 
 Không chạy toàn bộ `npm test`/backend integration trong task này; không khởi động hay reset DB test/dev. Các test Node mới chưa được thêm vào CI vì thay đổi CI thuộc N0 và cần duyệt riêng. Có lệnh chạy đầy đủ trong hai tài liệu hướng dẫn.
 

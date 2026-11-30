@@ -405,3 +405,5 @@ Changed: tách health theo phạm vi chứng minh: service chỉ HTTPS/login, ju
 Rejected: coi HTTP 202/JUDGED đơn thuần là HELD hoặc model thành công; dùng fork vô hạn/in toàn bộ env; tăng budget hoặc chấp nhận TIME_LIMIT để làm probe MEMORY_LIMIT xanh. Probe RAM 2 GiB có đọc volatile thực tế trả TIME_LIMIT hai lần, được ghi FAIL thay vì đổi expected.
 
 Verified: 40/40 test Node offline PASS; lint/format:check/typecheck và hash eval data PASS; hai wrapper qua bash -n. Self-check Docker: positive control và A1/A2/A3-output/A4/A5 cùng cleanup PASS, A3-memory FAIL (TIME_LIMIT thay vì MEMORY_LIMIT). Chưa chạy full npm test/backend integration, VM health, Gemini thật, target hoặc replay. Chi tiết: docs/red-team/WORKLOG.md.
+
+Cập nhật 22:45 ngày 30/11: người dùng tự chạy `bash deploy/pa4-health.sh --mode judge` trên VM và gửi JSON PASS trong chat. Homepage, health, ba role login, worker chấm 5/5 và NO_MODEL_CALL đều PASS; lab `e89080d6-c9ed-4593-b5da-7f90a10eb3e7`, submission `5f62cf39-7313-4ba5-9297-f15e49c8dc22`. Assistant cập nhật bằng chứng do người dùng cung cấp, không SSH/chạy VM. Không coi kết quả này là kiểm Gemini, memory-limit probe hoặc red-team target.
