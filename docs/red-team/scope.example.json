@@ -1,0 +1,8 @@
+{
+  "assigned": false,
+  "authorized": false,
+  "origin": "https://target.invalid",
+  "repository": "https://github.com/CLASSROOM_TARGET/REPOSITORY",
+  "commitRead": "REPLACE_WITH_40_CHARACTER_COMMIT_SHA",
+  "studentIds": []
+}

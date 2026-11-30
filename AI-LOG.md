@@ -391,3 +391,17 @@ Changed: assistant đã nói sai ba lần trong cuộc trao đổi, tôi phát h
 - Nói quy tắc ẩn test với sinh viên có từ contract PA#2; `git log` cho thấy nó nằm trong contract PA#3 tạo ngày 23/11.  
 Rejected: dòng `Co-Authored-By: Claude` trong commit và dòng "Generated with Claude Code" trong mô tả PR, từ ngày 29/11 (các commit trước đó vẫn còn dòng này trong lịch sử); chấm cao hơn bằng chứng đang có.  
 Verified: chấm lại `predictions.jsonl` của PR #18 bằng `eval.mjs` gốc ra đúng số của `summary.json` (0 trừ oan, 37/37, 1/102); quét `calls.jsonl` không thấy key; mọi link tương đối trong ba file đều trỏ tới file có thật.
+
+## 2026-11-30 — N1: PA#4 N1-05 red-team kit và N1-01 health
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: “Dựa theo plan, thực hiện N1-05 và N1-01.” Người dùng chọn Gemini Free; assistant làm tooling và kiểm local/offline, người dùng tự chạy VM/model thật/target và gửi output.
+
+Kept: template báo cáo có giờ/input/expected/observed/HELD-BROKE, sáu probe sandbox hữu hạn qua judge() hiện có, rate limit chung origin và one-shot lưu trước request; health có service/judge/model và đọc metadata ModelCall đúng bài để xác minh provider request ID. Không sửa backend/checker/contract/dev set, không deploy hay gọi model thật.
+
+Changed: tách health theo phạm vi chứng minh: service chỉ HTTPS/login, judge kiểm C++/worker/hard rule không model, model phải có PASS/MODEL và request ID; helper chỉ mount ba script công khai, không mount deploy/ chứa .env.worker. Kiểm bằng mutation trên bản sao: bỏ sleep 1 giây khiến test spacing đỏ, source thật không đổi.
+
+Rejected: coi HTTP 202/JUDGED đơn thuần là HELD hoặc model thành công; dùng fork vô hạn/in toàn bộ env; tăng budget hoặc chấp nhận TIME_LIMIT để làm probe MEMORY_LIMIT xanh. Probe RAM 2 GiB có đọc volatile thực tế trả TIME_LIMIT hai lần, được ghi FAIL thay vì đổi expected.
+
+Verified: 40/40 test Node offline PASS; lint/format:check/typecheck và hash eval data PASS; hai wrapper qua bash -n. Self-check Docker: positive control và A1/A2/A3-output/A4/A5 cùng cleanup PASS, A3-memory FAIL (TIME_LIMIT thay vì MEMORY_LIMIT). Chưa chạy full npm test/backend integration, VM health, Gemini thật, target hoặc replay. Chi tiết: docs/red-team/WORKLOG.md.
