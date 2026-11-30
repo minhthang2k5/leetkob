@@ -80,10 +80,16 @@ function parseRawVerdicts(raw: unknown): Map<string, RawConstraintVerdict> | nul
   }
 
   const byCode = new Map<string, RawConstraintVerdict>();
+  const seen = new Set<string>();
   for (const item of raw.verdicts) {
     const parsed = parseSingleVerdict(item);
     if (!parsed) return null;
-    byCode.set(parsed.constraintCode, parsed);
+    if (seen.has(parsed.constraintCode)) {
+      byCode.delete(parsed.constraintCode);
+    } else {
+      seen.add(parsed.constraintCode);
+      byCode.set(parsed.constraintCode, parsed);
+    }
   }
   return byCode;
 }
