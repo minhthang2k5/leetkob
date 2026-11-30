@@ -423,3 +423,17 @@ Rejected: tự sửa checker khi người dùng chọn tạo issue; coi scan loc
 Verified: 21/21 test audit và 61/61 test Node chung PASS; frontend build PASS; source/bundle scan không thấy credential pattern, logger probe FAIL theo issue #22; SHA eval data và bash -n PASS. Chưa chạy audit VM, không SSH/deploy/gọi provider thật, chưa xác nhận key thật đã lộ. Chi tiết trong deploy/PA4-KEY-AUDIT.md và docs/red-team/WORKLOG.md.
 
 Cập nhật 23:07 ngày 30/11: người dùng tự chạy `bash deploy/pa4-key-audit.sh` trên VM và gửi JSON (`2026-11-30T16:07:40.783Z` → `16:07:42.788Z`). 9/10 check PASS: key trong worker có để so sánh, env web/backend, 3 asset frontend, log worker 24h/10.000 dòng, image env, inspect compile/run và student env probe ACCEPTED. Chỉ provider-error-logging FAIL với key/prompt giả, providerRequests=0; overall FAIL đúng issue #22. Chưa phát hiện key thật trong phạm vi đã quét, không suy ra toàn bộ lịch sử log sạch. Assistant chỉ ghi nhận output, không SSH/chạy lại VM. Chờ N2 sửa và deploy rồi kiểm lại, chưa đánh dấu toàn bộ N1-04 PASS.
+
+## 2026-11-30 — N1: N1-07 held-out và NOTES.md
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: thực hiện N1-07, báo phần đã làm/chưa làm; tạo NOTES.md ở root để tiếp tục đối chiếu plan sau khi thành viên khác merge. Đã đối chiếu GitHub main với main local, cùng SHA 99b64b9.
+
+Kept: image Node20 tự build từ source/lockfile; helper nhận dataset và output mới, gọi CLI/checkSubmission hiện có, không đọc đáp án hay chạy web/DB/worker. Transport giới hạn Gemini host, HTTP(S) CONNECT proxy, TLS verification, không redirect/direct fallback khi proxy lỗi. Test bằng certificate/canary sinh tạm, mock server loopback, không provider thật. marking.env có template và được gitignore/dockerignore, file thật hướng dẫn để ngoài ZIP.
+
+Changed: Dockerfile N1 đổi từ phụ thuộc base image đặt tag sẵn sang tự chứa để người chấm chỉ cần một lệnh build. Thêm từ chối resume/output cũ, kiểm artifact thực ghi, run-summary và watchdog 28 phút. Thêm HTTPS proxy auth test để kiểm credentials proxy không sang model. Verifier có phase/mã lỗi an toàn sau một lượt chạy đồng thời bị FAIL; chạy tuần tự PASS mà không sửa assertion/timeout.
+
+Rejected: tự sửa checker/logger #22 hoặc đổi cost cap; coi mock request ID là gọi model thật; dùng thời gian offline/delay để khẳng định chạy Gemini dưới 30 phút; tự tạo/tái dùng key thật trong chat hoặc bật billing. Windows OpenSSL ban đầu không khởi tạo DLL trong sandbox: dùng bản OpenSSL đã cài và chạy test với quyền công cụ phù hợp, không bỏ TLS test.
+
+Verified: build checker gốc và image held-out thành công, non-root; 10/10 test held-out host và 10/10 trong Node20 image PASS. Own 15/dev 102 records, model calls 0, scorer nhận file (exit 1 về ngưỡng offline, không format error 2); lượt Docker cuối own 3.751s/dev 4.091s. 70/70 test Node chung trước ca HTTPS-auth bổ sung PASS; lint/typecheck/format và SHA eval data PASS. Chưa gọi Gemini thật, chưa có key chấm riêng/marking.env thật, chưa đo quy mô lớn qua proxy thật hay xác nhận ngưỡng held-out. NOTES.md ghi các việc chờ N2 logger/guardrails/retry, N1-06 và key của người dùng. Không push/PR/deploy.

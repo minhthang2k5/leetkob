@@ -79,3 +79,7 @@ skills-lock.json
 # PA4 private operator config, credentials, one-shot state and unreviewed observations
 /docs/red-team/private/
 /deploy/reports/
+
+# Lecturer credential file and held-out outputs (never submit credentials in git/zip)
+marking.env
+/heldout-output/
