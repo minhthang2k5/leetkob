@@ -106,11 +106,16 @@ async function setup(): Promise<Setup> {
 
 const results = (labId: string, token = TEST_TOKENS.TA_CLASS_A) =>
   request(app).get(`/v1/labs/${labId}/results`).set(as(token));
-const review = (verdictId: string, decision: string, note?: string) =>
+const review = (
+  verdictId: string,
+  decision: string,
+  note?: string,
+  evidence?: { line: number; text: string }[]
+) =>
   request(app)
     .post(`/v1/verdicts/${verdictId}/review`)
     .set(as(TEST_TOKENS.TA_CLASS_A))
-    .send({ decision, note });
+    .send({ decision, note, ...(evidence !== undefined ? { evidence } : {}) });
 const publish = (labId: string) =>
   request(app).post(`/v1/labs/${labId}/publish`).set(as(TEST_TOKENS.TA_CLASS_A));
 
@@ -239,7 +244,9 @@ describe('Results contract (B.7)', () => {
   it('RS-06: the score never goes below 0', async () => {
     await prisma.constraint.update({ where: { id: s.c.C1 }, data: { deduction: 8 } });
     await review(s.v.C1, 'CONFIRMED');
-    await review(s.v.C2, 'OVERRIDDEN_VIOLATION');
+    await review(s.v.C2, 'OVERRIDDEN_VIOLATION', undefined, [
+      { line: 3, text: '  std::sort(a, a + n);' }
+    ]);
 
     const mine = (await results(s.labId)).body.items[1];
     expect(mine).toMatchObject({ totalDeduction: 13, score: 0 });
