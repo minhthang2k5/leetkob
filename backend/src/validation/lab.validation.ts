@@ -157,13 +157,83 @@ export function validateNewSubmission(body: unknown): Result<{ code: string }> {
 }
 
 export const REVIEW_NOTE_MAX = 1_000;
+export const REVIEW_EVIDENCE_MAX_ITEMS = 20;
+export const REVIEW_EVIDENCE_TEXT_MAX = 500;
 const DECISIONS = ['CONFIRMED', 'OVERRIDDEN_PASS', 'OVERRIDDEN_VIOLATION'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
-/** Contract B.6: `decision` required, `note` optional (at most 1 000 characters). */
+export interface ReviewEvidenceLine {
+  line: number;
+  text: string;
+}
+
+function validateEvidenceItem(
+  errors: ProblemErrorDetail[],
+  item: unknown,
+  index: number
+): ReviewEvidenceLine {
+  const pointer = `/evidence/${index}`;
+  if (!isObject(item)) {
+    errors.push({ pointer, detail: 'Must be an object with line and text.' });
+    return { line: 0, text: '' };
+  }
+  const line = item.line;
+  if (typeof line !== 'number' || !Number.isInteger(line) || line < 1) {
+    errors.push({ pointer: `${pointer}/line`, detail: 'Must be a positive integer.' });
+  }
+  const lineText = text(
+    errors,
+    `${pointer}/text`,
+    item.text,
+    1,
+    REVIEW_EVIDENCE_TEXT_MAX
+  );
+  return { line: typeof line === 'number' ? line : 0, text: lineText };
+}
+
+function validateReviewEvidence(
+  errors: ProblemErrorDetail[],
+  raw: unknown,
+  required: boolean
+): ReviewEvidenceLine[] | undefined {
+  if (raw === undefined || raw === null) {
+    if (required) {
+      errors.push({
+        pointer: '/evidence',
+        detail: 'At least 1 evidence line is required when overriding to violation.'
+      });
+    }
+    return undefined;
+  }
+  if (!Array.isArray(raw)) {
+    errors.push({ pointer: '/evidence', detail: 'Must be an array of evidence lines.' });
+    return undefined;
+  }
+  if (required && raw.length < 1) {
+    errors.push({
+      pointer: '/evidence',
+      detail: 'At least 1 evidence line is required when overriding to violation.'
+    });
+    return [];
+  }
+  if (raw.length > REVIEW_EVIDENCE_MAX_ITEMS) {
+    errors.push({
+      pointer: '/evidence',
+      detail: `At most ${REVIEW_EVIDENCE_MAX_ITEMS} evidence lines.`
+    });
+  }
+  return raw
+    .slice(0, REVIEW_EVIDENCE_MAX_ITEMS)
+    .map((item, i) => validateEvidenceItem(errors, item, i));
+}
+
+/**
+ * Contract B.6 & FAQ-09: `decision` required, `note` optional (at most 1 000 characters),
+ * and `evidence` (at least 1 `{ line, text }` item) required when `decision` is `OVERRIDDEN_VIOLATION`.
+ */
 export function validateReview(
   body: unknown
-): Result<{ decision: Decision; note: string | null }> {
+): Result<{ decision: Decision; note: string | null; evidence?: ReviewEvidenceLine[] }> {
   if (!isObject(body)) {
     return {
       ok: false,
@@ -187,10 +257,19 @@ export function validateReview(
   } else if (typeof note === 'string' && note.length > REVIEW_NOTE_MAX) {
     errors.push({ pointer: '/note', detail: `At most ${REVIEW_NOTE_MAX} characters.` });
   }
+  const evidence = validateReviewEvidence(
+    errors,
+    body.evidence,
+    decision === 'OVERRIDDEN_VIOLATION'
+  );
   return errors.length
     ? { ok: false, errors }
     : {
         ok: true,
-        value: { decision: decision as Decision, note: note as string | null }
+        value: {
+          decision: decision as Decision,
+          note: note as string | null,
+          ...(evidence !== undefined ? { evidence } : {})
+        }
       };
 }

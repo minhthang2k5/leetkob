@@ -1,8 +1,14 @@
-import { Constraint, ConstraintVerdict, LabStatus, ReviewVerdict } from '@prisma/client';
+import {
+  Constraint,
+  ConstraintVerdict,
+  LabStatus,
+  Prisma,
+  ReviewVerdict
+} from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
-import { Decision } from '../validation/lab.validation';
+import { Decision, ReviewEvidenceLine } from '../validation/lab.validation';
 import { getClassAccess, requireLabAccess } from './access.service';
 import { pendingReviewWhere } from './lab.service';
 import { toSubmission } from './submissions.service';
@@ -73,12 +79,14 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
 export async function reviewVerdict(
   user: AuthenticatedUser,
   verdictId: string,
-  input: { decision: Decision; note: string | null },
+  input: { decision: Decision; note: string | null; evidence?: ReviewEvidenceLine[] },
   now: Date = new Date()
 ) {
   const found = await prisma.constraintVerdict.findUnique({
     where: { id: verdictId },
-    select: { submission: { select: { lab: { select: { classId: true } } } } }
+    select: {
+      submission: { select: { code: true, lab: { select: { classId: true } } } }
+    }
   });
   if (!found) {
     throw new ApiError('VERDICT_NOT_FOUND', `Verdict ${verdictId} was not found.`);
@@ -87,6 +95,22 @@ export async function reviewVerdict(
   const access = await getClassAccess(user, found.submission.lab.classId);
   if (!access.isStaff) {
     throw new ApiError('FORBIDDEN', 'Only a TA of this class or an admin can review.');
+  }
+
+  if (input.evidence && input.evidence.length > 0) {
+    const lineCount = found.submission.code.split('\n').length;
+    const outOfRange = input.evidence
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => item.line > lineCount)
+      .map(({ idx }) => ({
+        pointer: `/evidence/${idx}/line`,
+        detail: `Line number must be between 1 and ${lineCount}.`
+      }));
+    if (outOfRange.length > 0) {
+      throw new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
+        errors: outOfRange
+      });
+    }
   }
 
   // Compare-and-set (AGENTS.md): the write happens only while the lab is still DRAFT,
@@ -98,7 +122,10 @@ export async function reviewVerdict(
       decision: input.decision,
       reviewNote: input.note,
       reviewedById: user.id,
-      reviewedAt: now
+      reviewedAt: now,
+      ...(input.evidence !== undefined
+        ? { evidence: input.evidence as unknown as Prisma.InputJsonValue }
+        : {})
     }
   });
   if (count === 0) {
