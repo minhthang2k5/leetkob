@@ -128,10 +128,8 @@ export class GeminiJudge implements SemanticJudge {
 
     if (res.status !== 429 || attempt >= this.maxRetries) {
       if (!res.ok && process.env.NODE_ENV !== 'test') {
-        const errText = await res.text().catch(() => '');
-        console.error(
-          `[gemini] HTTP ${res.status}: ${errText.slice(0, 160).replaceAll(/\s+/g, ' ')}`
-        );
+        // Log only allowlisted metadata (provider + HTTP status), never raw response bodies.
+        console.error(`[gemini] HTTP ${res.status}`);
       }
       return res;
     }
