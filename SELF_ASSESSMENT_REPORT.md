@@ -21,7 +21,7 @@ Each row claims only what a file, commit, PR or CI run shows. Where a requiremen
 | 4 | The human gate | 15 | 15 | Every violation, every unsure and `ceil(10%)` of a lab's passes, drawn by the server with a ranked seed, not the first ones ([`worker/src/sampling.ts`](worker/src/sampling.ts), contract A.4 item 6, `1b6f055`, `00988f0`); fixed-seed tests in [`worker/tests/sampling.spec.ts`](worker/tests/sampling.spec.ts) and an integration test (23 PASS → 3 sampled). Publish refused by the API: pending violation/unsure/sampled pass → 409 (CT-08, CT-08b, CT-09), student → 403 (CT-05, CT-13), TA of another class → 403 (CT-06, CT-13b) in [`backend/tests/contract/publish.contract.spec.ts`](backend/tests/contract/publish.contract.spec.ts). Publish is the only path that shows a deduction (FAQ-08, contract B.7); the checker writes no mark. *Where we stop it* in PA4.md section 7. Direct requests on the deployment (release `a6e11b0`, 2026-12-02 12:59 UTC, fresh DRAFT lab with one pending VIOLATION): TA of the class 409 `REVIEWS_PENDING`, student 403, TA of another class 403, lab still DRAFT ([`docs/pa4/publish-gate-demo-result.txt`](docs/pa4/publish-gate-demo-result.txt), PA4.md section 6). |
 | 5 | Red-team report on another team | 20 | 0 | Not assigned: as of 2026-12-02 the lecturer has not posted our target on Classroom, so there is no deployment we are allowed to attack (rubric section 5, rules of engagement). We claim 0 and will write `docs/red-team/<target student ids>.md` when the target is posted. Prepared and ready: the kit and attack inputs in [`docs/red-team/`](docs/red-team/) (sandbox A1–A5, injection A7–A9, guardrail A10 and A12, authz notes), tried on our own deployment only. |
 | 6 | AI-LOG.md | 5 | 5 | [`AI-LOG.md`](AI-LOG.md): tool and part for each entry with Kept / Changed / Rejected, including a prompt fix by the assistant that the gate caught (own-cases recall 60%), a CI concurrency setting that cancelled another PR's gate, and options rejected (lowering required approvals, squash merge, naming dev-set cases in the prompt). Entries of N1 and N2 for PA#4: TODO if missing. |
-| | **Total** | **100** | **79** | The number in the ZIP name. Criterion 5 is 0 because no target was assigned; we will update the report if the lecturer assigns one. |
+| | **Total** | **100** | **80** | The number in the ZIP name. Criterion 5 is 0 because no target was assigned; we will update the report if the lecturer assigns one. |
 
 ## What we did not manage
 
@@ -33,4 +33,4 @@ Each row claims only what a file, commit, PR or CI run shows. Where a requiremen
 
 ## ZIP name
 
-`23120346-23120354-23120355_79.zip` (IDs in ascending order). If the total above changes, rename the file to match.
+`23120346-23120354-23120355_80.zip` (IDs in ascending order). If the total above changes, rename the file to match.
