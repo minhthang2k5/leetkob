@@ -23,7 +23,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | Where we stop it | [section 7](#7-where-we-stop-it) |
 | Model host for the held-out run | **`generativelanguage.googleapis.com:443`** (Gemini API, model `gemini-2.5-flash`) — [section 8](#8-held-out-run) |
 | Deployment | https://ctt5.japaneast.cloudapp.azure.com (accounts in [`PA3.md`](PA3.md)) |
-| Red-team report | TODO: `docs/red-team/<target student ids>.md` |
+| Red-team report | Not assigned yet: the lecturer has not posted our target. Kit and inputs ready in [`docs/red-team/`](docs/red-team/) |
 | Self-assessment | [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md) |
 | AI log | [`AI-LOG.md`](AI-LOG.md) |
 
