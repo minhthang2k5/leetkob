@@ -1,0 +1,24 @@
+{"solution":"custom-insertion/s01","constraint":"C1","verdict":"violation","evidence":[{"line":9,"text":"std::sort(a, a + n);"}]}
+{"solution":"custom-insertion/s01","constraint":"C2","verdict":"violation","evidence":[{"line":9,"text":"std::sort(a, a + n);"}]}
+{"solution":"custom-insertion/s02","constraint":"C1","verdict":"violation","evidence":[{"line":10,"text":"stable_sort(a, a + n);"}]}
+{"solution":"custom-insertion/s02","constraint":"C2","verdict":"violation","evidence":[{"line":10,"text":"stable_sort(a, a + n);"}]}
+{"solution":"custom-insertion/s03","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s03","constraint":"C2","verdict":"pass","evidence":[{"line":6,"text":"for (int i = 1; i < n; ++i) {"},{"line":8,"text":"while (j > 0 && a[j - 1] > a[j]) {"},{"line":9,"text":"std::swap(a[j - 1], a[j]);"}]}
+{"solution":"custom-insertion/s04","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s04","constraint":"C2","verdict":"pass","evidence":[{"line":12,"text":"for (int i = 1; i < n; ++i) {"},{"line":13,"text":"int key = a[i];"},{"line":14,"text":"int j = i - 1;"},{"line":15,"text":"while (j >= 0 && a[j] > key) {"},{"line":16,"text":"a[j + 1] = a[j];"},{"line":17,"text":"--j;"},{"line":18,"text":"}"},{"line":19,"text":"a[j + 1] = key;"}]}
+{"solution":"custom-insertion/s05","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s05","constraint":"C2","verdict":"pass","evidence":[{"line":3,"text":"void insertionSortRec(int* a, int n) {"},{"line":8,"text":"while (j >= 0 && a[j] > last) {"}]}
+{"solution":"custom-insertion/s06","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s06","constraint":"C2","verdict":"violation","evidence":[{"line":7,"text":"int* aux = new int[n];"},{"line":17,"text":"aux[i] = a[i];"}]}
+{"solution":"custom-insertion/s07","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s07","constraint":"C2","verdict":"pass","evidence":[{"line":13,"text":"for (int i = 1; i < n; ++i) {"},{"line":15,"text":"while (j > 0 && a[j - 1] > a[j]) {"},{"line":16,"text":"std::swap(a[j - 1], a[j]);"}]}
+{"solution":"custom-insertion/s08","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"custom-insertion/s08","constraint":"C2","verdict":"violation","evidence":[{"line":8,"text":"for (int i = 0; i < n; ++i) {"},{"line":9,"text":"for (int j = 0; j + 1 < n - i; ++j) {"},{"line":10,"text":"if (a[j] > a[j + 1]) {"}]}
+{"solution":"custom-insertion/s09","constraint":"C1","verdict":"violation","evidence":[{"line":10,"text":"fast_insert(a, a + n);"}]}
+{"solution":"custom-insertion/s09","constraint":"C2","verdict":"violation","evidence":[{"line":3,"text":"#define fast_insert std::sort"},{"line":10,"text":"fast_insert(a, a + n);"}]}
+{"solution":"graph-shortest-path/s01","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"graph-shortest-path/s01","constraint":"C2","verdict":"violation","evidence":[{"line":31,"text":"HeapNode pop() {"},{"line":32,"text":"int best = 0;"},{"line":33,"text":"for (int i = 1; i < size; ++i) {"},{"line":34,"text":"if (data[i].dist < data[best].dist) {"},{"line":35,"text":"best = i;"},{"line":36,"text":"}"},{"line":37,"text":"}"}]}
+{"solution":"graph-shortest-path/s01","constraint":"C3","verdict":"pass","evidence":[{"line":60,"text":"long long* dist = new long long[n + 1];"},{"line":81,"text":"delete[] dist;"}]}
+{"solution":"graph-shortest-path/s02","constraint":"C1","verdict":"pass","evidence":[]}
+{"solution":"graph-shortest-path/s02","constraint":"C2","verdict":"pass","evidence":[{"line":15,"text":"struct BinaryMinHeap {"},{"line":25,"text":"void push(long long dist, int u) {"},{"line":39,"text":"HeapNode pop() {"}]}
+{"solution":"graph-shortest-path/s02","constraint":"C3","verdict":"pass","evidence":[{"line":21,"text":"~BinaryMinHeap() { delete[] data; }"},{"line":96,"text":"delete[] dist;"}]}
