@@ -72,11 +72,12 @@ Không đánh dấu toàn bộ N1-07 DONE cho tới khi có report live. Các sc
 
 ## Thứ tự tiếp tục
 
-1. Làm N1-06 ngay trên main mới (đã đủ phụ thuộc commit N2-01).
-2. Phối hợp N0 sửa sample và frontend evidence; N2 xử lý retry/cancellation nếu thuộc phần chốt held-out.
-3. Bật Docker local, rebuild `deploy/heldout/Dockerfile`, chạy `verify-docker.mjs` và SHA trên source mới.
-4. Nghiệm thu key/marking.env thật và Gemini bằng người dùng/N2; giữ key ngoài Git/ZIP, không gửi trong chat. Ghi request ID thật, duration, số lỗi/unsure/cost; không lấy timing offline để khẳng định dưới 30 phút.
-5. Deploy commit tích hợp, nghiệm thu N1-01/N1-04/N1-03 và luồng review/publish; cập nhật SHA/bằng chứng.
-6. N0 hoàn thiện CI eval thật, required gate, ba run, PA4.md/self-assessment và trigger/tag pa4. Chạy lại trên commit nộp cuối, nộp ZIP có .git và marking.env riêng.
+1. Ưu tiên N1-07: user chạy upload.ps1, prepare trên VM riêng, điền key grading kín rồi vm-check.sh live. Gửi run-summary/eval-summary/image.json; không gửi key hoặc calls raw.
+2. Kiểm request ID thật, duration/quota/cost và ngưỡng eval. Nếu đạt mới chốt N1-07; cần review/merge code và chạy lại trên commit pa4 cuối. Không lấy timing offline để khẳng định dưới 30 phút.
+3. Quay lại N1-06 trên main mới (đã đủ phụ thuộc N2-01), hoàn thiện acceptance fake-model và kiểm regression grading CLI nếu thay đổi liên quan.
+4. Phối hợp N0 sửa sample và frontend evidence. Deploy commit tích hợp rồi nghiệm thu N1-01/N1-04/N1-03 và luồng review/publish; ghi SHA/bằng chứng.
+5. N0 hoàn thiện CI eval thật, required gate, ba run, PA4.md/self-assessment và trigger/tag pa4. Chạy lại trên commit nộp cuối, nộp ZIP có .git và marking.env riêng.
+
+Kiểm đóng gói N1-07: đã export bằng đúng manifest của upload.ps1, build image từ bản source export PASS (EXPORTED_SOURCE_BUILD_PASS). Source feature tại commit 1e65fec; đây là kiểm local, không phải đã SSH/upload lên VM. Báo cáo live vẫn chờ user.
 
 Hướng dẫn chạy N1-07: `deploy/heldout/README.md`. Các kết quả cũ giữ trong AI-LOG và docs/red-team/WORKLOG như lịch sử; trạng thái hiện tại lấy bảng trong NOTES này.
