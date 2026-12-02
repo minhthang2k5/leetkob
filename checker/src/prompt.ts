@@ -32,19 +32,13 @@ export function buildAnonymizedPrompt(req: SemanticRequest): string {
   ].join('\n');
 }
 
-function stripMarkdownFence(trimmed: string): string {
-  if (!trimmed.startsWith('```') || !trimmed.endsWith('```')) {
-    return trimmed;
-  }
-  const firstNewline = trimmed.indexOf('\n');
-  if (firstNewline === -1) return trimmed;
-  return trimmed.slice(firstNewline + 1, -3).trim();
-}
-
+/**
+ * Parses strict JSON only (whitespace trimmed). Markdown code fences or prose
+ * before/after JSON are rejected and returned raw so `applyGuardrails` turns them into UNSURE.
+ */
 export function parseJsonResponseText(text: string): unknown {
-  const candidate = stripMarkdownFence(text.trim());
   try {
-    return JSON.parse(candidate);
+    return JSON.parse(text.trim());
   } catch {
     return text;
   }

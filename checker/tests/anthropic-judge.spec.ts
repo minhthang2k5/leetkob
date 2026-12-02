@@ -48,7 +48,7 @@ describe('AnthropicJudge (mocked SDK client, no network)', () => {
             content: [
               {
                 type: 'text',
-                text: '```json\n{"verdicts":[{"constraintCode":"C1","verdict":"PASS","evidence":[{"line":4,"text":"return fib(n - 1) + fib(n - 2);"}],"reason":null}]}\n```'
+                text: '{"verdicts":[{"constraintCode":"C1","verdict":"PASS","evidence":[{"line":4,"text":"return fib(n - 1) + fib(n - 2);"}],"reason":null}]}'
               }
             ],
             usage: { input_tokens: 500, output_tokens: 100 }

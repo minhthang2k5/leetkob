@@ -248,7 +248,15 @@ describe('Review queue contract (B.6)', () => {
     });
 
     it('RV-06: an override keeps the model verdict next to the human one; it may change before publish', async () => {
-      await review(s.v.s1C10, { decision: 'OVERRIDDEN_VIOLATION' });
+      const first = await review(s.v.s1C10, {
+        decision: 'OVERRIDDEN_VIOLATION',
+        evidence: [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }]
+      });
+      expect(first.status).toBe(200);
+      expect(first.body.evidence).toEqual([
+        { line: 3, text: 'int main() { std::sort(a, a + n); }' }
+      ]);
+
       const res = await review(s.v.s1C10, {
         decision: 'OVERRIDDEN_PASS',
         note: 'recursion is fine'
@@ -260,6 +268,13 @@ describe('Review queue contract (B.6)', () => {
         decision: 'OVERRIDDEN_PASS',
         reviewNote: 'recursion is fine'
       });
+      const row = await prisma.constraintVerdict.findUniqueOrThrow({
+        where: { id: s.v.s1C10 }
+      });
+      expect(row.verdict).toBe('UNSURE');
+      expect(row.decision).toBe('OVERRIDDEN_PASS');
+      expect(row.reviewedById).toBe(users.taClassA.id);
+      expect(row.reviewedAt).toBeInstanceOf(Date);
     });
 
     it('RV-07: publish waits for every required review, then reviews are final', async () => {
@@ -350,6 +365,40 @@ describe('Review queue contract (B.6)', () => {
         where: { id: s.v.s1C1 }
       });
       expect(row.isReviewed).toBe(false);
+    });
+
+    it('RV-11: OVERRIDDEN_VIOLATION requires at least one valid evidence line (FAQ-09)', async () => {
+      const url = `/v1/verdicts/${s.v.s1C10}/review`;
+
+      const missing = await review(s.v.s1C10, { decision: 'OVERRIDDEN_VIOLATION' });
+      expectProblem(missing, 400, 'invalid-request', 'INVALID_REQUEST', url);
+      expect(pointers(missing)).toEqual(['/evidence']);
+
+      const empty = await review(s.v.s1C10, {
+        decision: 'OVERRIDDEN_VIOLATION',
+        evidence: []
+      });
+      expectProblem(empty, 400, 'invalid-request', 'INVALID_REQUEST', url);
+      expect(pointers(empty)).toEqual(['/evidence']);
+
+      const outOfRange = await review(s.v.s1C10, {
+        decision: 'OVERRIDDEN_VIOLATION',
+        evidence: [{ line: 99, text: 'nonexistent line' }]
+      });
+      expectProblem(outOfRange, 400, 'invalid-request', 'INVALID_REQUEST', url);
+      expect(pointers(outOfRange)).toEqual(['/evidence/0/line']);
+
+      const valid = await review(s.v.s1C10, {
+        decision: 'OVERRIDDEN_VIOLATION',
+        note: 'calls banned std::sort on line 3',
+        evidence: [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }]
+      });
+      expect(valid.status).toBe(200);
+      expect(valid.body).toMatchObject({
+        verdict: 'UNSURE',
+        decision: 'OVERRIDDEN_VIOLATION',
+        evidence: [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }]
+      });
     });
   });
 });

@@ -380,7 +380,11 @@ Verdict = {
 }
 
 // POST /v1/verdicts/{verdictId}/review
-{ "decision": "CONFIRMED" | "OVERRIDDEN_PASS" | "OVERRIDDEN_VIOLATION", "note": "optional, at most 1000 chars" }
+{
+  "decision": "CONFIRMED" | "OVERRIDDEN_PASS" | "OVERRIDDEN_VIOLATION",
+  "note": "optional, at most 1000 chars",
+  "evidence": [{ "line": 3, "text": "std::sort(a, a + n);" }] // required (>= 1 item) when decision is OVERRIDDEN_VIOLATION (FAQ-09)
+}
 ```
 
 - Who: a TA of the lab's class or an admin. A student or a TA of another class gets `403 FORBIDDEN`; the order is
@@ -389,7 +393,9 @@ Verdict = {
   the sandbox did not accept, or not judged yet, has `verdicts: []`.
 - `requiresReview` is computed, never stored: `verdict` is `VIOLATION` or `UNSURE`, or `isSampled` is true.
 - Review body: `decision` is required and one of the three values; `note` is optional, a string of at most 1 000
-  characters. Anything else is `400 invalid-request` with pointers `/decision`, `/note`. The review records who and when.
+  characters; `evidence` is optional in general, and **required (at least 1 `{ line, text }` item with `line` within
+  the submission's line count)** when `decision` is `OVERRIDDEN_VIOLATION` (FAQ-09). Anything else is `400 invalid-request`
+  with pointers `/decision`, `/note`, `/evidence`. The review records who and when (FAQ-10).
 - A review may be changed again until the lab is published; after that `409 LAB_PUBLISHED`.
 - The PA#2 table `submission_reviews` is replaced by these verdicts: publish now counts pending verdicts of the lab's
   submissions. Behaviour of `publish.md` is unchanged.
