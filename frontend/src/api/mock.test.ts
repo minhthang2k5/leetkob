@@ -29,6 +29,66 @@ async function firstLabOf(username: string) {
 }
 
 describe('mock API keeps the server rules the UI relies on', () => {
+  it('requires evidence for override violation and persists TA evidence through a later confirmation', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    const item = queue.items.find((i) =>
+      i.verdicts.some((v) => v.verdict === 'UNSURE' && !v.isReviewed)
+    )!;
+    const verdict = item.verdicts.find((v) => v.verdict === 'UNSURE' && !v.isReviewed)!;
+    expect(verdict.requiresReview).toBe(true);
+    // TA cites the insertion-sort loop in this complete submitted program, not a placeholder line.
+    const line =
+      item.code.split('\n').findIndex((text) => text.includes('while (j > 0')) + 1;
+    expect(line).toBeGreaterThan(0);
+    const evidence = [{ line, text: item.code.split('\n')[line - 1] }];
+    await expect(
+      api.review(verdict.id, 'OVERRIDDEN_VIOLATION', 'checked source')
+    ).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+    const before = await api.getReviewQueue(lab.id);
+    expect(before.pendingCount).toBe(queue.pendingCount);
+    const saved = await api.review(
+      verdict.id,
+      'OVERRIDDEN_VIOLATION',
+      'checked source',
+      evidence
+    );
+    expect(saved).toMatchObject({
+      isReviewed: true,
+      decision: 'OVERRIDDEN_VIOLATION',
+      evidence,
+      verdict: verdict.verdict
+    });
+    expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(queue.pendingCount - 1);
+    evidence[0].text = 'caller mutation must not overwrite stored evidence';
+    const confirmed = await api.review(verdict.id, 'CONFIRMED');
+    expect(confirmed.evidence).toEqual([{ line, text: item.code.split('\n')[line - 1] }]);
+  });
+
+  it.each(
+    [
+      [],
+      [{ line: 0, text: 'invalid' }],
+      [{ line: 1.5, text: 'invalid' }],
+      [{ line: 1000000, text: 'outside source' }],
+      [{ line: 1, text: '   ' }],
+      [{ line: 1, text: 'x'.repeat(501) }],
+      Array.from({ length: 21 }, () => ({ line: 1, text: 'too many' }))
+    ].map((evidence) => ({ evidence }))
+  )('does not save invalid review evidence $evidence', async ({ evidence }) => {
+    const { lab } = await firstLabOf('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    const verdict = queue.items.flatMap((i) => i.verdicts).find((v) => !v.isReviewed)!;
+    await expect(
+      api.review(verdict.id, 'OVERRIDDEN_VIOLATION', undefined, evidence)
+    ).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+    const after = await api.getReviewQueue(lab.id);
+    expect(after.pendingCount).toBe(queue.pendingCount);
+    expect(
+      after.items.flatMap((i) => i.verdicts).find((v) => v.id === verdict.id)?.isReviewed
+    ).toBe(false);
+  });
+
   // Contract B.2: a failed login is 401 invalid-credentials, not unauthorized.
   it('rejects a wrong password with INVALID_CREDENTIALS', async () => {
     await expect(api.login('ta.a', 'wrong')).rejects.toMatchObject({

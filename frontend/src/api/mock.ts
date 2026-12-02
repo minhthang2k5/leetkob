@@ -5,10 +5,12 @@
 
 import { ApiError } from './problem';
 import { FULL_MARKS } from './types';
+import { validReviewEvidence } from '../lib/review-evidence';
 import type {
   Api,
   ClassSummary,
   Constraint,
+  EvidenceLine,
   FinalOutcome,
   JudgeResult,
   Lab,
@@ -205,7 +207,9 @@ export function createMockApi(getToken: () => string | null): Api {
   const submissions: StoredSubmission[] = [];
   const reviews = new Map<
     string,
-    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote'>
+    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote'> & {
+      evidence?: EvidenceLine[];
+    }
   >();
 
   function addLab(classId: string, input: NewLab, createdAt = Date.now()): Lab {
@@ -403,7 +407,7 @@ export function createMockApi(getToken: () => string | null): Api {
         deduction: c.deduction ?? 0, // always set on a stored lab
         verdict,
         source,
-        evidence,
+        evidence: stored?.evidence ?? evidence,
         reason,
         requiresReview: verdict !== 'PASS' || isSampled,
         isSampled,
@@ -656,7 +660,12 @@ export function createMockApi(getToken: () => string | null): Api {
       return delay(queueFor(labFor(labId, u, instance)));
     },
 
-    async review(verdictId, decision: ReviewDecision, note?: string) {
+    async review(
+      verdictId,
+      decision: ReviewDecision,
+      note?: string,
+      evidence?: EvidenceLine[]
+    ) {
       const instance = `/v1/verdicts/${verdictId}/review`;
       const u = currentUser(instance);
       requireStaff(u, instance);
@@ -667,10 +676,25 @@ export function createMockApi(getToken: () => string | null): Api {
       if (lab.status === 'PUBLISHED') {
         fail(409, 'INVALID_REQUEST', 'Marks are already published.', instance);
       }
+      if (
+        (decision === 'OVERRIDDEN_VIOLATION' && (!evidence || evidence.length === 0)) ||
+        (evidence !== undefined &&
+          !validReviewEvidence(evidence, s.code.split('\n').length))
+      ) {
+        fail(
+          400,
+          'INVALID_REQUEST',
+          'Provide valid evidence lines when overriding to violation.',
+          instance
+        );
+      }
+      const original = verdictsFor(s, lab).find((x) => x.id === verdictId);
+      if (!original) fail(404, 'LAB_NOT_FOUND', 'No such verdict.', instance);
       reviews.set(verdictId, {
         isReviewed: true,
         decision,
-        reviewNote: note?.trim() || null
+        reviewNote: note?.trim() || null,
+        evidence: (evidence ?? original.evidence).map((item) => ({ ...item }))
       });
       const v = verdictsFor(s, lab).find((x) => x.id === verdictId);
       if (!v) fail(404, 'LAB_NOT_FOUND', 'No such verdict.', instance);

@@ -1,8 +1,12 @@
 # N1-04 — kiểm tra key không lộ
 
+**Kết quả mới nhất 02/12/2026: VM PASS 10/10.** Người dùng gửi output chạy 08:08:18.854Z → 08:08:21.243Z (15:08 VN), mọi check đều PASS, gồm provider-error-logging bằng dữ liệu giả, providerRequests=0. Chưa phát hiện credential trong phạm vi env/frontend/log/sandbox đã kiểm. Đây không phải quét toàn bộ lịch sử log; log giới hạn 24h/10.000 dòng. Assistant không SSH/chạy VM. Chưa nhận output ACTIVATE_OK/image mới để gắn chính xác SHA cho report này; source đã prepare trước đó là 27b360a148a3.
+
 Tình trạng 30/11/2026: đã kiểm local và nhận output kiểm VM do người dùng chạy lúc 23:07. **9/10 check PASS; provider-error-logging FAIL** bằng key/prompt giả. Chưa phát hiện key trong frontend đang phục vụ, env non-worker/sandbox hoặc phần log đã quét. Theo yêu cầu người dùng, giữ nguyên checker và tạo [issue #22 cho N2](https://github.com/minhthang2k5/leetkob/issues/22). Không khẳng định key thật đã lộ hay toàn bộ lịch sử log sạch.
 
 ## Chạy trên VM
+
+Cập nhật bằng chứng 02/12/2026: người dùng chạy audit 07:51:55.628Z → 07:51:57.941Z trên worker image `leetkob-worker:427b526a5bcd` (ID `3d39be8ea9f3`). Vẫn 9/10 PASS và logger synthetic FAIL, overall FAIL. Tag này là PA3 PR #18, chưa chứa fix `12084a2`. Cần cập nhật app worker, không chỉ image held-out. Chưa có bằng chứng key thật đã lộ; scan 24h/10.000 dòng không đại diện toàn bộ lịch sử. Đây là output do người dùng cung cấp, assistant không chạy VM.
 
 Chỉ cần copy `pa4-key-audit.sh` và `pa4-key-audit.mjs` vào `~/leetkob/deploy/`, sau đó chạy:
 
@@ -24,7 +28,9 @@ Không nhập/paste thêm key. Script chạy Node bên trong **worker tin cậy 
 | student-env-probe                            | Bài C++ không thấy tên biến KEY/TOKEN/SECRET/PASSWORD/DATABASE_URL; có thêm canary ở tiến trình audit để kiểm env không bị kế thừa                        |
 | provider-error-logging                       | Mock HTTP 400 có key/prompt giả, ép nhánh production: console không được echo hai marker                                                                  |
 
-Hiện `provider-error-logging` dự kiến FAIL do issue #22; đây là kết quả đúng của kiểm tra, không tắt check để xanh. Sau khi N2 sửa và bản sửa được deploy, chạy lại. Report chỉ có mã check/kết quả/vị trí file và loại phát hiện, không có dòng log hay giá trị khớp. Exit 0 = các check PASS; exit 1 = có FAIL hoặc BLOCKED. Nếu command Docker/log quá lớn/bundle thiếu/symlink không kiểm được, script báo BLOCKED thay vì bỏ qua rồi PASS. Trước khi tạo sandbox, script từ chối launch args có key, env/env-file, mount/volume, privileged; không dùng chính phép audit để đưa key vào sandbox.
+Issue #22 đã được sửa trên main; lỗi logger 30/11 là lịch sử. Kiểm local sau rebase main 7e5f7d0 ngày 02/12 PASS (496 file tracked, 3 asset local, synthetic logger probe; 21/21 test audit). Chưa có report VM mới. Cần chạy lại trên worker image có bản sửa để chốt N1-04; không cần chờ toàn bộ nghiệm thu N1-02, nhưng report phải gắn với bản đang chạy. Chỉ copy source script hoặc git pull không thay thế việc build/recreate worker.
+
+Report chỉ có mã check/kết quả/vị trí file và loại phát hiện, không có dòng log hay giá trị khớp. Exit 0 = các check PASS; exit 1 = có FAIL hoặc BLOCKED. Nếu command Docker/log quá lớn/bundle thiếu/symlink không kiểm được, script báo BLOCKED thay vì bỏ qua rồi PASS. Trước khi tạo sandbox, script từ chối launch args có key, env/env-file, mount/volume, privileged; không dùng chính phép audit để đưa key vào sandbox.
 
 ## Kiểm local và test
 

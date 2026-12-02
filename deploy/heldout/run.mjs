@@ -1,8 +1,16 @@
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  writeFileSync,
+  accessSync,
+  constants,
+} from "node:fs";
 import { resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createModelFetch } from "./fetch.mjs";
+import { createRetryingFetch } from "./retry.mjs";
 
 export function validatePredictions(predictions) {
   const seen = new Set();
@@ -25,6 +33,33 @@ export function validatePredictions(predictions) {
   }
 }
 
+function checkOutputPaths(opts) {
+  const reportPath = resolve(dirname(opts.outPath), "run-summary.json");
+  if (
+    opts.resume ||
+    !existsSync(resolve(opts.datasetDir, "problems")) ||
+    !existsSync(resolve(opts.datasetDir, "solutions"))
+  )
+    throw new Error("INVALID_DATASET_OR_RESUME");
+  for (const file of [opts.outPath, opts.callsOutPath].filter(Boolean))
+    if (existsSync(resolve(file))) throw new Error("OUTPUT_ALREADY_EXISTS");
+  if (opts.callsOutPath && resolve(opts.outPath) === resolve(opts.callsOutPath))
+    throw new Error("OUTPUT_PATH_COLLISION");
+  if (
+    existsSync(reportPath) ||
+    [opts.outPath, opts.callsOutPath]
+      .filter(Boolean)
+      .some((path) => resolve(path) === reportPath)
+  )
+    throw new Error("SUMMARY_PATH_COLLISION");
+  for (const path of [opts.outPath, opts.callsOutPath].filter(Boolean)) {
+    mkdirSync(dirname(resolve(path)), { recursive: true });
+    accessSync(dirname(resolve(path)), constants.W_OK);
+  }
+
+  return reportPath;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const started = Date.now();
   // Independent upper bound; partial JSONL is flushed by the existing CLI per solution.
@@ -41,39 +76,23 @@ export async function main(argv = process.argv.slice(2)) {
     const { GeminiJudge } = require("./dist/index.js");
     const { loadCheckerConfig } = require("./dist/config.js");
     const opts = parseCliArgs(argv);
-    const reportPath = resolve(dirname(opts.outPath), "run-summary.json");
-    if (
-      opts.resume ||
-      !existsSync(resolve(opts.datasetDir, "problems")) ||
-      !existsSync(resolve(opts.datasetDir, "solutions"))
-    )
-      throw new Error("INVALID_DATASET_OR_RESUME");
-    for (const file of [opts.outPath, opts.callsOutPath].filter(Boolean))
-      if (existsSync(resolve(file))) throw new Error("OUTPUT_ALREADY_EXISTS");
-    if (
-      opts.callsOutPath &&
-      resolve(opts.outPath) === resolve(opts.callsOutPath)
-    )
-      throw new Error("OUTPUT_PATH_COLLISION");
-    if (
-      existsSync(reportPath) ||
-      [opts.outPath, opts.callsOutPath]
-        .filter(Boolean)
-        .some((path) => resolve(path) === reportPath)
-    )
-      throw new Error("SUMMARY_PATH_COLLISION");
+    const reportPath = checkOutputPaths(opts);
     const cfg = loadCheckerConfig();
+    let transport;
     if (!opts.modelOff) {
       if ((opts.provider ?? cfg.provider) !== "gemini" || !cfg.geminiApiKey)
         throw new Error("EXPLICIT_GEMINI_CONFIG_REQUIRED");
+      transport = createRetryingFetch(
+        createModelFetch({
+          proxyUrl: process.env.HTTPS_PROXY || process.env.https_proxy,
+        }),
+        { maxRetries: cfg.maxRetries, delayMs: cfg.retryDelayMs },
+      );
       opts.judge = new GeminiJudge({
         apiKey: cfg.geminiApiKey,
         model: cfg.geminiModel,
-        maxRetries: cfg.maxRetries,
-        retryDelayMs: cfg.retryDelayMs,
-        fetchFn: createModelFetch({
-          proxyUrl: process.env.HTTPS_PROXY || process.env.https_proxy,
-        }),
+        maxRetries: 0,
+        fetchFn: transport.fetch,
       });
     }
     const result = await runCli(opts);
@@ -90,6 +109,8 @@ export async function main(argv = process.argv.slice(2)) {
       artifactValid: true,
       predictions: persisted.length,
       modelCalls: result.calls.length,
+      transportAttempts: transport?.metrics.attempts ?? 0,
+      transportRetries: transport?.metrics.retries ?? 0,
       callsWithProviderRequestId: result.calls.filter(
         (c) => c.status === "OK" && c.requestId,
       ).length,

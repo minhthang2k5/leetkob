@@ -127,6 +127,39 @@ describe('Review queue contract (B.6)', () => {
   });
 
   describe('GET /v1/labs/{labId}/review-queue', () => {
+    it('N1-06: TA sees cost-cap reason and mandatory review for semantic UNSURE', async () => {
+      // Contract A.3 rule 4 + B.6: persist the worker's blocked semantic verdict.
+      await prisma.constraintVerdict.update({
+        where: { id: s.v.s1C2 },
+        data: {
+          verdict: 'UNSURE',
+          source: 'GUARDRAIL',
+          evidence: [],
+          reason: 'lab cost cap reached'
+        }
+      });
+      const res = await queue(s.labId);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/application\/json/);
+      expect(res.body.pendingCount).toBe(4);
+      const item = res.body.items.find(
+        (i: { submission: { id: string } }) => i.submission.id === s.s1
+      );
+      expect(item.verdicts).toContainEqual(
+        expect.objectContaining({
+          id: s.v.s1C2,
+          constraintCode: 'C2',
+          verdict: 'UNSURE',
+          source: 'GUARDRAIL',
+          reason: 'lab cost cap reached',
+          evidence: [],
+          requiresReview: true,
+          isReviewed: false,
+          decision: null
+        })
+      );
+    });
+
     it('RV-01: TA of the class gets every submission, newest first, with its verdicts', async () => {
       const res = await queue(s.labId);
 
