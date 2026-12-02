@@ -14,6 +14,7 @@ import { CodeListing } from '../../components/CodeListing';
 import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { VerdictMark } from '../../components/Badges';
+import { reviewEvidenceFromLines } from '../../lib/review-evidence';
 import { Icon, PageHead } from '../../components/ui';
 import {
   decisionLabel,
@@ -323,6 +324,7 @@ function SubmissionReview({
               v={v}
               labId={labId}
               locked={locked}
+              code={item.code}
               focused={focus === v.constraintCode}
               onFocus={() =>
                 setFocus(focus === v.constraintCode ? null : v.constraintCode)
@@ -339,20 +341,33 @@ function VerdictCard({
   v,
   labId,
   locked,
+  code,
   focused,
   onFocus
 }: {
   v: Verdict;
   labId: string;
   locked: boolean;
+  code: string;
   focused: boolean;
   onFocus: () => void;
 }) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState(v.reviewNote ?? '');
   const [editing, setEditing] = useState(false);
+  const [evidenceLines, setEvidenceLines] = useState('');
+  const selectedEvidence = reviewEvidenceFromLines(code, evidenceLines);
   const review = useMutation({
-    mutationFn: (d: ReviewDecision) => api.review(v.id, d, note),
+    mutationFn: (d: ReviewDecision) => {
+      if (d === 'OVERRIDDEN_VIOLATION' && selectedEvidence.error)
+        throw new Error(selectedEvidence.error);
+      return api.review(
+        v.id,
+        d,
+        note,
+        d === 'OVERRIDDEN_VIOLATION' ? selectedEvidence.evidence : undefined
+      );
+    },
     onSuccess: () => {
       setEditing(false);
       return queryClient.invalidateQueries({ queryKey: ['review-queue', labId] });
@@ -450,14 +465,35 @@ function VerdictCard({
               </button>
             )}
             {v.verdict !== 'VIOLATION' && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={review.isPending}
-                onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
-              >
-                Đổi thành vi phạm
-              </button>
+              <>
+                <label className="field">
+                  <span>Dòng bằng chứng khi đổi thành vi phạm (ví dụ: 3, 7)</span>
+                  <input
+                    value={evidenceLines}
+                    onChange={(e) => setEvidenceLines(e.target.value)}
+                    disabled={review.isPending}
+                  />
+                </label>
+                {selectedEvidence.error ? (
+                  <p className="hint">{selectedEvidence.error}</p>
+                ) : (
+                  <ul className="evidence">
+                    {selectedEvidence.evidence.map((e) => (
+                      <li key={e.line}>
+                        Dòng {e.line}: <code>{e.text}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={review.isPending || selectedEvidence.error !== null}
+                  onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
+                >
+                  Đổi thành vi phạm
+                </button>
+              </>
             )}
           </div>
           <ErrorNote error={review.error} />

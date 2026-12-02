@@ -52,8 +52,30 @@ Verifier dùng image đã build, `--network none`, proxy/TLS mock trên loopback
 
 ## Phần chờ và điều kiện kiểm lại
 
-- Issue #22: Gemini adapter còn log body lỗi raw. Chờ N2 sửa/review, build lại image và chạy N1-04. Chưa coi live model run an toàn để nghiệm thu khi lỗi này còn.
-- Retry hiện kế thừa adapter: có 429, chưa có retry 5xx. Timeout/API error vẫn đi qua guardrail. N2 cần xử lý retry/backoff/cancellation rồi chạy lại tests lỗi; không nhân thêm retry ở lớp N1.
+- Main 2bdd44c đã có bản sửa logger #22 và guardrails N2. Image N1-07 cần build từ source mới, không dùng image cũ theo tag nếu chưa rebuild.
+- Held-out có một retry owner trong `retry.mjs`: 429/5xx, tối đa 0–5 retries, exponential backoff/Retry-After và delay cap 30s, AbortSignal dừng backoff. Adapter được cấu hình maxRetries=0 để không retry kép. Worker deployment không đổi. Report có transportAttempts/transportRetries riêng với số logical modelCalls; lỗi sau retry vẫn trở thành UNSURE qua guardrail. 4xx khác và lỗi transport không bị retry mù.
 - CLI hiện không truyền spend cộng dồn vào checker: không tự nâng cap hoặc bỏ guardrail. Chờ N1-06/contract tích hợp, kiểm lại dưới/chạm cap và không tính cả dataset thành một lab ngoài ý muốn.
 - Người dùng tạo key chấm riêng, chạy lệnh với chính marking.env trên máy/vùng được phép. Cần call log có request ID thật và đo thời gian/quota thực tế; mock request ID không chứng minh model thật. Không lấy thời gian offline hoặc chỉ delay 6.5s/call để khẳng định <30 phút.
 - Khi main có N2 guardrails/CLI, rebuild image, chạy test Docker/offline/sha, proxy và model thật trên commit chốt. Xem checklist bàn giao tại NOTES.md ở root.
+
+## Người dùng nghiệm thu thật trên VM
+
+Chuẩn chấm là Docker/CLI với marking.env riêng. VM là máy host; không dùng web, DB hay worker của ứng dụng trong lượt này. Assistant chỉ kiểm offline; người dùng tự chạy Gemini thật.
+
+Trong PowerShell tại repo (các thay đổi phải đã commit):
+
+```powershell
+.\deploy\heldout\upload.ps1 -KeyPath "D:\university\advanced-web-development\leetkob-vm-2_key.pem"
+```
+
+Script chỉ upload source tracked được chọn vào `~/leetkob-marking/source-<SHA>`, không chạy build/model và không sửa `~/leetkob`. Nó in đúng lệnh prepare để chạy trong phiên SSH. Host phải đã được xác minh trong known_hosts. Không upload .git, file .env/private key local hoặc marking.env thật.
+
+Trên VM, chạy lệnh prepare script vừa in. Prepare build image và tải Node22 scorer, tạo template nếu file private chưa có, không ghi đè key cũ. Chỉnh riêng `~/leetkob-marking/marking.env`, điền GEMINI_API_KEY mới **không kèm quotes**. Sau đó chạy từ cùng source:
+
+```bash
+bash deploy/heldout/vm-check.sh live
+```
+
+Mỗi lượt có output private mới dưới `~/leetkob-marking/runs/`, lưu image ID/source SHA, run-summary.json và eval-summary.json. Scorer chạy container riêng network none, không được cấp model key; cần cả eval đạt ngưỡng và LIVE_PROVIDER_EVIDENCE_OK. Không che exit code khi API/quota hoặc scoring thất bại. Có thể chạy `offline` trước, nhưng scorer thường exit 1 vì model off; không gọi đó là nghiệm thu thật.
+
+Gửi lại chỉ run-summary.json, eval-summary.json và image.json; giữ marking.env/calls.jsonl private. Lượt live này kiểm dev set để dự đoán độ sẵn sàng, không chứng minh điểm held-out chưa công bố. Chưa thử proxy thật của giảng viên thì phải ghi rõ; test proxy local không thay cho bằng chứng đó.

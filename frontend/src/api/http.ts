@@ -1,6 +1,7 @@
 import { ApiError, toProblem } from './problem';
 import type {
   Api,
+  EvidenceLine,
   Lab,
   LabResults,
   LabSummary,
@@ -79,8 +80,17 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
       call<SubmissionDetail>('GET', `/submissions/${id(submissionId)}`),
     getReviewQueue: (labId) =>
       call<ReviewQueue>('GET', `/labs/${id(labId)}/review-queue`),
-    review: (verdictId, decision: ReviewDecision, note?: string) =>
-      call<Verdict>('POST', `/verdicts/${id(verdictId)}/review`, { decision, note }),
+    review: (
+      verdictId,
+      decision: ReviewDecision,
+      note?: string,
+      evidence?: EvidenceLine[]
+    ) =>
+      call<Verdict>('POST', `/verdicts/${id(verdictId)}/review`, {
+        decision,
+        note,
+        evidence
+      }),
     publish: (labId) => call<PublishReceipt>('POST', `/labs/${id(labId)}/publish`),
     getResults: (labId) => call<LabResults>('GET', `/labs/${id(labId)}/results`)
   };
