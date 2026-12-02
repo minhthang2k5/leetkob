@@ -1,0 +1,28 @@
+# Code owners (PA#4 rubric: "CODEOWNERS on your tests, .github/ and the eval data, with review
+# required from code owners, means a person signs off on such changes").
+# With "Require review from Code Owners" on main, a pull request that touches one of these paths
+# needs an approval from one of its owners. Every path has at least two owners, so the author of
+# a change can always get it reviewed by someone else.
+#
+# N0 minhthang2k5 (backend, DB, CI, frontend) · N1 vhthawng (sandbox, worker, deploy)
+# N2 tvquang0511 (checker, eval). The last matching line wins.
+
+# CI and repository settings
+/.github/                 @minhthang2k5 @vhthawng
+
+# Eval data: the published dev set, our own cases, committed runs, and the gate script
+/eval/                    @tvquang0511 @minhthang2k5
+/scripts/eval-gate.sh     @minhthang2k5 @tvquang0511
+/scripts/check-eval-data.mjs @minhthang2k5 @tvquang0511
+
+# The checker, its prompt and guardrails, and their tests
+/checker/                 @tvquang0511 @minhthang2k5
+
+# Tests of every package
+/backend/tests/           @minhthang2k5 @tvquang0511
+/worker/                  @vhthawng @minhthang2k5
+/sandbox/                 @vhthawng @minhthang2k5
+/frontend/src/**/*.test.* @minhthang2k5 @vhthawng
+
+# The contract is the specification: changing it changes what the tests check
+/docs/contract/           @minhthang2k5 @tvquang0511 @vhthawng
