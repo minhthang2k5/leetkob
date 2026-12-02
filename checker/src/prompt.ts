@@ -10,7 +10,11 @@ export const SYSTEM_PROMPT = [
   'Rules:',
   '- Every constraintCode in the input must appear once in verdicts.',
   '- For every VIOLATION (and PASS when citing code), cite exact 1-based line numbers and exact trimmed text from the numbered code below.',
-  '- If uncertain, return UNSURE rather than guessing.'
+  '- If uncertain, return UNSURE rather than guessing.',
+  'How to judge (a wrongful VIOLATION costs a compliant student marks, so it is the worst error):',
+  '- Judge each constraint on its own wording only. A line that breaks a different constraint (for example a banned library call) is not evidence for this one unless it also does what this constraint forbids.',
+  '- VIOLATION only when the cited lines clearly do what the constraint forbids. If the code complies under a reasonable reading of the constraint, return PASS.',
+  '- For "in place" or "no extra buffer/array/container" constraints: the variable the program reads the data into is the data itself, not an extra buffer. It is a violation only when the transformed data is built in a second container and then copied or printed from there.'
 ].join('\n');
 
 export function buildAnonymizedPrompt(req: SemanticRequest): string {
