@@ -121,7 +121,7 @@ describe('redrawing the sample as PASS verdicts arrive', () => {
       }
     }
     const sampled = state.filter((p) => p.isSampled).map((p) => p.id);
-    expect(sampled.length).toBe(9);
+    expect(sampled).toHaveLength(9);
     expect(new Set(sampled)).toEqual(rankedPassSample(SEED, LAB, all));
   });
 });

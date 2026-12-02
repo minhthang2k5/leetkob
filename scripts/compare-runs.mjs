@@ -60,14 +60,16 @@ for (const set of SETS) {
     return m;
   });
 
+  const title =
+    set === "leetkob-eval"
+      ? "Dev set (eval/leetkob-eval)"
+      : "Our own cases (eval/own-cases)";
   out.push(
-    `### ${set === "leetkob-eval" ? "Dev set (eval/leetkob-eval)" : "Our own cases (eval/own-cases)"}`,
+    `### ${title}`,
     "",
-  );
-  out.push(
     "| Run | Pairs | Wrongful deductions | Recall | Unsure rate | eval.mjs |",
+    "|---|---|---|---|---|---|",
   );
-  out.push("|---|---|---|---|---|---|");
   summaries.forEach((s, i) => {
     out.push(
       `| ${basename(runs[i])} | ${s.pairs} | ${s.wrongful} | ${pct(s.recall)} (${s.caught}/${s.violationLabels}) | ${pct(s.unsureRate)} (${s.unsure}/${s.pairs}) | ${s.pass ? "PASS" : "FAIL"} |`,
@@ -75,28 +77,24 @@ for (const set of SETS) {
   });
   const recalls = summaries.map((s) => s.recall);
   const unsures = summaries.map((s) => s.unsureRate);
-  out.push("");
   out.push(
+    "",
     `- Recall: lowest ${pct(Math.min(...recalls))}, highest ${pct(Math.max(...recalls))}.`,
-  );
-  out.push(
     `- Unsure rate: lowest ${pct(Math.min(...unsures))}, highest ${pct(Math.max(...unsures))}.`,
-  );
-  out.push(
     `- Wrongful deductions: ${summaries.map((s) => s.wrongful).join(", ")} (one per run).`,
   );
 
   const keys = new Set(verdicts.flatMap((m) => [...m.keys()]));
   const changed = [];
-  for (const k of [...keys].sort()) {
+  for (const k of [...keys].sort((a, b) => a.localeCompare(b))) {
     const vs = verdicts.map((m) => m.get(k) ?? "missing");
     if (new Set(vs).size > 1) changed.push(`  - \`${k}\`: ${vs.join(" → ")}`);
   }
   out.push(
     `- Pairs whose verdict changed between runs: **${changed.length}** of ${keys.size}.`,
+    ...changed,
+    "",
   );
-  out.push(...changed);
-  out.push("");
 }
 
 out.push(

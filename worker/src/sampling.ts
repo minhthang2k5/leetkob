@@ -45,6 +45,11 @@ export function passRank(
     .digest('hex');
 }
 
+function byRank(a: { rank: string }, b: { rank: string }): number {
+  if (a.rank === b.rank) return 0;
+  return a.rank < b.rank ? -1 : 1;
+}
+
 /** The k PASS pairs of a lab that the seed ranks first. */
 export function rankedPassSample(
   seed: string,
@@ -56,7 +61,7 @@ export function rankedPassSample(
       id: p.id,
       rank: passRank(seed, labId, p.submissionId, p.constraintId)
     }))
-    .sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+    .sort(byRank);
   return new Set(ranked.slice(0, passSampleSize(passes.length)).map((r) => r.id));
 }
 
