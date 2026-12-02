@@ -445,3 +445,13 @@ Tool: OpenAI Codex. Asked for: kiểm tra lỗi Sonar và sửa/push lại cùng
 Kept: tách hàm theo nhiệm vụ, giữ xử lý tuần tự cho chấm bài, kiểm scope/rate limit/one-shot và audit; cleanup dùng exit code và lỗi an toàn thay vì throw che lỗi gốc. Changed: dùng String.raw cho literal C++/đường dẫn, kiểm byte-identical với source C++ trước sửa. Rejected: tắt rule, thêm NOSONAR, chạy các probe song song để tránh await-loop warning, sửa fixture/expected hoặc bỏ check.
 
 Verified: 61/61 test health/audit/red-team PASS, C++ literals giữ nguyên byte, hash eval data PASS. Sonar/CI cần xác nhận theo head commit mới sau push. Không sửa checker hoặc gọi model thật.
+
+## 2026-12-02 — N1: pull main và đối chiếu plan
+
+Tool: OpenAI Codex. Asked for: pull code main mới nhất, đối chiếu việc còn phải hoàn thành; người dùng cho bỏ red-team vì giảng viên chưa giao target.
+
+Kept: fast-forward main 99b64b9 → 2bdd44c, xác nhận PR #23/#24/#25 đã merge và #22 CLOSED; giữ file phân công untracked. Tạo nhánh codex/pa4-n1-status-review để cập nhật NOTES, không sửa main. Changed: N1-06 hết phụ thuộc commit N2-01; N1-04 source đã sửa, chỉ còn kiểm VM sau cập nhật; bỏ N1-05/target/replay khỏi checklist hiện hành theo người dùng, giữ self-test injection N1-03 vì thuộc guardrail sản phẩm. Phát hiện frontend chỉ gửi decision/note trong khi backend mới bắt evidence cho override violation, ghi bàn giao N0 trước deploy.
+
+Rejected: coi source logger fix/CI PR xanh là VM đã chạy bản mới; bỏ luôn self-test injection khi bỏ peer red-team; kết luận N1-06 xong chỉ vì có một test cap; coi bộ dev offline cũ hoặc marking.env template là nghiệm thu model thật. Không sửa rubric/label, không thay đổi code của thành viên khác, không tự gán cách chia điểm khi bỏ red-team.
+
+Verified: build libs PASS; checker 87/87, health/audit 49/49, held-out host 10/10 PASS. Audit local PASS (488 tracked files/3 asset, logger canary PASS), SHA eval PASS. Own-cases có 11 lời giải/24 cặp và đủ tag. Chưa rebuild Docker main mới vì Docker Engine không chạy; chưa test DB integration, SSH/deploy hay gọi Gemini thật. NOTES.md ghi phần N1 còn thiếu, các blocker N0/N2 và thứ tự tiếp tục; không push/PR trong lượt này.
