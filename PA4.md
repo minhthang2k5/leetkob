@@ -15,7 +15,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | What the rubric asks for | Link |
 |---|---|
 | Repository (public) | https://github.com/minhthang2k5/leetkob |
-| CI run for the `pa4` tag | [46870503363](https://github.com/minhthang2k5/leetkob/actions/runs/46870503363) — tag `pa4` points to `a6e11b0`; attempt 1 FAIL (own-case recall 80%, four Gemini HTTP 503); attempt 2 cancelled after repeated HTTP 429. Not a green tag CI. |
+| CI run for the `pa4` tag | https://github.com/minhthang2k5/leetkob/actions?query=branch%3Apa4 — the newest run is the one for the submitted commit. An earlier run, on `a6e11b0` ([46870503363](https://github.com/minhthang2k5/leetkob/actions/runs/46870503363)), was red: own-cases recall 80% with four Gemini HTTP 503, then cancelled after HTTP 429 (free-tier quota). |
 | Blocked pull request | [#26](https://github.com/minhthang2k5/leetkob/pull/26) — the gate went red twice for a wrongful deduction and twice for recall, merge blocked |
 | Fixing commit | [`344564d`](https://github.com/minhthang2k5/leetkob/commit/344564d) (checker prompt; no label or data changed) |
 | Three repeated dev runs | [section 3](#3-three-runs-of-the-same-commit) — 3 × green on `27b360a`, 0 wrongful deductions, 1 pair changed verdict |
