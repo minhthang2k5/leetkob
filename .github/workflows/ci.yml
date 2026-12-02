@@ -174,10 +174,13 @@ jobs:
     # scripts/eval-gate.sh fails the job instead of running with the model off.
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One run at a time across the repository: parallel runs share the Gemini quota and
-    # would turn 429 responses into unsure verdicts (a red gate that is not the checker's fault).
+    # One run at a time per branch or tag. A single repository-wide group does not work:
+    # GitHub keeps only one pending run per group and cancels the older pending one, so a
+    # second pull request cancelled the first one's gate (PR #29). Runs of different pull
+    # requests may overlap; the checker retries 429 responses, and the free-tier quota covers
+    # a few parallel runs of 50 calls.
     concurrency:
-      group: eval-gate
+      group: eval-gate-${{ github.ref }}
       cancel-in-progress: false
     env:
       # eval.mjs needs Node 22 or later.
