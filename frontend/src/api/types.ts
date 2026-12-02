@@ -199,7 +199,12 @@ export interface Api {
   listSubmissions(labId: string): Promise<Submission[]>;
   getSubmission(submissionId: string): Promise<SubmissionDetail>;
   getReviewQueue(labId: string): Promise<ReviewQueue>;
-  review(verdictId: string, decision: ReviewDecision, note?: string): Promise<Verdict>;
+  review(
+    verdictId: string,
+    decision: ReviewDecision,
+    note?: string,
+    evidence?: EvidenceLine[]
+  ): Promise<Verdict>;
   publish(labId: string): Promise<PublishReceipt>;
   getResults(labId: string): Promise<LabResults>;
 }
