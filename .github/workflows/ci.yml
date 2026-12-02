@@ -4,12 +4,15 @@ name: CI
 # They run in every npm workspace: shared, sandbox, checker, worker, backend.
 # Each is its own job so each shows up as its own required check on `main`.
 # PA#3 adds four jobs: frontend, sandbox, checker and eval-data. Graders read the sandbox
-# job of the run on the `pa3` tag (rubric criterion 2). No job has a model API key.
+# job of the run on the `pa3` tag (rubric criterion 2).
+# PA#4 adds the `eval` job: the only job that gets the model key (GEMINI_API_KEY, a repository
+# secret). It runs the checker with the real model on the dev set and our own cases, inside
+# the job, then scores the predictions with the published eval.mjs.
 on:
   pull_request:
     branches: [main]
   push:
-    tags: [pa2, pa3]
+    tags: [pa2, pa3, pa4]
   workflow_dispatch:
 
 permissions:
@@ -153,10 +156,52 @@ jobs:
     # On a PR a missing copy is a warning; on the pa3 tag it fails the run.
     runs-on: ubuntu-latest
     env:
-      REQUIRE_EVAL_DATA: ${{ startsWith(github.ref, 'refs/tags/pa3') && '1' || '0' }}
+      REQUIRE_EVAL_DATA: ${{ (startsWith(github.ref, 'refs/tags/pa3') || startsWith(github.ref, 'refs/tags/pa4')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: node scripts/check-eval-data.mjs
+
+  # ---------------------------------------------------------------- PA#4
+
+  eval:
+    name: eval
+    # Rubric criterion 1: the eval gates CI. Predictions are made here, by the real model;
+    # no committed predictions file is read. Any exit code other than 0 fails the job, and
+    # this job is a required check on main. A pull request from a fork gets no secret, so
+    # scripts/eval-gate.sh fails the job instead of running with the model off.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One run at a time across the repository: parallel runs share the Gemini quota and
+    # would turn 429 responses into unsure verdicts (a red gate that is not the checker's fault).
+    concurrency:
+      group: eval-gate
+      cancel-in-progress: false
+    env:
+      # eval.mjs needs Node 22 or later.
+      NODE_VERSION: '22'
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CHECKER_PROVIDER: gemini
+      GEMINI_MODEL: gemini-2.5-flash
+      MODEL_OFF: '0'
+      EVAL_OUT_DIR: eval-out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build:libs
+      - run: node scripts/check-eval-data.mjs
+      - run: bash scripts/eval-gate.sh
+      - name: Upload predictions, eval summaries, call log and cost
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: eval-out/
+          if-no-files-found: warn
