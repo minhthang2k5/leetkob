@@ -1,0 +1,21 @@
+{
+  "pairs": 24,
+  "passLabels": 14,
+  "violationLabels": 10,
+  "wrongful": 0,
+  "caught": 9,
+  "recall": 0.9,
+  "unsure": 0,
+  "unsureRate": 0,
+  "missing": 0,
+  "thresholds": {
+    "maxWrongful": 0,
+    "minRecall": 0.9,
+    "maxUnsure": 0.2
+  },
+  "pass": true,
+  "wrongfulPairs": [],
+  "missedPairs": [
+    "graph-shortest-path/s01 C3"
+  ]
+}
