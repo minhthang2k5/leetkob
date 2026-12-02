@@ -1,0 +1,1 @@
+model calls: 50, input tokens: 58204, output tokens: 7238, cost: $0.035556
