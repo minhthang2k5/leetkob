@@ -18,7 +18,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | CI run for the `pa4` tag | TODO: https://github.com/minhthang2k5/leetkob/actions?query=branch%3Apa4 (fill in the run id after tagging) |
 | Blocked pull request | [#26](https://github.com/minhthang2k5/leetkob/pull/26) — the gate went red twice for a wrongful deduction and twice for recall, merge blocked |
 | Fixing commit | [`344564d`](https://github.com/minhthang2k5/leetkob/commit/344564d) (checker prompt; no label or data changed) |
-| Three repeated dev runs | [section 3](#3-three-runs-of-the-same-commit) |
+| Three repeated dev runs | [section 3](#3-three-runs-of-the-same-commit) — 3 × green on `27b360a`, 0 wrongful deductions, 1 pair changed verdict |
 | Cost of one CI run | [section 4](#4-cost) — about **$0.03** |
 | Where we stop it | [section 7](#7-where-we-stop-it) |
 | Model host for the held-out run | **`generativelanguage.googleapis.com:443`** (Gemini API, model `gemini-2.5-flash`) — [section 8](#8-held-out-run) |
@@ -61,19 +61,14 @@ Screenshot of the blocked merge: TODO `docs/pa4/pr26-blocked.png`.
 
 ## 3. Three runs of the same commit
 
-TODO — commit `<sha>`, runs `<id1>`, `<id2>`, `<id3>` (re-runs of the `eval` job). Produced with:
+Commit [`27b360a`](https://github.com/minhthang2k5/leetkob/commit/27b360a) (merge of PR #29, the checker of PR #26), job `eval` run three times: [46837010878](https://github.com/minhthang2k5/leetkob/actions/runs/46837010878), [46838189515](https://github.com/minhthang2k5/leetkob/actions/runs/46838189515), [46839264270](https://github.com/minhthang2k5/leetkob/actions/runs/46839264270). All three green. Artifacts and the full report in [`eval/runs/2026-12-02/`](eval/runs/2026-12-02/) (`node scripts/compare-runs.mjs run1 run2 run3`); every one of the 150 calls has a Gemini request id.
 
-```bash
-gh run download <id> -D runs/run1   # repeat for run2, run3, then flatten each artifact folder
-node scripts/compare-runs.mjs runs/run1 runs/run2 runs/run3
-```
-
-| Set | Wrongful (per run) | Recall lowest–highest | Unsure lowest–highest | Pairs that changed verdict |
+| Set | Wrongful deductions | Recall lowest–highest | Unsure lowest–highest | Pairs that changed verdict |
 |---|---|---|---|---|
-| Dev set (102 pairs) | TODO | TODO | TODO | TODO |
-| Own cases (24 pairs) | TODO | TODO | TODO | TODO |
+| Dev set (102 pairs, 37 violations) | 0, 0, 0 | 97.3% – 100% | 0.0% – 1.0% | **1** of 102: `gcd-euclid/s07 C2` violation → unsure → violation |
+| Own cases (24 pairs, 10 violations) | 0, 0, 0 | 90.0% – 90.0% | 0.0% – 0.0% | **0** of 24 |
 
-`temperature` is 0, but Gemini is not fully deterministic: between the last two runs of PR #26, 1 dev pair (`dynamic-array/s07 C3`) and 1 own pair (`custom-insertion/s08 C2`) changed verdict.
+The model's own variation (`temperature` 0) only ever moved a violation to `unsure`, never a pass to a violation. Our own cases miss the same pair in all three runs, `graph-shortest-path/s01 C3` ("free every buffer"): a heap allocated with `new[]` in a constructor and never freed. It is a stable weakness of the checker, not noise, and it keeps our own-cases recall on the 90% threshold.
 
 ## 4. Cost
 
@@ -83,6 +78,7 @@ Model `gemini-2.5-flash`, $0.30 per million input tokens and $2.50 per million o
 |---|---|---|---|
 | [46829317612](https://github.com/minhthang2k5/leetkob/actions/runs/46829317612) | 51 754 | 6 475 | $0.0317 |
 | [46830461954](https://github.com/minhthang2k5/leetkob/actions/runs/46830461954) | 58 204 | 7 301 | $0.0357 |
+| three runs of `27b360a` | 58 204 each | 6 768 – 7 238 | $0.0344 – $0.0356 |
 
 So **one CI run costs about $0.03** and takes about 7 minutes (a 6.5 s delay between calls keeps the free tier from answering 429). The cost cap per lab is $3 (`CHECKER_LAB_COST_CAP_USD`). With the PA#4 prompt (longer than PA#3's), run 46830461954 averaged 1 164 input and 146 output tokens per call, so one call costs about $0.00071 and one 80-submission lab about **$0.057** (README section 7 has $0.050 with the PA#3 prompt).
 
@@ -132,7 +128,7 @@ curl -i -X POST $BASE/labs/<labId>/publish -H "Authorization: Bearer $TOKEN"
 - A missed violation is paid by the **students who complied**: a classmate keeps marks they did not earn. Nobody appeals it, so it is quiet.
 
 **How do we know it is wrong?**
-- Before a merge: the eval gate on 102 dev pairs and 24 own pairs, real model, thresholds 0 wrongful / recall ≥ 90% / unsure ≤ 20%. On the merged checker: 0 wrongful, recall 100% (dev) and 90% (own), unsure 0%.
+- Before a merge: the eval gate on 102 dev pairs and 24 own pairs, real model, thresholds 0 wrongful / recall ≥ 90% / unsure ≤ 20%. On the merged checker, three runs: 0 wrongful deductions every time, recall 97.3–100% (dev) and 90% (own), unsure at most 1%.
 - Across runs: three runs of the same commit (section 3) show how many verdicts the model changes on its own.
 - In a lab: the TA reviews every `violation`, every `unsure` and 10% of the `pass` verdicts; `unsure` carries its cause (schema, evidence, timeout, cost cap, model). After Publish, appeals.
 
@@ -140,7 +136,7 @@ curl -i -X POST $BASE/labs/<labId>/publish -H "Authorization: Bearer $TOKEN"
 
 **Why the gate sits on Publish, not on every verdict.** Before Publish, fixing a verdict costs nothing: no student has seen it. After Publish, marks are reopened, appeals handled, and the TA loses credibility. So Publish is the one step worth guarding. Reviewing every verdict would mean re-reading 80 submissions × every constraint, the 3–4 hours a week the feature is meant to save; reviewing only the verdicts that can hurt (every deduction and every doubt) plus a sample of the rest keeps the TA's time on what matters.
 
-**What the unsampled passes cost.** About 90% of the PASS verdicts are never read by a person. With the dev-set recall of our gate runs (97.3–100%), a lab of 80 submissions × 2 semantic constraints with about a third of them violating (~53 violations) would leave **0 to 2 violations** passed as `pass`; the sample sees only 10% of them, so most would stay unseen. That cost is unfairness to compliant students, not a wrongful deduction, and it is why recall is a threshold of the gate and why a missed violation found in the sample should become an own case.
+**What the unsampled passes cost.** About 90% of the PASS verdicts are never read by a person. With the dev-set recall of our three runs (97.3–100%), a lab of 80 submissions × 2 semantic constraints with about a third of them violating (~53 violations) would leave **0 to 2 violations** passed as `pass`; the sample sees only 10% of them, so most would stay unseen. That cost is unfairness to compliant students, not a wrongful deduction, and it is why recall is a threshold of the gate and why a missed violation found in the sample should become an own case.
 
 ## 8. Held-out run
 
