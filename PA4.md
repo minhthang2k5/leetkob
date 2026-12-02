@@ -22,12 +22,14 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | Cost of one CI run | [section 4](#4-cost) — about **$0.03** |
 | Where we stop it | [section 7](#7-where-we-stop-it) |
 | Model host for the held-out run | **`generativelanguage.googleapis.com:443`** (Gemini API, model `gemini-2.5-flash`) — [section 8](#8-held-out-run) |
-| Deployment | https://ctt5.japaneast.cloudapp.azure.com (accounts in [`PA3.md`](PA3.md)) |
+| Deployment | https://ctt5.japaneast.cloudapp.azure.com — release `a6e11b00f465` (merge PR #28; accounts in [`PA3.md`](PA3.md)) |
 | Red-team report | TODO: `docs/red-team/<target student ids>.md` |
 | Self-assessment | [`SELF_ASSESSMENT_REPORT.md`](SELF_ASSESSMENT_REPORT.md) |
 | AI log | [`AI-LOG.md`](AI-LOG.md) |
 
 ## 1. The eval gate
+
+Deployment acceptance (N1, 02 Dec 2026, 11:14 UTC / 18:14 UTC+7): PR #28 merged after all CI checks passed, including real eval and Sonar. Deployed source `a6e11b00f465f4ea3a8a7f454a419ed7bc19e22b` has the same tree as tested head `0165fa8`. Database/config backup completed before activation; schema and migrations unchanged, no account/password reset. API acceptance passed 12/12 checks on dedicated lab `c952cecc-2f38-49a0-811e-61a816ff57e1`: pending reviews block Publish, missing TA evidence is rejected, valid source-line evidence is persisted, all reviews resolved, Publish/replay works, student sees only their reviewed score (7/10) and TA evidence, and reviews are locked after Publish. A fresh C++ worker health submission passed 5/5 with zero model calls; key audit passed 10/10. No GUI/Playwright testing was performed, per the user's requested scope. Reports retained privately in `~/leetkob-acceptance/` and local ignored `deploy/reports/n1-02-a6e11b0/`.
 
 Job `eval` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), script [`scripts/eval-gate.sh`](scripts/eval-gate.sh):
 
