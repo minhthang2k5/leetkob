@@ -15,12 +15,12 @@ Cập nhật **02/12/2026**, sau khi pull main tới **2bdd44c** (merge PR #25).
 - Held-out retry 429/5xx, số lượt hữu hạn, backoff có cap và AbortSignal. Adapter maxRetries=0 trong helper để chỉ một retry owner, không nhân request. Summary thêm số physical attempts/retries bên cạnh logical calls.
 - Fake-provider full flow kiểm bài sinh viên cộng đệ quy sau 500/429 rồi thành công; lỗi API dai dẳng thành UNSURE, timeout hủy retry sleep. Mutation bỏ retry làm test đỏ; giữ nguyên source thật và labels.
 - Preflight output mới/ghi được trước gọi model; không resume hay đọc kết quả cũ.
-- Script `upload.ps1` xuất source committed được chọn sang thư mục VM riêng; `vm-check.sh` build, dùng marking.env private ngoài repo, ghi image/source ID, chạy checker rồi Node22 scorer không có key. Syntax PowerShell/Bash đã kiểm, **chưa SSH/chạy script trên VM**.
+- Script `upload.ps1` xuất source committed được chọn sang thư mục VM riêng; `vm-check.sh` build, dùng marking.env private ngoài repo, ghi image/source ID, chạy checker rồi Node22 scorer không có key. Syntax PowerShell/Bash đã kiểm. **Người dùng đã upload source a23b7041d8d4 và chạy prepare trên VM thành công** (output cung cấp trong chat ngày 02/12): build 69.1s, image leetkob-heldout:pa4 tạo thành công, Node22 scorer đã tải, PREPARED. Assistant không SSH/chạy thay user.
 - Không đổi checker/worker/contract/schema/dependency, không deploy ứng dụng. Retry mới chỉ áp dụng lệnh held-out. Không tạo marking.env/key thật.
 
 **Còn thiếu để chốt N1-07:**
 
-1. User upload source rồi prepare trên VM; tạo key grading riêng, điền `~/leetkob-marking/marking.env` trong editor riêng, không gửi key vào chat.
+1. Upload/prepare VM đã xong. Còn tạo/chọn key grading riêng, điền `~/leetkob-marking/marking.env` trong editor riêng, không gửi key vào chat. Chưa có bằng chứng key đã được điền hay live đã chạy.
 2. User chạy `vm-check.sh live` bằng đúng image/marking.env sẽ dùng chấm. Cần run-summary.json, eval-summary.json và image.json, có request ID thật; eval đạt 0 trừ oan, recall ≥90%, unsure ≤20%.
 3. Đo thời gian/quota thật, quy mô phù hợp dưới 30 phút; watchdog 28 phút và timing offline không chứng minh điều này. Proxy mock đã kiểm; chưa có proxy thật của giảng viên nên chưa khẳng định nghiệm thu môi trường đó.
 4. Code mới cần review/merge trước tag pa4, và chạy lại khi checker/CLI thay đổi. Không cần chờ sample/deploy web để kiểm grading; N1-06 vẫn là task riêng, sau thay đổi liên quan cap phải regression CLI.
