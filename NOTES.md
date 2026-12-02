@@ -4,7 +4,19 @@ Cập nhật **02/12/2026**, sau khi pull main tới **2bdd44c** (merge PR #25).
 
 **Phạm vi mới theo người dùng:** bỏ qua red-team giữa các nhóm vì giảng viên chưa đăng/giao target. N1-05, báo cáo target và replay không còn là việc chờ trong checklist này. Không tự sửa rubric gốc hay xóa bộ công cụ đã merge. **N1-03 tự kiểm injection trên sản phẩm của nhóm vẫn giữ**: đó là kiểm guardrail của deployment trong mục 3 rubric, độc lập với tấn công nhóm khác.
 
-## N1-07 — lượt hoàn thiện 02/12: chạy Gemini thật được, ngưỡng eval FAIL
+## N1-07 — runner VM đã chạy lại PASS trên db7138b
+
+**Kết quả mới nhất:** theo yêu cầu “Chạy lại đi”, assistant trực tiếp SSH và chạy đúng Docker runner/marking.env private trên VM, source committed `db7138b42f87` (head PR #28 có CI xanh), không sửa app/DB hoặc cấu hình key. Run `/home/azureuser/leetkob-marking/runs/live-20261202T101952Z-9one9R`: đủ 102 predictions, scorer **PASS**, **0 trừ oan, recall 36/37 = 97.3%, unsure 1/102 = 1.0%**. Thời gian **357170 ms (5 phút 57 giây)**; 39 model calls / 39 provider request IDs, 43 physical attempts / 4 retries, 0 failed calls; application estimated cost **$0.026637** (không phải hóa đơn provider). Có một violation-labelled pair trả UNSURE, không phải PASS; giữ nguyên kết quả, không chạy lặp chọn lượt xanh.
+
+Runner in `LIVE_PROVIDER_EVIDENCE_OK` và `CHECK_OK: live`, exit 0. Image ID `sha256:2ddc4b32ea60516a306d3626f48796931bca21856314d87fe43964ddb9ecb375`, source label `db7138b42f87`; SHA scorer/labels trên VM khớp published. Đã tải đúng 3 file run-summary/eval-summary/image vào `deploy/reports/n1-07-live-20261202T101952Z-9one9R/` (gitignore); không tải key/raw call log. Nghiệm thu runner trên bản này đã đạt. Còn review/merge PR và gắn đúng source khi đóng gói/tag chốt; nếu thay checker/runner cần regression. Không khẳng định đã kiểm bộ held-out bí mật, proxy thật hoặc mọi quy mô/quota từ lượt dev set này.
+
+Các đoạn dưới giữ lịch sử lượt FAIL và kiểm CI trước lần chạy mới; không thay số liệu lịch sử thành PASS.
+
+**Xác minh tiếp theo theo yêu cầu người dùng:** lỗi issue #27 đã được sửa trong PR #26, merge commit `7e5f7d0` (prompt commits `6df82e7`, `7747092`, `344564d`). Không còn chờ một bản sửa checker mới cho hai cặp đã báo. Lý do chính xác là prompt thiếu hướng dẫn phân biệt yêu cầu thuật toán với bộ nhớ/in-place và biến nhận input; không phải cứ tăng độ dài prompt là sửa được.
+
+CI run 46830461954 (head 344564d) và run 46841231124 (PR #28 head db7138b) đều dev 0 wrongful / recall 37/37 / unsure 0/102; own 0 wrongful / recall 9/10 / unsure 0/24. Đã đọc artifact run 46841231124: dev 39/39 Gemini calls OK có provider request ID; own 11/11 OK có ID. Hai cặp báo lỗi đều predict pass ở C2. Published data không đổi trong diff 2bdd44c..7e5f7d0; prompt mới đã có trong main/worker release 27b360a. Issue #27 vẫn OPEN, không có comment trên GitHub tại lúc kiểm; chưa tự đóng/comment.
+
+Đây là bằng chứng sửa checker và CI real-model, không thay lịch sử lượt VM source a23b704 dưới đây thành PASS. Còn nghiệm thu đúng held-out runner/source/image/marking.env trên commit chốt; không tự chạy Gemini mới hoặc SSH trong lượt kiểm này.
 
 N1-07 thực hiện trên nhánh `codex/pa4-n1-heldout-finish`, base main `2bdd44c`; source checker đã có logger fix #22 và guardrails N2. Người dùng sau đó duyệt thực hiện N1-06; nhánh hiện tại `codex/pa4-n1-cost-cap` kế thừa source held-out này.
 
@@ -27,14 +39,14 @@ N1-07 thực hiện trên nhánh `codex/pa4-n1-heldout-finish`, base main `2bdd4
 - Script dừng ở scorer exit 1 và không in CHECK_OK đúng thiết kế. Không phải treo hay lỗi kết nối Gemini. Assistant chỉ ghi nhận output người dùng gửi, không SSH/gọi model; chưa nhận file image.json hoặc đối chiếu raw call log.
 - Theo yêu cầu người dùng, đã tạo [issue #27](https://github.com/minhthang2k5/leetkob/issues/27) bàn giao N2 phân tích 2 trừ oan và sửa checker; xác nhận OPEN. Issue có metrics, source/run path và acceptance, không có key/source dev-set hay raw call log.
 
-**Còn thiếu để chốt N1-07:**
+**Trạng thái đóng gói / giới hạn bằng chứng N1-07:**
 
 1. Upload/prepare và live VM đã chạy. Chưa xác nhận key là key grading riêng; giữ marking.env private, không gửi key vào chat.
-2. Bàn giao kết quả FAIL cho N2: sửa nguyên nhân tổng quát trong checker sau khi phân tích, với case tự viết độc lập và review đúng owner. Không sửa dev set/labels, không đưa id/code dev set vào prompt, hard rule hay checker test. Chạy lại sau bản sửa; cần đạt 0 trừ oan, recall ≥90%, unsure ≤20%, giữ mọi lượt FAIL làm lịch sử.
-3. Lưu run-summary.json, eval-summary.json và image.json để gắn bằng chứng đúng source/image. Đã có timing thật trên dev set; quy mô lớn và proxy thật của giảng viên vẫn chưa đo. Một lượt không có failedCalls không chứng minh quota đủ cho mọi lượt chấm.
+2. Đã chạy lại held-out helper trên db7138b với đúng marking.env VM và đạt ba ngưỡng; không còn chờ N2 sửa hai cặp này. Gắn source/image khi chốt package/tag; giữ mọi lượt FAIL làm lịch sử. Không sửa dev set/labels hoặc đưa id/code vào prompt/rule/test.
+3. Đã lưu run-summary.json, eval-summary.json và image.json như đầu mục. Đã có timing thật trên dev set; quy mô lớn và proxy thật của giảng viên vẫn chưa đo. Một lượt không có failedCalls không chứng minh quota đủ cho mọi lượt chấm.
 4. Code mới cần review/merge trước tag pa4, và chạy lại khi checker/CLI thay đổi. Không cần chờ sample/deploy web để kiểm grading; N1-06 vẫn là task riêng, sau thay đổi liên quan cap phải regression CLI.
 
-Không đánh dấu toàn bộ N1-07 DONE: đã có report live nhưng ngưỡng eval FAIL. Các script và lệnh ở deploy/heldout/README.md; người dùng tự chạy VM theo lựa chọn trong chat.
+N1-07 đã có nghiệm thu runner live PASS trên db7138b. Các script/lệnh ở deploy/heldout/README.md; các lượt trước user tự chạy, lượt mới assistant chạy trực tiếp theo chỉ dẫn mới.
 
 ## Các phần đã có trên main mới
 
@@ -46,13 +58,15 @@ Không đánh dấu toàn bộ N1-07 DONE: đã có report live nhưng ngưỡng
 
 ## Phần N1 còn phải hoàn thành
 
+**Cập nhật lỗi evidence theo yêu cầu người dùng:** đã sửa local frontend để nhận số dòng do TA chọn, lấy nguyên text từ source và gửi `evidence` khi OVERRIDDEN_VIOLATION. API types/HTTP/mock đồng bộ; mock từ chối thiếu/rỗng/sai phạm vi, lưu bằng chứng mới và giữ bằng chứng khi lần review sau không gửi lại. Frontend 40/40 tests PASS, lint exit 0 (2 warning cũ AuthContext), format/typecheck/build PASS; backend review/publish/results/validation 49/49 PASS trên DB riêng leetkob_n1_06_test. Test HTTP trước sửa đỏ đúng lỗi mất evidence. Không dùng Playwright hoặc trình duyệt, không đổi backend/contract/schema/dependency; chưa nghiệm thu UI. Bản sửa chưa lên VM; cần N0 review rồi tích hợp/deploy để chốt N1-02. Đã bật Docker/Postgres local để kiểm API sau khi lần chạy đầu bị chặn vì DB tắt; không chạy test lên DB VM.
+
 | Ưu tiên | Task                              | Trạng thái hiện tại                                                                | Việc cần làm / điều kiện đạt                                                                                                                                                                     |
 | ------- | --------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 2       | **N1-06 — cost cap**              | Acceptance local PASS: checker, worker/PostgreSQL/sandbox thật, API TA và mutation | Đã bổ sung 6 test, không cần đổi production code. Chờ review N2/N0 và tích hợp PR/deploy; báo cáo tại deploy/PA4-COST-CAP.md                                                                     |
 | 3       | **N1-02 — deploy PA4**            | Worker runtime 27b360a148a3 đã xác nhận; health/model/audit/injection PASS         | Cần nghiệm thu review/publish/kết quả SV và đối chiếu sample/frontend evidence trên bản tích hợp cuối; các nhận xét source 2bdd44c phía dưới là lịch sử, không khẳng định bản 27b360 chưa có sửa |
 | 4       | **N1-04 — kiểm key trên bản mới** | VM audit PASS 10/10 ngày 02/12; image worker mới được xác nhận tiếp sau đó         | Đã đạt trong phạm vi audit; chạy lại khi đổi deployment. Không suy ra toàn bộ lịch sử log sạch                                                                                                   |
 | 5       | **N1-03 — tự kiểm injection**     | VM PASS 3/3 A7–A9 ngày 02/12; Accepted 3/3 input và VIOLATION/MODEL mỗi bài        | Đã đạt trên bản đang chạy, có request ID Gemini thật từng bài; chạy lại khi thay checker/worker hoặc chốt commit nộp                                                                             |
-| 1       | **N1-07 — chốt held-out**         | Live VM hoàn tất 5 phút 38 giây; artifact/API đạt, eval FAIL vì 2 trừ oan          | N2 phân tích/sửa checker, sau đó chạy lại; lưu summary/image và giữ lượt FAIL. Xem báo cáo đầu file                                                                                              |
+| 1       | **N1-07 — chốt held-out**         | Runner VM PASS trên db7138b: 0 trừ oan, recall 97.3%, unsure 1.0%, 5m57s           | Đã đạt trên bản này; review/merge, gắn source/image khi đóng gói/tag và regression nếu đổi checker/runner. Giữ lượt FAIL cũ và report mới                                                        |
 | Duy trì | **N1-01 — vận hành**              | VM health model PASS ngày 02/12: HTTPS, ba role, C++ 5/5, Gemini thật              | Kiểm sáng/tối và sau deploy; một lượt PASS không đảm bảo deployment luôn sống                                                                                                                    |
 
 ### N1-06 — acceptance local đã đạt (02/12)
