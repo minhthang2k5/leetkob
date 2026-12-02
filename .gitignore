@@ -75,3 +75,11 @@ Desktop.ini
 # Local Claude Code skills and their lock file (tooling on one machine, not part of the project)
 .claude/
 skills-lock.json
+
+# PA4 private operator config, credentials, one-shot state and unreviewed observations
+/docs/red-team/private/
+/deploy/reports/
+
+# Lecturer credential file and held-out outputs (never submit credentials in git/zip)
+marking.env
+/heldout-output/

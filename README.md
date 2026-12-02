@@ -69,61 +69,74 @@ leetkob/
 
 Per project rules and rubric requirements, each quality gate is triggered via a single, non-interactive command from the repo root (it runs in every npm workspace: `shared`, `sandbox`, `checker`, `worker`, `backend`):
 
-| Check | Command | Description |
-|---|---|---|
-| Linting | `npm run lint` | Runs `eslint src tests --ext .ts` without hanging. |
-| Formatting | `npm run format:check` | Verifies style compliance with `prettier --check`. |
-| Type Checking | `npm run typecheck` | Validates strict static typing with `tsc --noEmit`. |
-| Contract Testing | `npm test` | Executes all contract tests via `vitest run` (exit code 0/1). |
+| Check            | Command                | Description                                                   |
+| ---------------- | ---------------------- | ------------------------------------------------------------- |
+| Linting          | `npm run lint`         | Runs `eslint src tests --ext .ts` without hanging.            |
+| Formatting       | `npm run format:check` | Verifies style compliance with `prettier --check`.            |
+| Type Checking    | `npm run typecheck`    | Validates strict static typing with `tsc --noEmit`.           |
+| Contract Testing | `npm test`             | Executes all contract tests via `vitest run` (exit code 0/1). |
 
 ---
 
 ## 4. Getting Started (Local Setup)
 
 ### Prerequisites
+
 - Node.js v20+ LTS
 - Docker & Docker Compose (or managed cloud PostgreSQL)
 - Git
 
 ### Step 1: Clone the repository
+
 ```bash
 git clone https://github.com/minhthang2k5/leetkob.git
 cd leetkob
 ```
 
 ### Step 2: Install dependencies
+
 One lockfile at the repo root installs every workspace. The later steps run inside `backend/`.
+
 ```bash
 npm ci
 cd backend
 ```
 
 ### Step 3: Setup environment variables
+
 `.env.example` lists every variable and holds no values. Create your local `.env` (it fills in the local development defaults and never overwrites an existing `.env`):
+
 ```bash
 npm run init:env
 ```
 
 ### Step 4: Start PostgreSQL with Docker Compose
+
 ```bash
 docker compose up -d
 ```
+
 Verify the container is healthy:
+
 ```bash
 docker compose ps
 ```
 
 ### Step 5: Run Prisma Migrations and Seed Database
+
 ```bash
 npm run db:migrate        # applies prisma/migrations to the dev database
 npx prisma db seed        # optional: sample data in the dev database
 ```
 
 ### Step 6: Start the Development Server
+
 ```bash
 npm run dev
 ```
+
 The server will start at `http://localhost:3000`. Test the health check endpoint:
+
 ```bash
 curl http://localhost:3000/health
 ```
@@ -145,6 +158,7 @@ npm test
 If your Docker volume was created before `leetkob_test` existed, create it once: `docker compose exec postgres psql -U postgres -c "CREATE DATABASE leetkob_test;"`.
 
 Expected result:
+
 ```text
 Test Files  1 passed (1)
      Tests  20 passed (20)
@@ -155,6 +169,7 @@ Test Files  1 passed (1)
 ## 6. Postman Collection
 
 A complete Postman test suite is provided under `backend/postman/`:
+
 1. Open Postman -> Click Import.
 2. Select `backend/postman/LeeTKOB_PA2_Publish.postman_collection.json`.
 3. Select `backend/postman/LeeTKOB_Local.postman_environment.json`.
@@ -195,5 +210,16 @@ The commands with Docker and the model on are in `PA3.md` and `checker/README.md
 ---
 
 ## 8. Handover Reference
+
+### PA4 held-out (N1-07)
+
+Build bằng `docker build -f deploy/heldout/Dockerfile -t leetkob-heldout:pa4 .`. Chuẩn bị file key riêng ngoài thư mục ZIP, `/absolute/private/marking.env`, và output rỗng, UID 1000 ghi được. Một lệnh nhận bộ dữ liệu của người chấm:
+
+```bash
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --tmpfs /tmp:rw,nosuid,nodev,size=64m --env-file /absolute/private/marking.env --mount type=bind,src=/absolute/held-out,dst=/data,readonly --mount type=bind,src=/absolute/output,dst=/out leetkob-heldout:pa4 /data --out /out/predictions.jsonl --calls-out /out/calls.jsonl
+```
+
+Model host: `generativelanguage.googleapis.com:443`; hỗ trợ `HTTPS_PROXY` HTTP(S) CONNECT. Không commit/nén `marking.env`; nộp riêng cạnh ZIP. Đầu ra và nghiệm thu: [hướng dẫn N1-07](deploy/heldout/README.md). Phần đã kiểm và việc chờ tích hợp được ghi trong [NOTES.md](NOTES.md); chưa khẳng định nghiệm thu Gemini thật.
+
 - API Contract Specification: Refer to `docs/contract/publish.md`.
 - Handover Details & Deliberate Break Recipe for N1: Refer to `backend/HANDOVER.md`.

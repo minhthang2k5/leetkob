@@ -16,6 +16,7 @@ COPY checker/ checker/
 COPY worker/ worker/
 COPY backend/ backend/
 COPY deploy/smoke.mjs deploy/restart-check.mjs deploy/verification-client.mjs deploy/
+COPY deploy/pa4-health.mjs deploy/pa4-health-core.mjs deploy/
 RUN npm run prisma:generate -w backend && npm run build:libs \
     && npm run build -w backend && npm run build -w @leetkob/worker \
     && node node_modules/typescript/bin/tsc --target ES2022 --module commonjs \

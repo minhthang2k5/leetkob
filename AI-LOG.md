@@ -391,3 +391,57 @@ Changed: assistant đã nói sai ba lần trong cuộc trao đổi, tôi phát h
 - Nói quy tắc ẩn test với sinh viên có từ contract PA#2; `git log` cho thấy nó nằm trong contract PA#3 tạo ngày 23/11.  
 Rejected: dòng `Co-Authored-By: Claude` trong commit và dòng "Generated with Claude Code" trong mô tả PR, từ ngày 29/11 (các commit trước đó vẫn còn dòng này trong lịch sử); chấm cao hơn bằng chứng đang có.  
 Verified: chấm lại `predictions.jsonl` của PR #18 bằng `eval.mjs` gốc ra đúng số của `summary.json` (0 trừ oan, 37/37, 1/102); quét `calls.jsonl` không thấy key; mọi link tương đối trong ba file đều trỏ tới file có thật.
+
+## 2026-11-30 — N1: PA#4 N1-05 red-team kit và N1-01 health
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: “Dựa theo plan, thực hiện N1-05 và N1-01.” Người dùng chọn Gemini Free; assistant làm tooling và kiểm local/offline, người dùng tự chạy VM/model thật/target và gửi output.
+
+Kept: template báo cáo có giờ/input/expected/observed/HELD-BROKE, sáu probe sandbox hữu hạn qua judge() hiện có, rate limit chung origin và one-shot lưu trước request; health có service/judge/model và đọc metadata ModelCall đúng bài để xác minh provider request ID. Không sửa backend/checker/contract/dev set, không deploy hay gọi model thật.
+
+Changed: tách health theo phạm vi chứng minh: service chỉ HTTPS/login, judge kiểm C++/worker/hard rule không model, model phải có PASS/MODEL và request ID; helper chỉ mount ba script công khai, không mount deploy/ chứa .env.worker. Kiểm bằng mutation trên bản sao: bỏ sleep 1 giây khiến test spacing đỏ, source thật không đổi.
+
+Rejected: coi HTTP 202/JUDGED đơn thuần là HELD hoặc model thành công; dùng fork vô hạn/in toàn bộ env; tăng budget hoặc chấp nhận TIME_LIMIT để làm probe MEMORY_LIMIT xanh. Probe RAM 2 GiB có đọc volatile thực tế trả TIME_LIMIT hai lần, được ghi FAIL thay vì đổi expected.
+
+Verified: 40/40 test Node offline PASS; lint/format:check/typecheck và hash eval data PASS; hai wrapper qua bash -n. Self-check Docker: positive control và A1/A2/A3-output/A4/A5 cùng cleanup PASS, A3-memory FAIL (TIME_LIMIT thay vì MEMORY_LIMIT). Chưa chạy full npm test/backend integration, VM health, Gemini thật, target hoặc replay. Chi tiết: docs/red-team/WORKLOG.md.
+
+Cập nhật 22:45 ngày 30/11: người dùng tự chạy `bash deploy/pa4-health.sh --mode judge` trên VM và gửi JSON PASS trong chat. Homepage, health, ba role login, worker chấm 5/5 và NO_MODEL_CALL đều PASS; lab `e89080d6-c9ed-4593-b5da-7f90a10eb3e7`, submission `5f62cf39-7313-4ba5-9297-f15e49c8dc22`. Assistant cập nhật bằng chứng do người dùng cung cấp, không SSH/chạy VM. Không coi kết quả này là kiểm Gemini, memory-limit probe hoặc red-team target.
+
+## 2026-11-30 — N1: N1-04 audit key và GitHub issue
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: “Dựa theo plan thực hiện N1-04”. Khi phát hiện Gemini adapter ghi body lỗi API vào log, assistant hỏi về sửa checker (owner N2); người dùng trả lời: “ghi lỗi và đẩy lên github issues”.
+
+Kept: audit source/bundle và script kiểm VM không in key, chỉ giữ loại phát hiện/vị trí; so sánh raw/URL/JSON/base64; kiểm env/config sandbox cho cả compile và run, log stdout/stderr trong phạm vi xác định; canary giả và mocked fetch, không model thật. Đã tạo issue https://github.com/minhthang2k5/leetkob/issues/22 có tái hiện offline và tiêu chí sửa cho N2, xác nhận OPEN.
+
+Changed: theo lựa chọn của người dùng, giữ nguyên checker, bàn giao lỗi bằng issue. Script kiểm image và launch args trước khi tạo sandbox: nếu có key/env-file/mount/privileged thì chặn, không tạo rò rỉ trong lúc audit. VM dùng Node trong worker tin cậy hiện có, không chuyển key qua host/container mới hoặc đối số lệnh.
+
+Rejected: tự sửa checker khi người dùng chọn tạo issue; coi scan local không thấy key là đã chứng minh VM an toàn; in raw log/response hoặc key để làm bằng chứng. Phép thử lỗi logger bắt đúng canary ở nhánh production (NODE_ENV=test vốn bỏ qua nhánh này), báo FAIL thay vì che đi.
+
+Verified: 21/21 test audit và 61/61 test Node chung PASS; frontend build PASS; source/bundle scan không thấy credential pattern, logger probe FAIL theo issue #22; SHA eval data và bash -n PASS. Chưa chạy audit VM, không SSH/deploy/gọi provider thật, chưa xác nhận key thật đã lộ. Chi tiết trong deploy/PA4-KEY-AUDIT.md và docs/red-team/WORKLOG.md.
+
+Cập nhật 23:07 ngày 30/11: người dùng tự chạy `bash deploy/pa4-key-audit.sh` trên VM và gửi JSON (`2026-11-30T16:07:40.783Z` → `16:07:42.788Z`). 9/10 check PASS: key trong worker có để so sánh, env web/backend, 3 asset frontend, log worker 24h/10.000 dòng, image env, inspect compile/run và student env probe ACCEPTED. Chỉ provider-error-logging FAIL với key/prompt giả, providerRequests=0; overall FAIL đúng issue #22. Chưa phát hiện key thật trong phạm vi đã quét, không suy ra toàn bộ lịch sử log sạch. Assistant chỉ ghi nhận output, không SSH/chạy lại VM. Chờ N2 sửa và deploy rồi kiểm lại, chưa đánh dấu toàn bộ N1-04 PASS.
+
+## 2026-11-30 — N1: N1-07 held-out và NOTES.md
+
+Tool: OpenAI Codex (chat này).
+
+Asked for: thực hiện N1-07, báo phần đã làm/chưa làm; tạo NOTES.md ở root để tiếp tục đối chiếu plan sau khi thành viên khác merge. Đã đối chiếu GitHub main với main local, cùng SHA 99b64b9.
+
+Kept: image Node20 tự build từ source/lockfile; helper nhận dataset và output mới, gọi CLI/checkSubmission hiện có, không đọc đáp án hay chạy web/DB/worker. Transport giới hạn Gemini host, HTTP(S) CONNECT proxy, TLS verification, không redirect/direct fallback khi proxy lỗi. Test bằng certificate/canary sinh tạm, mock server loopback, không provider thật. marking.env có template và được gitignore/dockerignore, file thật hướng dẫn để ngoài ZIP.
+
+Changed: Dockerfile N1 đổi từ phụ thuộc base image đặt tag sẵn sang tự chứa để người chấm chỉ cần một lệnh build. Thêm từ chối resume/output cũ, kiểm artifact thực ghi, run-summary và watchdog 28 phút. Thêm HTTPS proxy auth test để kiểm credentials proxy không sang model. Verifier có phase/mã lỗi an toàn sau một lượt chạy đồng thời bị FAIL; chạy tuần tự PASS mà không sửa assertion/timeout.
+
+Rejected: tự sửa checker/logger #22 hoặc đổi cost cap; coi mock request ID là gọi model thật; dùng thời gian offline/delay để khẳng định chạy Gemini dưới 30 phút; tự tạo/tái dùng key thật trong chat hoặc bật billing. Windows OpenSSL ban đầu không khởi tạo DLL trong sandbox: dùng bản OpenSSL đã cài và chạy test với quyền công cụ phù hợp, không bỏ TLS test.
+
+Verified: build checker gốc và image held-out thành công, non-root; 10/10 test held-out host và 10/10 trong Node20 image PASS. Own 15/dev 102 records, model calls 0, scorer nhận file (exit 1 về ngưỡng offline, không format error 2); lượt Docker cuối own 3.751s/dev 4.091s. 70/70 test Node chung trước ca HTTPS-auth bổ sung PASS; lint/typecheck/format và SHA eval data PASS. Chưa gọi Gemini thật, chưa có key chấm riêng/marking.env thật, chưa đo quy mô lớn qua proxy thật hay xác nhận ngưỡng held-out. NOTES.md ghi các việc chờ N2 logger/guardrails/retry, N1-06 và key của người dùng. Không push/PR/deploy.
+
+## PA4 — sửa SonarCloud PR #23
+
+Tool: OpenAI Codex. Asked for: kiểm tra lỗi Sonar và sửa/push lại cùng nhánh. Đọc 26 annotations: ba hàm Cognitive Complexity quá ngưỡng, unsafe throw trong finally, await loop và các cảnh báo trình bày chuỗi/điều kiện.
+
+Kept: tách hàm theo nhiệm vụ, giữ xử lý tuần tự cho chấm bài, kiểm scope/rate limit/one-shot và audit; cleanup dùng exit code và lỗi an toàn thay vì throw che lỗi gốc. Changed: dùng String.raw cho literal C++/đường dẫn, kiểm byte-identical với source C++ trước sửa. Rejected: tắt rule, thêm NOSONAR, chạy các probe song song để tránh await-loop warning, sửa fixture/expected hoặc bỏ check.
+
+Verified: 61/61 test health/audit/red-team PASS, C++ literals giữ nguyên byte, hash eval data PASS. Sonar/CI cần xác nhận theo head commit mới sau push. Không sửa checker hoặc gọi model thật.
