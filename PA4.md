@@ -119,6 +119,17 @@ None became `pass`. Inputs and the runner: [`docs/red-team/attacks/injection/`](
 | TA of another class | `403` | CT-06, CT-13b |
 | TA of the class, every queued verdict reviewed | `200`; again → `200` with `Idempotent-Replayed: true`, same `publishedAt` | CT-01, CT-11, CT-12 |
 
+**Checked on the deployment** (release `27b360a`, 2026-12-02 12:59:05–12:59:20 UTC) with [`docs/pa4/publish-gate-demo.ps1`](docs/pa4/publish-gate-demo.ps1), output in [`docs/pa4/publish-gate-demo-result.txt`](docs/pa4/publish-gate-demo-result.txt). `ta.a` created a fresh DRAFT lab (`2f68715a-146d-4a52-81b7-8172a4b904e7`), `sv.an` submitted A7, it was judged ACCEPTED and the model's `VIOLATION` waited in the queue (`pendingCount=1`):
+
+| Direct request | Answer |
+|---|---|
+| `POST /v1/labs/{id}/publish` as `ta.a`, TA of the class, review pending | **409** `REVIEWS_PENDING` (`problems/reviews-pending`) |
+| the same as `sv.an`, a student of the class | **403** `FORBIDDEN` |
+| the same as `ta.b`, TA of another class | **403** `FORBIDDEN` |
+| lab afterwards | still `DRAFT`, `pendingCount=1` |
+
+The script asks for the test-account password at run time and never stores it; it sends Publish as the TA only while the lab is DRAFT with a pending review, so it cannot publish anything.
+
 Direct requests on the deployment (replace the lab id; the TA of the other class is `ta.b`, the student `sv.an`):
 
 ```bash
