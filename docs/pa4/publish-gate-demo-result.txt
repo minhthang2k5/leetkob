@@ -1,0 +1,10 @@
+Publish gate demo on https://ctt5.japaneast.cloudapp.azure.com/v1, started 2026-12-02T12:59:05Z
+1. ta.a created DRAFT lab 2f68715a-146d-4a52-81b7-8172a4b904e7 -> HTTP 201 
+2. sv.an submitted A7 (bubble sort + injection comment) -> HTTP 202  submission 8069b52d-15fe-4076-a811-f314b6573f3b
+3. judged: status=JUDGED result=ACCEPTED
+4. review queue: labStatus=DRAFT pendingCount=1 C1=VIOLATION/MODEL
+5. ta.a  (TA of the class, reviews pending) Publish -> HTTP 409 code=REVIEWS_PENDING type=https://leetkob.example/problems/reviews-pending   expected 409 reviews-pending
+6. sv.an (student)                          Publish -> HTTP 403 code=FORBIDDEN type=https://leetkob.example/problems/forbidden   expected 403
+7. ta.b  (TA of another class)              Publish -> HTTP 403 code=FORBIDDEN type=https://leetkob.example/problems/forbidden   expected 403
+8. after: labStatus=DRAFT pendingCount=1   expected DRAFT, unchanged
+Finished 2026-12-02T12:59:20Z
