@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import type { CheckInput, CheckResult, JudgeOutcome } from '@leetkob/shared';
-import { isSampledPass } from './sampling';
+import { selectPassSample } from './sampling';
 
 export const MAX_ATTEMPTS = 3;
 export const LEASE_MS = 120000;
@@ -119,11 +119,12 @@ export class SubmissionStore {
   ): Promise<boolean> {
     return this.db.$transaction(async (tx) => {
       // Take the row lock before changing any child rows. Stale attempts write nothing.
-      const rows = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM submissions WHERE id = ${lease.submissionId} AND attempts = ${lease.attempt}
+      const rows = await tx.$queryRaw<{ id: string; labId: string }[]>`
+        SELECT id, "labId" FROM submissions WHERE id = ${lease.submissionId} AND attempts = ${lease.attempt}
           AND status = 'RUNNING' AND "lockedAt" >= clock_timestamp() - interval '2 minutes'
         FOR UPDATE`;
       if (!rows.length) return false;
+      const labId = rows[0].labId;
       for (const verdict of checks.verdicts) {
         const key = {
           submissionId: lease.submissionId,
@@ -134,9 +135,8 @@ export class SubmissionStore {
           source: verdict.source,
           evidence: verdict.evidence as unknown as Prisma.InputJsonValue,
           reason: verdict.reason,
-          isSampled:
-            verdict.verdict === 'PASS' &&
-            isSampledPass(seed, lease.submissionId, verdict.constraintId)
+          // The lab-wide PASS sample is redrawn below, after every verdict is written.
+          isSampled: false
         };
         await tx.constraintVerdict.upsert({
           where: { submissionId_constraintId: key },
@@ -150,6 +150,7 @@ export class SubmissionStore {
           data: automatic
         });
       }
+      await refreshPassSample(tx, labId, seed);
       for (const call of checks.calls) {
         // Provider ids identify a response already recorded, not an instruction to call again.
         const recorded = call.requestId
@@ -192,5 +193,42 @@ export class SubmissionStore {
       }
     });
     return result.count === 1;
+  }
+}
+
+/**
+ * Redraw the PASS audit sample of a lab (src/sampling.ts): ceil(10%) of its PASS verdicts,
+ * ranked by the server seed. Runs inside the transaction that writes a submission's verdicts,
+ * with the lab row locked, so two workers finishing submissions of the same lab cannot draw
+ * from different snapshots. Reviewed sampled verdicts are never unsampled.
+ */
+export async function refreshPassSample(
+  tx: Prisma.TransactionClient,
+  labId: string,
+  seed: string
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM labs WHERE id = ${labId} FOR UPDATE`;
+  const passes = await tx.constraintVerdict.findMany({
+    where: { verdict: 'PASS', submission: { labId } },
+    select: {
+      id: true,
+      submissionId: true,
+      constraintId: true,
+      isSampled: true,
+      isReviewed: true
+    }
+  });
+  const { add, remove } = selectPassSample(seed, labId, passes);
+  if (add.length) {
+    await tx.constraintVerdict.updateMany({
+      where: { id: { in: add }, verdict: 'PASS' },
+      data: { isSampled: true }
+    });
+  }
+  if (remove.length) {
+    await tx.constraintVerdict.updateMany({
+      where: { id: { in: remove }, isReviewed: false },
+      data: { isSampled: false }
+    });
   }
 }

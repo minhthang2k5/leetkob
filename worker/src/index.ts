@@ -7,7 +7,8 @@ export { SubmissionStore, LEASE_MS, MAX_ATTEMPTS } from './store';
 export type { Lease, ClaimedJob } from './store';
 export { createWorker } from './runner';
 export type { WorkerOptions, WorkResult } from './runner';
-export { isSampledPass } from './sampling';
+export { passSampleSize, selectPassSample, rankedPassSample } from './sampling';
+export { refreshPassSample } from './store';
 
 /** What the worker calls. Tests pass fakes; production passes the real packages. */
 export interface WorkerDeps {
