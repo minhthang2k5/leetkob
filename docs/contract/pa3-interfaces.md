@@ -202,7 +202,14 @@ Rules:
    the claimed `attempts` value; an old attempt cannot overwrite a new owner.
 4. The submit endpoint only inserts a `QUEUED` row and returns `202`. **No judging inside the request handler.**
 5. Judged exactly once: `ConstraintVerdict` has `@@unique([submissionId, constraintId])` and the worker upserts.
-6. The worker samples 10% of `PASS` verdicts as `isSampled`, deterministically from a seed, so a re-run gives the same sample.
+6. The worker samples the `PASS` verdicts of each lab as `isSampled`: exactly `ceil(10% × P)` of the lab's
+   `P` PASS verdicts, at least one when `P ≥ 1` (FAQ-10). The draw ranks every PASS pair by
+   SHA-256 of (seed, lab, submission, constraint) and takes the `k` smallest, so it is random to students
+   (the seed is a server secret, `WORKER_SAMPLE_SEED`), reproducible with a fixed seed, and never "the first
+   ones" to arrive. Each time a submission's verdicts are written, the worker redraws the sample of the whole
+   lab in the same transaction, with the lab row locked; once the last submission is judged, the sample is the
+   `k` top-ranked PASS pairs of the lab. A sampled PASS the TA already reviewed stays sampled; an unreviewed
+   one the ranking no longer selects leaves the sample.
 7. The worker calls `checkSubmission()` only when `judge()` returned `ACCEPTED`.
 8. The worker passes `labSpentUsd` and `labCapUsd` in `CheckOptions`, never a lab or student identity.
    Healthy attempts of one lab are processed serially so the next checker sees committed call costs;
