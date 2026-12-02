@@ -76,6 +76,8 @@ try {
     `type=bind,src=${certDirectory},dst=/fixtures,readonly`,
     "--mount",
     `type=bind,src=${join(root, "deploy/heldout/heldout.test.mjs")},dst=/app/deploy/heldout/heldout.test.mjs,readonly`,
+    "--mount",
+    `type=bind,src=${join(root, "deploy/heldout/retry.test.mjs")},dst=/app/deploy/heldout/retry.test.mjs,readonly`,
     "--env",
     "TEST_TLS_FIXTURE_DIR=/fixtures",
     "--entrypoint",
@@ -83,6 +85,7 @@ try {
     "leetkob-heldout:pa4",
     "--test",
     "deploy/heldout/heldout.test.mjs",
+    "deploy/heldout/retry.test.mjs",
   ]);
   if (!/fail 0/.test(nodeTests)) throw new Error("CONTAINER_TESTS_FAILED");
   const containerTests = Number(nodeTests.match(/[#ℹ] tests (\d+)/)?.[1]);

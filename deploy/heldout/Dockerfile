@@ -20,6 +20,6 @@ COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
 COPY --from=builder /app/checker/package.json ./checker/package.json
 COPY --from=builder /app/checker/dist ./checker/dist
-COPY --chown=node:node deploy/heldout/fetch.mjs deploy/heldout/run.mjs /app/deploy/heldout/
+COPY --chown=node:node deploy/heldout/fetch.mjs deploy/heldout/retry.mjs deploy/heldout/run.mjs /app/deploy/heldout/
 USER node
 ENTRYPOINT ["node", "deploy/heldout/run.mjs"]

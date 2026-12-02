@@ -455,3 +455,13 @@ Kept: fast-forward main 99b64b9 → 2bdd44c, xác nhận PR #23/#24/#25 đã mer
 Rejected: coi source logger fix/CI PR xanh là VM đã chạy bản mới; bỏ luôn self-test injection khi bỏ peer red-team; kết luận N1-06 xong chỉ vì có một test cap; coi bộ dev offline cũ hoặc marking.env template là nghiệm thu model thật. Không sửa rubric/label, không thay đổi code của thành viên khác, không tự gán cách chia điểm khi bỏ red-team.
 
 Verified: build libs PASS; checker 87/87, health/audit 49/49, held-out host 10/10 PASS. Audit local PASS (488 tracked files/3 asset, logger canary PASS), SHA eval PASS. Own-cases có 11 lời giải/24 cặp và đủ tag. Chưa rebuild Docker main mới vì Docker Engine không chạy; chưa test DB integration, SSH/deploy hay gọi Gemini thật. NOTES.md ghi phần N1 còn thiếu, các blocker N0/N2 và thứ tự tiếp tục; không push/PR trong lượt này.
+
+## 2026-12-02 — N1: hoàn thiện kỹ thuật N1-07, chuẩn bị nghiệm thu VM
+
+Tool: OpenAI Codex. Asked for: ưu tiên thực hiện N1-07, báo cáo rõ. Khi hỏi nơi nghiệm thu, người dùng hỏi nơi nào chuẩn; assistant giải thích chuẩn là đúng Docker/CLI/marking.env, chọn VM cho user tự chạy như các bước trước. Không xin/gửi key trong chat và không tự gọi provider thật.
+
+Kept: source checker mới từ main 2bdd44c; image/CLI grader độc lập web/DB/worker. Thêm retry 429/5xx có giới hạn và abortable backoff cho held-out trong deploy/, dùng maxRetries=0 ở adapter được inject để tránh retry kép; thêm preflight quyền ghi và physical attempt/retry metrics. Changed: không còn phải chờ N2 sửa retry cho lượt grading này; worker/checker source giữ nguyên. Chuẩn bị upload source committed chọn lọc và script VM với key private ngoài repo/ZIP, Node22 scorer không được cấp key, lưu source/image ID và output mới.
+
+Rejected: gọi mock request ID là model thật; dùng key worker cũ hoặc tự đọc .env để chạy model; báo N1-07 DONE trước khi có report live; nới expected/timeout hoặc đổi labels. Mutation bỏ retry khiến test đỏ, bản source thật không đổi. Source export dùng umask 022 cho public files để tránh lỗi USER node đọc package.json, còn thư mục/key private giữ 700/600.
+
+Verified: 18/18 host tests và 18/18 Docker Node20 tests PASS; model off own 24/dev 102 records được scorer chấp nhận (exit 1 về ngưỡng offline, không phải format error 2), provider calls 0. Bash/PowerShell syntax PASS, eval SHA PASS. Chưa SSH/upload/chạy script VM thật, chưa có marking.env/key chấm thật, chưa đo real-model accuracy/quota/runtime dưới 30 phút. NOTES ghi rõ phần đã làm và checklist nhận report của user; không push/PR/deploy ứng dụng.
