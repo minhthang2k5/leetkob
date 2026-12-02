@@ -59,7 +59,7 @@ Job `eval` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), script [`s
 
 The second row is worth keeping: a fix for wrongful deductions that over-corrected and lost recall was caught by the same gate, on our own cases.
 
-Screenshot of the blocked merge: TODO `docs/pa4/pr26-blocked.png`.
+The merge was blocked by the `main` ruleset, where `eval` is a required status check: the three red runs above are the required check of PR #26, and the PR could only be merged after run 46830461954 went green.
 
 ## 3. Three runs of the same commit
 

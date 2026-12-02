@@ -211,6 +211,28 @@ The commands with Docker and the model on are in `PA3.md` and `checker/README.md
 
 ## 8. Handover Reference
 
+### PA4 checks and guardrail tests (what the graders run)
+
+From the repository root, Node 22 (the published `eval.mjs` needs it). No step below needs a model key or the network after `npm ci`:
+
+```bash
+npm ci
+npm run build:libs
+node scripts/check-eval-data.mjs                 # dev set byte-identical to the published one
+npm test -w @leetkob/checker                     # checker: hard rules and the five guardrails, fake model
+npx vitest run --root checker tests/guardrail-schema.spec.ts tests/guardrail-evidence.spec.ts   tests/guardrail-timeout.spec.ts tests/guardrail-cost-cap.spec.ts tests/guardrail-no-deduction.spec.ts
+npm run lint && npm run format:check && npm run typecheck
+```
+
+Backend and worker tests need PostgreSQL (`docker compose up -d` in `backend/`, then `npm run db:test:setup -w backend` with `TEST_DATABASE_URL` ending in `_test`):
+
+```bash
+npm test -w backend                              # publish refused: CT-05/06/08/08b/09/13/13b
+npx vitest run --root worker tests/sampling.spec.ts tests/queue.integration.spec.ts   # ceil(10%) PASS sample
+```
+
+The eval gate itself (CI job `eval`, needs `GEMINI_API_KEY`): `bash scripts/eval-gate.sh`. Model: `gemini-2.5-flash`, host `generativelanguage.googleapis.com:443`. Details, runs and costs: [`PA4.md`](PA4.md).
+
 ### PA4 held-out (N1-07)
 
 Build bằng `docker build -f deploy/heldout/Dockerfile -t leetkob-heldout:pa4 .`. Chuẩn bị file key riêng ngoài thư mục ZIP, `/absolute/private/marking.env`, và output rỗng, UID 1000 ghi được. Một lệnh nhận bộ dữ liệu của người chấm:
