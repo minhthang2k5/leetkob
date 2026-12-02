@@ -14,11 +14,11 @@ mkdir -p "$OUT_DIR"
 # off and the gate would say nothing about a checker change, so the job fails instead of
 # passing quietly. A maintainer reads the fork's code and pushes it to a branch of this
 # repository to run the gate.
-if [ -z "${GEMINI_API_KEY:-}" ]; then
+if [[ -z "${GEMINI_API_KEY:-}" ]]; then
   echo "::error::GEMINI_API_KEY is not available (pull request from a fork, or the secret is missing). The eval gate needs the real model."
   exit 1
 fi
-if [ "${MODEL_OFF:-0}" = "1" ]; then
+if [[ "${MODEL_OFF:-0}" == "1" ]]; then
   echo "::error::MODEL_OFF=1: the eval gate must run with the model on."
   exit 1
 fi

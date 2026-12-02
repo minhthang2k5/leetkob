@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import type { CheckResult, JudgeOutcome } from '@leetkob/shared';
-import { createWorker, SubmissionStore, isSampledPass } from '../src';
+import { createWorker, SubmissionStore, rankedPassSample } from '../src';
 import {
   accepted,
   deferred,
@@ -176,10 +176,32 @@ describe('worker orchestration and persistence', () => {
     expect(saved.judgedAt).toBeInstanceOf(Date);
     expect(saved.verdicts).toHaveLength(1);
     expect(saved.modelCalls).toHaveLength(1);
-    expect(saved.verdicts[0].isSampled).toBe(
-      isSampledPass(options.seed, row.id, fixture.lab.constraints[0].id)
-    );
+    // The only PASS of the lab: ceil(10% of 1) = 1, so it is in the audit sample.
+    expect(saved.verdicts[0].verdict).toBe('PASS');
+    expect(saved.verdicts[0].isSampled).toBe(true);
     expect(checker).toHaveBeenCalledTimes(1);
+  });
+  it('samples exactly ceil(10%) of the PASS verdicts of a lab, ranked by the seed', async () => {
+    const fixture = await graph(db);
+    const rows = [];
+    for (let i = 0; i < 23; i++)
+      rows.push(await submission(db, fixture, `int main() { /* ${i} */ }`));
+    const worker = createWorker(
+      store,
+      { judge: async () => accepted, checkSubmission: fakeChecker },
+      options
+    );
+    for (let i = 0; i < 23; i++) expect((await worker.runOnce()).kind).toBe('judged');
+    const verdicts = await db.constraintVerdict.findMany({
+      where: { submission: { labId: fixture.lab.id } }
+    });
+    expect(verdicts).toHaveLength(23);
+    const sampled = verdicts.filter((v) => v.isSampled).map((v) => v.id);
+    // 23 PASS → ceil(2.3) = 3, the three that the fixed seed ranks first, not arrival order.
+    expect(sampled).toHaveLength(3);
+    expect(new Set(sampled)).toEqual(
+      rankedPassSample(options.seed, fixture.lab.id, verdicts)
+    );
   });
   it.each([
     'WRONG_ANSWER',

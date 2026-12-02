@@ -199,6 +199,72 @@ describe('POST /v1/labs/:labId/publish Contract Tests', () => {
     expect(labInDb?.publishedAt).toBeNull();
   });
 
+  // Adds one judged submission with a single verdict to a seeded lab, on that lab's F1 constraint.
+  async function addVerdict(
+    labId: string,
+    verdict: 'PASS' | 'UNSURE',
+    isSampled: boolean
+  ): Promise<void> {
+    const constraint = await prisma.constraint.findFirstOrThrow({ where: { labId } });
+    await prisma.submission.create({
+      data: {
+        labId,
+        studentId: SEED_DATA.users.reviewedStudent.id,
+        code: 'int main() { return 0; }\n',
+        status: 'JUDGED',
+        result: 'ACCEPTED',
+        testsPassed: 1,
+        testsTotal: 1,
+        judgedAt: new Date(),
+        verdicts: {
+          create: {
+            constraintId: constraint.id,
+            verdict,
+            source: 'MODEL',
+            isSampled,
+            isReviewed: false
+          }
+        }
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // CT-08b: Required Review Pending — an unreviewed UNSURE (brief section 3, FAQ-09)
+  // --------------------------------------------------------------------------
+  it('CT-08b: Lab has one unreviewed unsure verdict -> 409 Reviews Pending', async () => {
+    const labId = SEED_DATA.labs.ready.id;
+    await addVerdict(labId, 'UNSURE', false);
+
+    const res = await request(app)
+      .post(`/v1/labs/${labId}/publish`)
+      .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+    expect(res.status).toBe(409);
+    expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
+    expect(res.body).toMatchObject({ code: 'REVIEWS_PENDING', status: 409 });
+
+    const labInDb = await prisma.lab.findUnique({ where: { id: labId } });
+    expect(labInDb?.status).toBe('DRAFT');
+    expect(labInDb?.publishedAt).toBeNull();
+  });
+
+  // --------------------------------------------------------------------------
+  // CT-08c: An unsampled, unreviewed PASS is not in the review queue and does not block
+  // --------------------------------------------------------------------------
+  it('CT-08c: An unreviewed PASS outside the 10% sample does not block publish -> 200', async () => {
+    const labId = SEED_DATA.labs.ready.id;
+    await addVerdict(labId, 'PASS', false);
+
+    const res = await request(app)
+      .post(`/v1/labs/${labId}/publish`)
+      .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+    expect(res.status).toBe(200);
+    const labInDb = await prisma.lab.findUnique({ where: { id: labId } });
+    expect(labInDb?.status).toBe('PUBLISHED');
+  });
+
   // --------------------------------------------------------------------------
   // CT-09: Required Review Pending — 10% Sampled Pass Verdict
   // --------------------------------------------------------------------------
