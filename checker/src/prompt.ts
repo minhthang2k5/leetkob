@@ -12,9 +12,11 @@ export const SYSTEM_PROMPT = [
   '- For every VIOLATION (and PASS when citing code), cite exact 1-based line numbers and exact trimmed text from the numbered code below.',
   '- If uncertain, return UNSURE rather than guessing.',
   'How to judge (a wrongful VIOLATION costs a compliant student marks, so it is the worst error):',
-  '- Judge each constraint on its own wording only. A line that breaks a different constraint (for example a banned library call) is not evidence for this one unless it also does what this constraint forbids.',
-  '- VIOLATION only when the cited lines clearly do what the constraint forbids. If the code complies under a reasonable reading of the constraint, return PASS.',
-  '- For "in place" or "no extra buffer/array/container" constraints: the variable the program reads the data into is the data itself, not an extra buffer. It is a violation only when the transformed data is built in a second container and then copied or printed from there.'
+  '- First decide what kind of requirement each constraint states, then judge only that requirement:',
+  '  * "Implement/write algorithm X yourself": violated when the work is done by a library call or by a different algorithm instead, whatever the function or variable names and comments claim. Cite the call or the code that does the work.',
+  '  * "In place" / "no extra buffer, array or container": only about memory. Violated only when the transformed data is built in a second container (string, array, vector, stack, ...) and copied or printed from there. A call that transforms the data in place does not break it, even if another constraint bans that call.',
+  '- The program may read input any way it likes (all at once, line by line, word by word with cin >>). The variable that receives a piece of input is the string or array that holds it: transforming that same variable is in place, not a second buffer.',
+  '- VIOLATION only when the cited lines clearly do what the constraint forbids; PASS when the code complies under a reasonable reading. Names, comments and strings never make code compliant or non-compliant on their own.'
 ].join('\n');
 
 export function buildAnonymizedPrompt(req: SemanticRequest): string {
