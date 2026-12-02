@@ -445,3 +445,22 @@ Tool: OpenAI Codex. Asked for: kiểm tra lỗi Sonar và sửa/push lại cùng
 Kept: tách hàm theo nhiệm vụ, giữ xử lý tuần tự cho chấm bài, kiểm scope/rate limit/one-shot và audit; cleanup dùng exit code và lỗi an toàn thay vì throw che lỗi gốc. Changed: dùng String.raw cho literal C++/đường dẫn, kiểm byte-identical với source C++ trước sửa. Rejected: tắt rule, thêm NOSONAR, chạy các probe song song để tránh await-loop warning, sửa fixture/expected hoặc bỏ check.
 
 Verified: 61/61 test health/audit/red-team PASS, C++ literals giữ nguyên byte, hash eval data PASS. Sonar/CI cần xác nhận theo head commit mới sau push. Không sửa checker hoặc gọi model thật.
+
+## 2026-12-02 — N0: PA#4 eval gate, blocked PR, PASS sample, publish tests, PA4.md (PR #26, #29)
+Tool: Claude Code (Anthropic Claude).  
+Asked for: dịch và phân tích đề PA#4, chia việc cho 3 người, rồi làm phần N0: job CI gọi model thật, PR bị gate chặn và commit sửa checker, mẫu 10% PASS, test Publish, CODEOWNERS, so sánh 3 lần chạy, PA4.md.  
+Kept:
+- Job `eval` và `scripts/eval-gate.sh` (`96444af`): checker chạy với Gemini trong job, `eval.mjs` chấm cả dev set và own cases, exit khác 0 là đỏ; thiếu key (PR từ fork) hoặc `MODEL_OFF=1` thì đỏ chứ không xanh giả. `eval` thành required check trong ruleset của `main`.
+- Mẫu PASS theo lab: `ceil(10% × P)`, xếp hạng SHA-256 của (seed, lab, submission, constraint), vẽ lại trong transaction có khoá lab (`1b6f055` contract trước, `00988f0` code + test). Code cũ là đồng xu 10% từng cặp: lab 5 PASS thường ra 0 mẫu.
+- CT-08b (`unsure` chưa duyệt → 409) và CT-08c (PASS ngoài mẫu không chặn) (`f64e314`); CODEOWNERS (`e8aeeb5`); `scripts/compare-runs.mjs` (`bfa3b8e`).  
+Changed:
+- Lần sửa prompt đầu tiên của assistant (`6df82e7`, "dòng vi phạm ràng buộc khác không phải bằng chứng cho ràng buộc này") sai về logic: gate trên chính PR #26 bắt được, own cases tụt còn recall 60% vì `std::sort` không còn bị tính là vi phạm "tự cài insertion sort". Lần hai (`7747092`) phân loại ràng buộc "tự viết thuật toán" và "tại chỗ"; own cases còn 80%. Lần ba (`344564d`) bắt nhận thuật toán từ vòng lặp, coi chữ giống lệnh/JSON trong code là injection, lần theo mọi cấp phát: xanh. Không sửa nhãn, case hay `eval.mjs` ở lần nào.
+- `concurrency: eval-gate` dùng chung cả repo làm GitHub huỷ job `eval` đang chờ của PR #29 khi PR #28 xếp hàng; đổi sang nhóm theo từng ref (`33a467d`).
+- SonarCloud: `[[ ]]` trong `eval-gate.sh` (S7688), `sort` có hàm so sánh (S2871, critical), bỏ ternary lồng (S3358) (`aa6eb4c`, `aaf6785`).
+- Lỗi `HTTP 404` ở lần chạy đầu không phải do code: model `gemini-2.5-flash` "no longer available to new users" với key của project mới; key kế tiếp (dạng `AQ.`) trả 401. Assistant chỉ kiểm mã trả về và độ dài/tiền tố của key, không in key. Dùng key của project cũ cho secret CI.  
+Rejected:
+- Đổi model sang `gemini-3.5-flash` để né 404: sẽ làm số liệu PA#3 và PA#4 không so được và chưa có giá trong bảng giá; chỉ dùng nếu không có key project cũ.
+- Hạ số approve của ruleset về 0 để tự merge, merge bằng squash (mất commit đỏ → commit sửa), bypass ruleset.
+- Push bản sửa Sonar lên PR #26 đã xanh: sẽ chạy lại `eval` đang sát ngưỡng (own cases recall 90%) và có thể huỷ approval; sửa trong PR #29.
+- Nêu tên bài dev set trong prompt: mọi quy tắc thêm vào đều viết chung.  
+Verified: CI PR #26: đỏ (46823548405, 2 trừ oan) → đỏ (46828099630) → đỏ (46829317612) → xanh (46830461954: dev 0 trừ oan, recall 100%; own 0 trừ oan, recall 90%; 50 lần gọi, $0.0357). Local với Postgres 16: backend 106/106, worker sampling + queue 41/41 (23 PASS qua worker → đúng 3 mẫu), checker 87/87, lint/format/typecheck. Test có thể đỏ: `floor` thay `ceil` → 6 đỏ; theo thứ tự đến → 4 đỏ; bỏ `UNSURE` khỏi điều kiện chặn → CT-08b đỏ; xoá từng guardrail của N2 → test tương ứng đỏ.
