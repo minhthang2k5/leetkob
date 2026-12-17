@@ -93,6 +93,55 @@ export const PROBLEM_TYPES = {
     code: 'RATE_LIMITED',
     title: 'Too many submissions'
   },
+  // PA#5: docs/contract/pa5-interfaces.md, section 1.
+  SUBMISSIONS_PENDING: {
+    slug: 'submissions-pending',
+    status: 409,
+    code: 'SUBMISSIONS_PENDING',
+    title: 'Submissions are still being judged'
+  },
+  APPEAL_WINDOW_CLOSED: {
+    slug: 'appeal-window-closed',
+    status: 409,
+    code: 'APPEAL_WINDOW_CLOSED',
+    title: 'Appeal window closed'
+  },
+  NOT_APPEALABLE: {
+    slug: 'not-appealable',
+    status: 409,
+    code: 'NOT_APPEALABLE',
+    title: 'Nothing to appeal'
+  },
+  APPEAL_EXISTS: {
+    slug: 'appeal-exists',
+    status: 409,
+    code: 'APPEAL_EXISTS',
+    title: 'Deduction already appealed'
+  },
+  APPEAL_NOT_FOUND: {
+    slug: 'appeal-not-found',
+    status: 404,
+    code: 'APPEAL_NOT_FOUND',
+    title: 'Appeal not found'
+  },
+  APPEAL_DECIDED: {
+    slug: 'appeal-decided',
+    status: 409,
+    code: 'APPEAL_DECIDED',
+    title: 'Appeal already decided'
+  },
+  SUBMISSION_NOT_COUNTED: {
+    slug: 'submission-not-counted',
+    status: 409,
+    code: 'SUBMISSION_NOT_COUNTED',
+    title: 'Submission does not count'
+  },
+  IDEMPOTENCY_KEY_REUSED: {
+    slug: 'idempotency-key-reused',
+    status: 409,
+    code: 'IDEMPOTENCY_KEY_REUSED',
+    title: 'Idempotency key reused'
+  },
   INTERNAL: {
     slug: 'internal',
     status: 500,
