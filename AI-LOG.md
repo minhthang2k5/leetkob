@@ -611,3 +611,22 @@ Changed:
 Rejected: nhận kết quả `A7`–`A9` trên deployment mục tiêu là "LLM chống được injection" khi endpoint model của mục tiêu lúc chạy trả `model-error` (`unsure`); báo cáo giữ đúng kết luận trung thực là fail-closed guardrail giữ an toàn chứ không che ghi chú `model-error`. Không trộn kết quả chạy thử tự vệ trên deployment của nhóm vào báo cáo red-team mục tiêu.
 
 Verified: 7 file (`A7`–`A10`, `A12` và 2 file `N2-SPEC.md`) được commit sạch tại `f66dc8d`, kiểm tra bởi N1 trên `https://57.155.2.27.sslip.io` trong `docs/red-team/23120190-23120202-23120242.md` và xác nhận đầy đủ bằng chứng SHA-256, timestamp UTC, response rút gọn không lộ token.
+
+## 2026-12-17 — N0: PR nền PA#5 (contract, migration, OpenTelemetry, chỗ nối)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: dịch và phân tích đề PA#5, đối chiếu FAQ với code, chia việc cho 3 người sao cho không chờ nhau, rồi làm PR nền.
+
+Kept:
+- `docs/contract/pa5-interfaces.md` viết trước code (`69372c9`): khiếu nại, điểm sau công bố, Publish chờ hàng đợi, `Idempotency-Key`, chấm song song có giữ chỗ chi phí, tên span và metric, những gì không được vào log.
+- Migration `20261217000000_pa5_foundation` chỉ thêm bảng, cột và index, để rollback ứng dụng không phải đụng database.
+- `traceparent` lưu cùng bài nộp; worker gọi `reserveSpend()` thay cho `labSpend()`. Hành vi chưa đổi: telemetry chưa bật, một lab vẫn chấm lần lượt.
+
+Changed:
+- Assistant cài OpenTelemetry bản mới nhất (3.x). Kiểm trường `engines` trong lockfile thì bản đó đòi Node ≥ 22.15, trong khi CI và image deploy chạy Node 20. Gỡ ra, dùng dòng 2.x; lý do ghi ở contract mục 7.1.
+
+Rejected:
+- Đặt tên khiếu nại theo `verdictId` trong API: sinh viên chỉ biết id đó sau công bố, nên khiếu nại sớm (walkthrough bước 2) không gọi được. Dùng `constraintId`.
+- Tự trả lại chỗ giữ chi phí khi worker chết: lần gọi có thể đã bị tính tiền, nên chỗ đó vẫn tính là đã tiêu.
+
+Verified (máy local, Postgres 16, Docker): `lint`, `format:check`, `typecheck` đạt; backend 115/115, worker 64/64 với sandbox thật, checker 91/91 với `MODEL_OFF=1`. Áp migration lên DB có dữ liệu của bản `6081c60`: số dòng và nội dung bài nộp không đổi; test backend của bản `6081c60` chạy trên DB mới đạt 107/107. Image backend và worker build được, khởi động trên Node 20. Chưa push, chưa chạy CI, chưa deploy, không gọi model thật.
