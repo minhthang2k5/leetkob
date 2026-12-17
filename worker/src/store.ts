@@ -12,8 +12,17 @@ export interface Lease {
 
 export interface ClaimedJob extends Lease {
   labId: string;
+  /** When the submission was queued, and the trace to continue (pa5-interfaces.md 7.2) */
+  queuedAt: Date;
+  traceparent: string | null;
   input: CheckInput;
   tests: { input: string; expectedOutput: string }[];
+}
+
+export interface SpendRequest {
+  lease: Lease;
+  labId: string;
+  labCapUsd: number;
 }
 
 /** Only this repository touches Prisma; checker and judge receive no DB client or identity. */
@@ -58,6 +67,8 @@ export class SubmissionStore {
           id: true,
           labId: true,
           attempts: true,
+          createdAt: true,
+          traceparent: true,
           code: true,
           lab: {
             select: {
@@ -78,6 +89,8 @@ export class SubmissionStore {
         submissionId: job.id,
         labId: job.labId,
         attempt: job.attempts,
+        queuedAt: job.createdAt,
+        traceparent: job.traceparent,
         input: {
           code: job.code,
           statement: job.lab.statement,
@@ -109,6 +122,15 @@ export class SubmissionStore {
       _sum: { costUsd: true }
     });
     return total._sum.costUsd ?? 0;
+  }
+
+  /**
+   * The lab's spend to give the checker before a model call (pa5-interfaces.md, section 6).
+   * For now the recorded spend, which is exact while a lab is judged one submission at a
+   * time. B4 stores a reservation here before it allows several at once.
+   */
+  async reserveSpend({ labId }: SpendRequest): Promise<number> {
+    return this.labSpend(labId);
   }
 
   async finish(
