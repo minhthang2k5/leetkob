@@ -12,6 +12,9 @@ This file is the specification for PA#3. It has two parts:
 If the code and this file disagree, the code is wrong. To change this file, open a PR that changes only
 this file and says why; it needs one approval like any other PR.
 
+PA#5 extends this file in [`pa5-interfaces.md`](pa5-interfaces.md): appeals, marks after publish, idempotent submit,
+parallel judging of one lab (replaces part of A.4 rule 8) and telemetry.
+
 Owners: **N0** = backend, API, DB, CI (Minh Thắng) · **N1** = sandbox, worker, deploy · **N2** = checker, model, eval.
 
 ---
@@ -470,6 +473,7 @@ StudentResult = {
 | 2026-11-29 | v1 (additive, user approved)                   | B.4: optional `stats` (staff) and `mine` (student) on `LabSummary`. B.7: new `GET /v1/labs/{labId}/results` with score = 10 - deductions on the latest Accepted submission; B.2: `results-not-published`. No existing field or status changes.                              |
 | 2026-11-29 | v1 (additive, user approved)                   | B.5: `GET /v1/submissions/{submissionId}` also returns `code` (owner, TA of the class, admin); the list stays without it. No existing field or status changes.                                                                                                              |
 | 2026-11-29 | v1 (clarification, user approved)              | B.7 and "Decisions and sources": what a student sees before and after publish now cites the product owners' FAQ-08 instead of a team default. No path, field or status changes.                                                                                            |
+| 2026-12-17 | v1 (pointer) | PA#5 additions live in `pa5-interfaces.md`. A.4 rule 8 (one attempt per lab at a time) and B.7 (`reason`, `appeal`, `markChanges`) change there, each once its PR is merged. |
 
 ## Decisions and sources
 
