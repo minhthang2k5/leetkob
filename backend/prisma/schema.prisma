@@ -66,6 +66,19 @@ enum ModelCallStatus {
   API_ERROR
 }
 
+// ---- PA#5: see docs/contract/pa5-interfaces.md --------------------------------
+
+enum AppealStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum MarkChangeKind {
+  APPEAL_ACCEPTED
+  MANUAL_ADJUSTMENT
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -85,6 +98,9 @@ model User {
   submissions      Submission[]
   reviewedVerdicts ConstraintVerdict[]
   sessions         Session[]
+  appeals          Appeal[]            @relation("AppealStudent")
+  decidedAppeals   Appeal[]            @relation("AppealDecider")
+  markChanges      MarkChange[]
 
   @@map("users")
 }
@@ -148,10 +164,11 @@ model Lab {
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
 
-  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
-  tests       TestCase[]
-  constraints Constraint[]
-  submissions Submission[]
+  class             Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  tests             TestCase[]
+  constraints       Constraint[]
+  submissions       Submission[]
+  spendReservations SpendReservation[]
 
   @@map("labs")
 }
@@ -191,31 +208,40 @@ model Constraint {
 /// A submission is also the job of the queue (contract A.4): the worker claims a QUEUED
 /// row with SELECT ... FOR UPDATE SKIP LOCKED.
 model Submission {
-  id            String           @id @default(uuid())
-  labId         String
-  studentId     String
-  code          String
-  status        SubmissionStatus @default(QUEUED)
-  result        JudgeResult?
-  testsPassed   Int?
-  testsTotal    Int?
+  id             String           @id @default(uuid())
+  labId          String
+  studentId      String
+  code           String
+  status         SubmissionStatus @default(QUEUED)
+  result         JudgeResult?
+  testsPassed    Int?
+  testsTotal     Int?
   /// At most 4 KB, only for COMPILE_ERROR
-  compileOutput String?
-  durationMs    Int?
+  compileOutput  String?
+  durationMs     Int?
   /// Number of times a worker claimed this row; FAILED after 3
-  attempts      Int              @default(0)
+  attempts       Int              @default(0)
   /// Set when a worker claims the row; RUNNING rows locked more than 2 minutes go back to QUEUED
-  lockedAt      DateTime?
+  lockedAt       DateTime?
   /// Last infrastructure error, for the TA/admin only (never the student's code output)
-  lastError     String?
-  createdAt     DateTime         @default(now())
-  judgedAt      DateTime?
+  lastError      String?
+  createdAt      DateTime         @default(now())
+  judgedAt       DateTime?
+  /// W3C trace context of the submit request; the worker continues this trace (PA#5, 7.2)
+  traceparent    String?
+  /// Idempotency-Key of the submit request (PA#5, section 5)
+  idempotencyKey String?
 
-  lab        Lab                 @relation(fields: [labId], references: [id], onDelete: Cascade)
-  student    User                @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  verdicts   ConstraintVerdict[]
-  modelCalls ModelCall[]
+  lab               Lab                 @relation(fields: [labId], references: [id], onDelete: Cascade)
+  student           User                @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  verdicts          ConstraintVerdict[]
+  modelCalls        ModelCall[]
+  appeals           Appeal[]
+  markChanges       MarkChange[]
+  spendReservations SpendReservation[]
 
+  // One submission per key; rows without a key never conflict (NULLs are distinct)
+  @@unique([studentId, labId, idempotencyKey])
   // Worker: oldest QUEUED first
   @@index([status, createdAt])
   // Student history and the submission limit (contract B.5)
@@ -246,6 +272,7 @@ model ConstraintVerdict {
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   constraint Constraint @relation(fields: [constraintId], references: [id], onDelete: Cascade)
   reviewedBy User?      @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  appeal     Appeal?
 
   @@unique([submissionId, constraintId])
   @@index([constraintId])
@@ -273,4 +300,72 @@ model ModelCall {
 
   @@index([submissionId])
   @@map("model_calls")
+}
+
+/// A student's appeal of one deduction after publish (PA#5, section 2). The unique
+/// verdictId is the rule "one appeal per deduction, never reopened" (FAQ-14).
+model Appeal {
+  id           String       @id @default(uuid())
+  verdictId    String       @unique
+  submissionId String
+  studentId    String
+  explanation  String
+  status       AppealStatus @default(PENDING)
+  /// The TA's reason, required with either decision and shown to the student
+  reason       String?
+  decidedById  String?
+  decidedAt    DateTime?
+  createdAt    DateTime     @default(now())
+
+  verdict    ConstraintVerdict @relation(fields: [verdictId], references: [id], onDelete: Cascade)
+  submission Submission        @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  student    User              @relation("AppealStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  decidedBy  User?             @relation("AppealDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  markChange MarkChange?
+
+  @@index([submissionId])
+  @@index([studentId])
+  @@map("appeals")
+}
+
+/// Append-only record of a mark that changed after publish (PA#5, section 3).
+/// The current mark is the newScore of the row with the highest seq.
+model MarkChange {
+  id           String         @id @default(uuid())
+  seq          Int            @unique @default(autoincrement())
+  submissionId String
+  kind         MarkChangeKind
+  oldScore     Int
+  newScore     Int
+  reason       String
+  /// Set when kind is APPEAL_ACCEPTED
+  appealId     String?        @unique
+  changedById  String?
+  createdAt    DateTime       @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  appeal     Appeal?    @relation(fields: [appealId], references: [id], onDelete: SetNull)
+  changedBy  User?      @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, seq])
+  @@map("mark_changes")
+}
+
+/// Money set aside before a model call, so submissions of one lab judged in parallel
+/// cannot pass the cost cap together (PA#5, section 6). Open while settledAt is null.
+model SpendReservation {
+  id           String    @id @default(uuid())
+  submissionId String
+  attempt      Int
+  labId        String
+  amountUsd    Float
+  createdAt    DateTime  @default(now())
+  settledAt    DateTime?
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  lab        Lab        @relation(fields: [labId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, attempt])
+  @@index([labId, settledAt])
+  @@map("spend_reservations")
 }
