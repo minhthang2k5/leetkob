@@ -159,6 +159,8 @@ Code uses `@opentelemetry/api`, which does nothing until a process registers the
 `worker/src/telemetry.ts` are loaded first by their process and register it only when `OTEL_EXPORTER_OTLP_ENDPOINT` is
 set. Tests and CI leave it unset. A telemetry failure never changes a response or the outcome of a job.
 
+Packages stay on the OpenTelemetry 2.x line (`sdk-node` 0.223.x): 3.x needs Node 22.15, and CI and the images run Node 20.
+
 ### 7.2 One trace across the queue
 
 When a submission is created the API stores the W3C `traceparent` of the active span in `submissions.traceparent`
