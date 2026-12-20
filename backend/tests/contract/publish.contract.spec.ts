@@ -14,6 +14,7 @@ import { prisma } from '../../src/utils/prisma';
 import { SEED_DATA } from '../../prisma/seed';
 import { TEST_TOKENS } from '../helpers/test-tokens';
 import { resetTestDatabase, disconnectTestDatabase } from '../helpers/test-db';
+import { expectProblem } from '../helpers/problem';
 
 describe('POST /v1/labs/:labId/publish Contract Tests', () => {
   beforeAll(async () => {
@@ -496,6 +497,124 @@ describe('POST /v1/labs/:labId/publish Contract Tests', () => {
         code: 'ROUTE_NOT_FOUND',
         instance: path
       });
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // CT-18..CT-21: Wait for Queue Before Publish (pa5-interfaces.md section 4)
+  // --------------------------------------------------------------------------
+  describe('CT-18..CT-21: wait for queue before publish', () => {
+    it('CT-18: QUEUED submission blocks publish -> 409 SUBMISSIONS_PENDING', async () => {
+      const labId = SEED_DATA.labs.ready.id;
+      await prisma.submission.create({
+        data: {
+          labId,
+          studentId: SEED_DATA.users.student.id,
+          code: 'int main() { return 0; }',
+          status: 'QUEUED'
+        }
+      });
+
+      const res = await request(app)
+        .post(`/v1/labs/${labId}/publish`)
+        .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+      expectProblem(
+        res,
+        409,
+        'submissions-pending',
+        'SUBMISSIONS_PENDING',
+        `/v1/labs/${labId}/publish`
+      );
+      const lab = await prisma.lab.findUnique({ where: { id: labId } });
+      expect(lab?.status).toBe('DRAFT');
+    });
+
+    it('CT-19: RUNNING submission blocks publish ahead of REVIEWS_PENDING', async () => {
+      const labId = SEED_DATA.labs.pendingViolation.id;
+      await prisma.submission.create({
+        data: {
+          labId,
+          studentId: SEED_DATA.users.student.id,
+          code: 'int main() { return 0; }',
+          status: 'RUNNING',
+          lockedAt: new Date()
+        }
+      });
+
+      const res = await request(app)
+        .post(`/v1/labs/${labId}/publish`)
+        .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+      expectProblem(
+        res,
+        409,
+        'submissions-pending',
+        'SUBMISSIONS_PENDING',
+        `/v1/labs/${labId}/publish`
+      );
+    });
+
+    it('CT-20: FAILED submission does not block publish -> 200 OK', async () => {
+      const labId = SEED_DATA.labs.ready.id;
+      await prisma.submission.create({
+        data: {
+          labId,
+          studentId: SEED_DATA.users.student.id,
+          code: 'int main() { return 0; }',
+          status: 'FAILED',
+          attempts: 3
+        }
+      });
+
+      const res = await request(app)
+        .post(`/v1/labs/${labId}/publish`)
+        .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('PUBLISHED');
+    });
+
+    it('CT-21: concurrent submit and publish never leaves a QUEUED submission in a PUBLISHED lab', async () => {
+      const labId = SEED_DATA.labs.ready.id;
+
+      const [pubRes, subRes] = await Promise.all([
+        request(app)
+          .post(`/v1/labs/${labId}/publish`)
+          .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`),
+        request(app)
+          .post(`/v1/labs/${labId}/submissions`)
+          .set('Authorization', `Bearer ${TEST_TOKENS.STUDENT}`)
+          .send({ code: 'int main() { return 0; }\n' })
+      ]);
+
+      const lab = await prisma.lab.findUniqueOrThrow({ where: { id: labId } });
+      const queuedCount = await prisma.submission.count({
+        where: { labId, status: { in: ['QUEUED', 'RUNNING'] } }
+      });
+
+      if (pubRes.status === 200) {
+        expect(lab.status).toBe('PUBLISHED');
+        expect(queuedCount).toBe(0);
+        expectProblem(
+          subRes,
+          409,
+          'lab-published',
+          'LAB_PUBLISHED',
+          `/v1/labs/${labId}/submissions`
+        );
+      } else {
+        expect(lab.status).toBe('DRAFT');
+        expect(subRes.status).toBe(202);
+        expect(queuedCount).toBe(1);
+        expectProblem(
+          pubRes,
+          409,
+          'submissions-pending',
+          'SUBMISSIONS_PENDING',
+          `/v1/labs/${labId}/publish`
+        );
+      }
     });
   });
 });

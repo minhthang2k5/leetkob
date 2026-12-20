@@ -8,14 +8,33 @@ import {
   validateReview
 } from '../validation/lab.validation';
 import { createLab, getLab, listLabs } from '../services/labs.service';
-import { getSubmission, listSubmissions, submit } from '../services/submissions.service';
+import {
+  getSubmission,
+  listSubmissions,
+  submitWithIdempotency
+} from '../services/submissions.service';
 import { getReviewQueue, reviewVerdict } from '../services/reviews.service';
 import { getResults } from '../services/results.service';
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
 function invalid(errors: ProblemErrorDetail[]): ApiError {
   return new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
     errors
   });
+}
+
+function parseIdempotencyKey(raw: string | string[] | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  if (Array.isArray(raw) || !IDEMPOTENCY_KEY_PATTERN.test(raw)) {
+    throw invalid([
+      {
+        parameter: 'Idempotency-Key',
+        detail: 'Must be 1 to 100 characters from A-Z, a-z, 0-9, ., _, or -.'
+      }
+    ]);
+  }
+  return raw;
 }
 
 export const listLabsHandler = (req: AuthenticatedRequest, res: Response) =>
@@ -35,7 +54,17 @@ export const submitHandler = (req: AuthenticatedRequest, res: Response) =>
   respond(res, req.originalUrl, 202, async () => {
     const parsed = validateNewSubmission(req.body);
     if (!parsed.ok) throw invalid(parsed.errors);
-    return submit(req.user!, req.params.labId, parsed.value.code);
+    const idempotencyKey = parseIdempotencyKey(req.headers['idempotency-key']);
+    const result = await submitWithIdempotency(
+      req.user!,
+      req.params.labId,
+      parsed.value.code,
+      idempotencyKey
+    );
+    if (result.replayed) {
+      res.setHeader('Idempotent-Replayed', 'true');
+    }
+    return result.submission;
   });
 
 export const listSubmissionsHandler = (req: AuthenticatedRequest, res: Response) =>
