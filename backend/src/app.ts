@@ -1,6 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import v1Routes from './routes';
 import { errorHandlerMiddleware } from './middlewares/error.middleware';
+import { requestLogMiddleware } from './middlewares/request-log.middleware';
 
 const app: Application = express();
 
@@ -21,6 +22,9 @@ app.get('/version', (_req: Request, res: Response) => {
     commit: process.env.APP_COMMIT_SHA || 'dev'
   });
 });
+
+// Structured JSON request logging + submissionId span attribution (contract 7.2, 7.4)
+app.use(requestLogMiddleware);
 
 // Mount /v1 routes according to contract
 app.use('/v1', v1Routes);
