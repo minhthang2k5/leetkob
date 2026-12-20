@@ -83,3 +83,7 @@ skills-lock.json
 # Lecturer credential file and held-out outputs (never submit credentials in git/zip)
 marking.env
 /heldout-output/
+
+# Private deployment and Grafana Cloud access credentials (kept outside git)
+ACCESS.md
+**/ACCESS.md

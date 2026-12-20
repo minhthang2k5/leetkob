@@ -1,0 +1,33 @@
+# LeeTKOB Deployment & Observability Access (Template)
+
+Copy this file to `ACCESS.md` (gitignored, excluded from Docker builds and archive scripts).
+**Never commit a populated `ACCESS.md` or any real passwords/tokens to git.**
+
+## 1. Public Deployment
+
+- **App URL:** `https://<azure-vm-dns-or-domain>`
+- **Health Check:** `https://<azure-vm-dns-or-domain>/health`
+- **Version Check:** `https://<azure-vm-dns-or-domain>/version`
+
+## 2. Demo Accounts (Seeded on VM#2)
+
+> Store actual demo passwords outside git (e.g., team vault / `marking.env`).
+
+| Role         | Username Placeholder | Password Source                   |
+| :----------- | :------------------- | :-------------------------------- |
+| Admin        | `<admin-username>`   | `<set via SEED_PASSWORD_ADMIN>`   |
+| TA (Class A) | `<ta-a-username>`    | `<set via SEED_PASSWORD_TA_A>`    |
+| Student      | `<student-username>` | `<set via SEED_PASSWORD_STUDENT>` |
+
+## 3. Grafana Cloud Observability
+
+- **Dashboard URL:** `https://<stack-slug>.grafana.net/d/<dashboard-uid>`
+- **Read-Only Login Email:** `<viewer-email>`
+- **Read-Only Password:** `<viewer-password-in-vault>`
+- **SLO:** 95% of submissions judged within 60 seconds (`p95(leetkob.judge.duration) <= 60s`)
+
+## 4. VM#2 Operator Notes
+
+- **SSH:** `ssh <operator-user>@<vm-public-ip>`
+- **Compose Directory:** `~/leetkob/deploy`
+- **Update / Rollback:** `./deploy/update-vm2.ps1` / `ssh ... ./deploy/update-vm2.sh rollback`
