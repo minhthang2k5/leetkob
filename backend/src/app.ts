@@ -13,6 +13,15 @@ app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({ status: 'ok', service: 'leetkob-backend' });
 });
 
+// Version endpoint (PA#5 criterion 1): reports the deployed commit SHA without touching DB.
+app.get('/version', (_req: Request, res: Response) => {
+  res.status(200).json({
+    status: 'ok',
+    service: 'leetkob-backend',
+    commit: process.env.APP_COMMIT_SHA || 'dev'
+  });
+});
+
 // Mount /v1 routes according to contract
 app.use('/v1', v1Routes);
 
