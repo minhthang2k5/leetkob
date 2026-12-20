@@ -2,7 +2,7 @@
 
 This guide covers connecting the LeeTKOB backend and worker OpenTelemetry telemetry to Grafana Cloud Free and building the required dashboard panels and SLO alerts specified in `docs/contract/pa5-interfaces.md` (Section 7).
 
-> **Security:** Never commit real OTLP tokens, endpoints with embedded credentials, or passwords to git or `.env.example`. Configure secrets only in the runtime environment on VM#2 (`deploy/.env.worker` / compose runtime env).
+> **Security:** Never commit real OTLP tokens, endpoints with embedded credentials, or passwords to git or `.env.example`. Configure secrets only in `deploy/.env` (mode `0600`, gitignored) on VM#2.
 
 ---
 
