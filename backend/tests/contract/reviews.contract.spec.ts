@@ -314,6 +314,19 @@ describe('Review queue contract (B.6)', () => {
       const publish = () =>
         request(app).post(`/v1/labs/${s.labId}/publish`).set(as(TEST_TOKENS.TA_CLASS_A));
 
+      // Contract pa5-interfaces.md 4: QUEUED submission s3 blocks publish before REVIEWS_PENDING.
+      expectProblem(
+        await publish(),
+        409,
+        'submissions-pending',
+        'SUBMISSIONS_PENDING',
+        `/v1/labs/${s.labId}/publish`
+      );
+      await prisma.submission.update({
+        where: { id: s.s3 },
+        data: { status: 'JUDGED', result: 'ACCEPTED', judgedAt: new Date() }
+      });
+
       expectProblem(
         await publish(),
         409,

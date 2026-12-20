@@ -44,20 +44,27 @@ describe('Postgres queue and attempt ownership', () => {
     );
     expect(await db.submission.count({ where: { status: 'RUNNING' } })).toBe(4);
   });
-  it('claims the oldest job once across separate connections', async () => {
+  it('claims the oldest job first and claims each job once across separate connections (pa5-interfaces.md 6)', async () => {
     const fixture = await graph(db);
     const first = await submission(db, fixture);
-    await submission(db, fixture);
+    const second = await submission(db, fixture);
     // Contract A.4: same-millisecond inserts are ordered by id, not insertion.
     await db.submission.update({
       where: { id: first.id },
       data: { createdAt: new Date(0) }
     });
-    const claims = await Promise.all([store.claim(), new SubmissionStore(other).claim()]);
-    expect(claims.filter(Boolean)).toHaveLength(1);
-    expect(claims.find(Boolean)?.submissionId).toBe(first.id);
+    const oldest = await store.claim();
+    expect(oldest?.submissionId).toBe(first.id);
     expect(
       await db.submission.findUniqueOrThrow({ where: { id: first.id } })
+    ).toMatchObject({ status: 'RUNNING', attempts: 1 });
+
+    // Only one QUEUED job remains: two connections racing must claim it exactly once.
+    const claims = await Promise.all([store.claim(), new SubmissionStore(other).claim()]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(claims.find(Boolean)?.submissionId).toBe(second.id);
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: second.id } })
     ).toMatchObject({ status: 'RUNNING', attempts: 1 });
   });
   it('different labs can run concurrently and tests are ordered by position', async () => {
