@@ -19,7 +19,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:test:setup": "node scripts/db-test-setup.js",
     "prisma:seed": "tsx prisma/seed.ts",
-    "db:seed:accounts": "tsx prisma/accounts.ts"
+    "db:seed:accounts": "tsx prisma/accounts.ts",
+    "db:seed:load-accounts": "tsx prisma/load-accounts.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
