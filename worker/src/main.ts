@@ -1,5 +1,5 @@
 // Must stay first: see telemetry.ts.
-import { shutdownTelemetry } from './telemetry';
+import { logWorkerEvent, shutdownTelemetry } from './telemetry';
 import { PrismaClient } from '@prisma/client';
 import { createWorker, defaultDeps, SubmissionStore } from './index';
 import { workerModelOptions } from './config';
@@ -17,7 +17,7 @@ async function main() {
     const worker = createWorker(new SubmissionStore(db), defaultDeps, {
       seed: process.env.WORKER_SAMPLE_SEED,
       ...modelOptions,
-      onEvent: (event) => console.info(JSON.stringify(event))
+      onEvent: (event) => logWorkerEvent(event)
     });
     await worker.run(controller.signal);
   } finally {
