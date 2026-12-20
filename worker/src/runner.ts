@@ -239,9 +239,12 @@ export function createWorker(
     }
   }
 
-  async function run(signal: AbortSignal): Promise<void> {
+  async function run(
+    signal: AbortSignal,
+    runOpts?: { skipReconcile?: boolean }
+  ): Promise<void> {
     if (signal.aborted) return;
-    await reconcile();
+    if (!runOpts?.skipReconcile) await reconcile();
     while (!signal.aborted) {
       let result: WorkResult = { kind: 'idle' };
       try {

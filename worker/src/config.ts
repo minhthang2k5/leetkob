@@ -49,3 +49,23 @@ export function workerModelOptions(
     }
   };
 }
+
+export interface WorkerRuntimeOptions {
+  concurrency: number;
+  reservationUsd: number;
+}
+
+/** Parallel worker concurrency and spend reservation amount (pa5-interfaces.md 6). */
+export function workerRuntimeOptions(
+  env: NodeJS.ProcessEnv = process.env
+): WorkerRuntimeOptions {
+  const concurrency = Number(env.WORKER_CONCURRENCY ?? '1');
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
+    throw new Error('WORKER_CONCURRENCY must be a positive integer');
+  }
+  const reservationUsd = Number(env.WORKER_RESERVATION_USD ?? '0.02');
+  if (!Number.isFinite(reservationUsd) || reservationUsd < 0) {
+    throw new Error('WORKER_RESERVATION_USD must be a non-negative number');
+  }
+  return { concurrency, reservationUsd };
+}
