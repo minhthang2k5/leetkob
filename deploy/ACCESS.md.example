@@ -24,7 +24,7 @@ Copy this file to `ACCESS.md` (gitignored, excluded from Docker builds and archi
 - **Dashboard URL:** `https://<stack-slug>.grafana.net/d/<dashboard-uid>`
 - **Read-Only Login Email:** `<viewer-email>`
 - **Read-Only Password:** `<viewer-password-in-vault>`
-- **SLO:** 95% of submissions judged within 60 seconds (`p95(leetkob.judge.duration) <= 60s`)
+- **SLO:** 95% of submissions reach a final result within 60 seconds (`p95(leetkob.submission.latency) <= 60s`)
 
 ## 4. VM#2 Operator Notes
 
