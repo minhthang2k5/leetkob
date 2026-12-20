@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildStudentUsernames, percentile, runLoadTest } from '../src/load-test.mjs';
+
+test('buildStudentUsernames pads 80 usernames cleanly', () => {
+  const names = buildStudentUsernames(80, 'load.sv.');
+  assert.equal(names.length, 80);
+  assert.equal(names[0], 'load.sv.01');
+  assert.equal(names[79], 'load.sv.80');
+});
+
+test('percentile computes p50/p95/p99 accurately', () => {
+  const vals = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  assert.equal(percentile(vals, 50), 5);
+  assert.equal(percentile(vals, 95), 10);
+  assert.equal(percentile(vals, 99), 10);
+});
+
+test('runLoadTest pre-logs in, creates lab, retries 429 with same Idempotency-Key, and reports pass', async () => {
+  const seenKeysByStudent = new Map();
+  const submissions = [];
+  let triggered429 = false;
+  let pollCount = 0;
+
+  const fetchFn = async (url, opts) => {
+    const method = opts?.method ?? 'GET';
+    const headers = opts?.headers ?? {};
+
+    if (url.endsWith('/v1/auth/login') && method === 'POST') {
+      const { username } = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ token: `tok-${username}` }), { status: 200 });
+    }
+    if (url.endsWith('/v1/me') && method === 'GET') {
+      return new Response(
+        JSON.stringify({ classes: [{ id: 'cls-1', code: 'CSC13114-01' }] }),
+        { status: 200 }
+      );
+    }
+    if (url.endsWith('/v1/classes/cls-1/labs') && method === 'POST') {
+      return new Response(JSON.stringify({ id: 'lab-load-1' }), { status: 201 });
+    }
+    if (url.endsWith('/v1/labs/lab-load-1/submissions') && method === 'POST') {
+      const auth = headers.Authorization;
+      const key = headers['Idempotency-Key'];
+      assert.match(key, /^[A-Za-z0-9._-]{1,100}$/);
+
+      if (!triggered429 && auth === 'Bearer tok-load.sv.01') {
+        triggered429 = true;
+        seenKeysByStudent.set(auth, key);
+        return new Response(JSON.stringify({ code: 'RATE_LIMITED' }), {
+          status: 429,
+          headers: { 'Retry-After': '1' }
+        });
+      }
+
+      if (seenKeysByStudent.has(auth)) {
+        assert.equal(key, seenKeysByStudent.get(auth), '429 retry must reuse Idempotency-Key');
+      }
+
+      const id = `sub-${submissions.length + 1}`;
+      submissions.push({
+        id,
+        status: 'QUEUED',
+        result: null,
+        createdAt: '2026-12-20T14:00:00.000Z',
+        judgedAt: null
+      });
+      return new Response(JSON.stringify({ id, status: 'QUEUED' }), { status: 202 });
+    }
+    if (url.endsWith('/v1/labs/lab-load-1/submissions') && method === 'GET') {
+      pollCount += 1;
+      const settled = submissions.map((s, idx) =>
+        pollCount >= 2
+          ? {
+              ...s,
+              status: 'JUDGED',
+              result: 'ACCEPTED',
+              judgedAt: `2026-12-20T14:00:0${idx + 2}.000Z`
+            }
+          : s
+      );
+      return new Response(JSON.stringify(settled), { status: 200 });
+    }
+
+    return new Response(JSON.stringify({ error: 'unexpected' }), { status: 404 });
+  };
+
+  const summary = await runLoadTest(
+    {
+      baseUrl: 'https://example.test',
+      taUsername: 'ta.a',
+      taPassword: 'SUPER_SECRET_TA_PASSWORD',
+      classCode: 'CSC13114-01',
+      studentPrefix: 'load.sv.',
+      studentCount: 3,
+      studentPassword: 'SUPER_SECRET_SV_PASSWORD',
+      windowSeconds: 0,
+      pollIntervalMs: 1,
+      maxWaitSeconds: 60,
+      maxRetries429: 3,
+      loginConcurrency: 2,
+      runId: 'unit1'
+    },
+    { fetchFn, sleepFn: async () => {} }
+  );
+
+  assert.equal(summary.pass, true);
+  assert.equal(summary.labId, 'lab-load-1');
+  assert.equal(summary.submittedOk, 3);
+  assert.equal(summary.uniqueSubmissions, 3);
+  assert.equal(summary.duplicates, 0);
+  assert.equal(summary.judged, 3);
+  assert.equal(summary.accepted, 3);
+  assert.equal(summary.http429Retries, 1);
+  assert.equal(summary.http5xx, 0);
+  assert.equal(summary.e2eLatencySec.p50, 3);
+
+  const serialized = JSON.stringify(summary);
+  assert.equal(serialized.includes('SUPER_SECRET_TA_PASSWORD'), false);
+  assert.equal(serialized.includes('SUPER_SECRET_SV_PASSWORD'), false);
+});
