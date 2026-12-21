@@ -630,3 +630,20 @@ Rejected:
 - Tự trả lại chỗ giữ chi phí khi worker chết: lần gọi có thể đã bị tính tiền, nên chỗ đó vẫn tính là đã tiêu.
 
 Verified (máy local, Postgres 16, Docker): `lint`, `format:check`, `typecheck` đạt; backend 115/115, worker 64/64 với sandbox thật, checker 91/91 với `MODEL_OFF=1`. Áp migration lên DB có dữ liệu của bản `6081c60`: số dòng và nội dung bài nộp không đổi; test backend của bản `6081c60` chạy trên DB mới đạt 107/107. Image backend và worker build được, khởi động trên Node 20. Chưa push, chưa chạy CI, chưa deploy, không gọi model thật.
+
+## 2026-12-21 — N0: A1, API khiếu nại và sửa điểm sau công bố
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm A1 theo `docs/contract/pa5-interfaces.md` mục 2 và 3.
+
+Kept:
+- `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{labId}/appeals`, `POST /v1/appeals/{id}/decision`, `POST /v1/submissions/{id}/mark-adjustments`, kiểm theo đúng thứ tự lỗi của contract.
+- Quyết định khiếu nại là compare-and-set trên `PENDING`. Mọi thay đổi điểm của một bài khoá dòng `submissions` trước, nên `oldScore` luôn là điểm bị thay.
+- Chấp nhận khiếu nại ghi `MarkChange` trong cùng transaction, điểm mới là `max(điểm hiện tại, công thức bỏ các khoản đã chấp nhận)`.
+- `LabResults` thêm `markChanges`, `constraints[].reason` và `appeal`; `score` là điểm hiện tại.
+
+Changed:
+- RS-03 và RS-05 sửa theo contract mục 3: thêm các trường mới, `note` của mục được cho qua thành `null` (FAQ-08). Không bỏ kiểm tra nào.
+- Test AL-03 assistant viết sai mã 404 (`NOT_FOUND`); API sẵn có trả `LAB_NOT_FOUND`, sửa test theo API.
+
+Verified (máy local, Postgres 16): `lint`, `format:check`, `typecheck` đạt; backend 142/142, trong đó 27 test mới ở `appeals.contract.spec.ts`, có ca gửi đồng thời cho tạo khiếu nại, quyết định và sửa điểm. Chưa chạy CI, chưa deploy.

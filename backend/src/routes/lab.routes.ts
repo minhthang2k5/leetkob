@@ -17,12 +17,19 @@ import {
   reviewVerdictHandler,
   submitHandler
 } from '../controllers/labs.controller';
+import {
+  adjustMarkHandler,
+  createAppealHandler,
+  decideAppealHandler,
+  listAppealsHandler
+} from '../controllers/appeals.controller';
 
 const router = Router();
 const classId = validateUuidParam('classId');
 const labId = validateLabIdMiddleware;
 const submissionId = validateUuidParam('submissionId');
 const verdictId = validateUuidParam('verdictId');
+const appealId = validateUuidParam('appealId');
 
 // PA#2 (docs/contract/publish.md): unchanged.
 router.post('/labs/:labId/publish', authMiddleware, labId, publishLabHandler);
@@ -65,5 +72,29 @@ router.post(
 
 // Results / marks (B.7): staff any time, a student only after publish.
 router.get('/labs/:labId/results', authMiddleware, labId, resultsHandler);
+
+// PA#5 (docs/contract/pa5-interfaces.md): appeals (section 2), marks after publish (section 3).
+router.post(
+  '/submissions/:submissionId/appeals',
+  authMiddleware,
+  submissionId,
+  jsonBody('16kb'),
+  createAppealHandler
+);
+router.get('/labs/:labId/appeals', authMiddleware, labId, listAppealsHandler);
+router.post(
+  '/appeals/:appealId/decision',
+  authMiddleware,
+  appealId,
+  jsonBody('16kb'),
+  decideAppealHandler
+);
+router.post(
+  '/submissions/:submissionId/mark-adjustments',
+  authMiddleware,
+  submissionId,
+  jsonBody('16kb'),
+  adjustMarkHandler
+);
 
 export default router;

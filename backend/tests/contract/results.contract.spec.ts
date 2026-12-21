@@ -196,7 +196,9 @@ describe('Results contract (B.7)', () => {
         outcome: 'VIOLATION',
         deducted: 3,
         evidence: [{ line: 3, text: '  std::sort(a, a + n);' }],
-        note: 'std::sort on line 3'
+        note: 'std::sort on line 3',
+        reason: 'std::sort on line 3',
+        appeal: null
       },
       {
         constraintId: s.c.C2,
@@ -206,7 +208,10 @@ describe('Results contract (B.7)', () => {
         outcome: 'PASS',
         deducted: 0,
         evidence: [],
-        note: 'recursive merge sort, the model timed out'
+        // pa5-interfaces.md section 3 (FAQ-08): no note or reason without a deduction.
+        note: null,
+        reason: null,
+        appeal: null
       }
     ]);
     // The model's own verdict, source and reason never reach the student.
@@ -237,7 +242,8 @@ describe('Results contract (B.7)', () => {
       submittedAt: null,
       score: null,
       totalDeduction: 0,
-      constraints: []
+      constraints: [],
+      markChanges: []
     });
   });
 
