@@ -1,4 +1,4 @@
-import { trace } from '@opentelemetry/api';
+import { activeSpanIds, emitOtlpLog } from '@leetkob/checker';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -20,14 +20,8 @@ export interface JsonLogRecord extends StructuredLogFields {
   traceId?: string;
 }
 
-const ZERO_TRACE_ID = '00000000000000000000000000000000';
-
 export function activeTraceId(): string | undefined {
-  const spanContext = trace.getActiveSpan()?.spanContext();
-  if (!spanContext?.traceId || spanContext.traceId === ZERO_TRACE_ID) {
-    return undefined;
-  }
-  return spanContext.traceId;
+  return activeSpanIds().traceId;
 }
 
 /**
@@ -42,7 +36,7 @@ export function formatJsonLog(
   fields: StructuredLogFields = {},
   now: Date = new Date()
 ): JsonLogRecord {
-  const traceId = activeTraceId();
+  const { traceId } = activeSpanIds();
   const record: JsonLogRecord = {
     time: now.toISOString(),
     level,
@@ -63,13 +57,16 @@ export function formatJsonLog(
 export function writeBackendLog(
   level: LogLevel,
   msg: string,
-  fields: StructuredLogFields = {}
+  fields: StructuredLogFields = {},
+  options: { force?: boolean } = {}
 ): void {
-  if (process.env.NODE_ENV === 'test') return;
+  if (!options.force && process.env.NODE_ENV === 'test') return;
   try {
     const record = formatJsonLog('backend', level, msg, fields);
     process.stdout.write(`${JSON.stringify(record)}\n`);
+    const { spanId } = activeSpanIds();
+    emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
   } catch {
-    /* Logging failure must never affect a request. */
+    // Logging failure must never affect a request.
   }
 }

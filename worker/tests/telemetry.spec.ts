@@ -1,22 +1,42 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { context, trace } from '@opentelemetry/api';
+import { context, metrics, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
-import { formatWorkerLog, isTelemetryEnabled, shutdownTelemetry } from '../src/telemetry';
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader
+} from '@opentelemetry/sdk-metrics';
+import {
+  formatWorkerLog,
+  isTelemetryEnabled,
+  registerLabCostCapGauge,
+  shutdownTelemetry
+} from '../src/telemetry';
 
-describe('Worker telemetry & JSON logging (A3 — contract 7.1, 7.4)', () => {
+describe('Worker telemetry & JSON logging (A3 & C3 — contract 7.1, 7.3, 7.4)', () => {
   const contextManager = new AsyncLocalStorageContextManager();
   const tracerProvider = new BasicTracerProvider();
+  const metricExporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+  const metricReader = new PeriodicExportingMetricReader({
+    exporter: metricExporter,
+    exportIntervalMillis: 60_000
+  });
+  const meterProvider = new MeterProvider({ readers: [metricReader] });
 
   beforeAll(() => {
     contextManager.enable();
     context.setGlobalContextManager(contextManager);
     trace.setGlobalTracerProvider(tracerProvider);
+    metrics.setGlobalMeterProvider(meterProvider);
   });
 
   afterAll(async () => {
     await tracerProvider.shutdown();
+    await meterProvider.shutdown();
     trace.disable();
+    metrics.disable();
     context.disable();
   });
 
@@ -65,5 +85,19 @@ describe('Worker telemetry & JSON logging (A3 — contract 7.1, 7.4)', () => {
 
       span.end();
     });
+  });
+
+  it('exports the configured labCapUsd on leetkob.lab.cost_cap gauge', async () => {
+    metricExporter.reset();
+    registerLabCostCapGauge(3.5);
+    await meterProvider.forceFlush();
+
+    const exported = metricExporter
+      .getMetrics()
+      .flatMap((rm) => rm.scopeMetrics.flatMap((sm) => sm.metrics));
+    const capMetric = exported.find((m) => m.descriptor.name === 'leetkob.lab.cost_cap');
+
+    expect(capMetric).toBeDefined();
+    expect(capMetric?.dataPoints[0]?.value).toBe(3.5);
   });
 });

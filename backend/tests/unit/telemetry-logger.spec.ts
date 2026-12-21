@@ -121,4 +121,47 @@ describe('Backend telemetry & JSON request logging (A3 — contract 7.1, 7.2, 7.
     const finished = spanExporter.getFinishedSpans();
     expect(finished[0]?.attributes['leetkob.submission_id']).toBe(SUB_ID);
   });
+
+  it('reads submissionId from res.locals for appeal/review routes without /submissions/:id', () => {
+    spanExporter.reset();
+    const lines: string[] = [];
+    const middleware = createRequestLogMiddleware({
+      enabled: true,
+      forwardOtlp: false,
+      write: (line) => lines.push(line)
+    });
+
+    const SUB_ID = '55555555-5555-4555-8555-555555555555';
+    const finishListeners: Array<() => void> = [];
+    const req = {
+      method: 'POST',
+      path: '/v1/appeals/66666666-6666-4666-8666-666666666666/decision',
+      baseUrl: '/v1',
+      route: { path: '/appeals/:appealId/decision' }
+    } as unknown as Request;
+
+    const res = {
+      statusCode: 200,
+      locals: {} as Record<string, unknown>,
+      on: (event: string, cb: () => void) => {
+        if (event === 'finish') finishListeners.push(cb);
+      }
+    } as unknown as Response;
+
+    const tracer = trace.getTracer('test');
+    tracer.startActiveSpan('HTTP POST /v1/appeals/:appealId/decision', (span) => {
+      middleware(req, res, () => {
+        res.locals.submissionId = SUB_ID;
+      });
+      for (const cb of finishListeners) cb();
+      span.end();
+    });
+
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.submissionId).toBe(SUB_ID);
+    expect(spanExporter.getFinishedSpans()[0]?.attributes['leetkob.submission_id']).toBe(
+      SUB_ID
+    );
+  });
 });

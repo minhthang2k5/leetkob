@@ -1,8 +1,10 @@
-import { trace } from '@opentelemetry/api';
+import { metrics } from '@opentelemetry/api';
+import type { MeterProvider, ObservableGauge } from '@opentelemetry/api';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { activeSpanIds, emitOtlpLog, flushOtlpLogs } from '@leetkob/checker';
 
 /**
  * Loaded by main.ts before anything else, so instrumentation can patch modules when it
@@ -13,9 +15,11 @@ import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
  */
 const DEFAULT_SERVICE_NAME = 'leetkob-worker';
 const DEFAULT_METRIC_EXPORT_INTERVAL_MS = 30_000;
-const ZERO_TRACE_ID = '00000000000000000000000000000000';
 
 let sdk: NodeSDK | null = null;
+let currentLabCostCapUsd: number | null = null;
+let costCapGaugeProvider: MeterProvider | null = null;
+let costCapGauge: ObservableGauge | null = null;
 
 export interface WorkerLogEvent {
   type: string;
@@ -69,6 +73,37 @@ export function startTelemetry(env: NodeJS.ProcessEnv = process.env): boolean {
   }
 }
 
+/**
+ * Registers the `leetkob.lab.cost_cap` gauge (contract pa5-interfaces.md, 7.3)
+ * so the Grafana "model spend against cap" panel can compare `leetkob.lab.spend`
+ * against the active per-lab cap.
+ */
+export function registerLabCostCapGauge(labCapUsd: number): void {
+  if (!Number.isFinite(labCapUsd) || labCapUsd < 0) return;
+  currentLabCostCapUsd = labCapUsd;
+
+  const provider = metrics.getMeterProvider();
+  if (costCapGauge && costCapGaugeProvider === provider) {
+    return;
+  }
+
+  try {
+    const meter = metrics.getMeter('@leetkob/worker');
+    costCapGauge = meter.createObservableGauge('leetkob.lab.cost_cap', {
+      description: 'Configured per-lab model spending cap in USD',
+      unit: 'USD'
+    });
+    costCapGaugeProvider = provider;
+    costCapGauge.addCallback((result) => {
+      if (currentLabCostCapUsd !== null) {
+        result.observe(currentLabCostCapUsd);
+      }
+    });
+  } catch {
+    // Telemetry must never alter worker startup or grading.
+  }
+}
+
 function workerLogLevel(eventType: string): 'info' | 'warn' | 'error' {
   if (eventType.includes('fail') || eventType.includes('error')) return 'error';
   if (eventType.includes('retry') || eventType.includes('lost')) return 'warn';
@@ -83,11 +118,7 @@ export function formatWorkerLog(
   event: WorkerLogEvent,
   now: Date = new Date()
 ): WorkerJsonLog {
-  const spanContext = trace.getActiveSpan()?.spanContext();
-  const traceId =
-    spanContext?.traceId && spanContext.traceId !== ZERO_TRACE_ID
-      ? spanContext.traceId
-      : undefined;
+  const { traceId } = activeSpanIds();
 
   const record: WorkerJsonLog = {
     time: now.toISOString(),
@@ -103,21 +134,29 @@ export function formatWorkerLog(
 
 export function logWorkerEvent(event: WorkerLogEvent): void {
   try {
-    process.stdout.write(`${JSON.stringify(formatWorkerLog(event))}\n`);
+    const record = formatWorkerLog(event);
+    process.stdout.write(`${JSON.stringify(record)}\n`);
+    const { spanId } = activeSpanIds();
+    emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
   } catch {
-    /* Observability must not change a job outcome. */
+    // Observability must not change a job outcome.
   }
 }
 
 /** Sends what is still buffered. Called once, when the worker stops. */
 export async function shutdownTelemetry(): Promise<void> {
+  try {
+    await flushOtlpLogs();
+  } catch {
+    // Log flush must never fail worker exit.
+  }
   if (!sdk) return;
   const current = sdk;
   sdk = null;
   try {
     await current.shutdown();
   } catch {
-    /* Telemetry shutdown must never fail worker exit. */
+    // Telemetry shutdown must never fail worker exit.
   }
 }
 

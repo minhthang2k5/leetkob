@@ -46,6 +46,14 @@ export { FakeJudge } from './fake-judge';
 export type { FakeJudgeMode, FakeJudgeOptions } from './fake-judge';
 export { applyGuardrails } from './guardrail';
 export { checkHardRule, evaluateHardRules } from './hard-rules';
+export {
+  activeSpanIds,
+  buildOtlpLogPayload,
+  emitOtlpLog,
+  flushOtlpLogs,
+  parseOtlpHeaders
+} from './otlp-log';
+export type { OtlpLogInput } from './otlp-log';
 export { splitLines, stripCommentsKeepLines } from './preprocess';
 
 export interface ExtendedCheckOptions extends CheckOptions {
@@ -112,14 +120,15 @@ async function evaluateSemanticConstraints(
     throw new Error('SemanticJudge is required when modelOff is false');
   }
 
+  const judge = opts.judge;
   const timeoutMs = opts.timeoutMs ?? loadCheckerConfig().timeoutMs;
   const req = { statement, constraints: semanticConstraints, code: strippedCode };
   const { raw, call } = await withModelCallSpan(async () => {
-    const raced = await runWithTimeout(opts.judge!.judge(req, { timeoutMs }), timeoutMs);
+    const raced = await runWithTimeout(judge.judge(req, { timeoutMs }), timeoutMs);
     if (raced.timedOut) {
       const timeoutCall: ModelCallLog = {
-        provider: resolveJudgeProvider(opts.judge!),
-        model: resolveJudgeModel(opts.judge!),
+        provider: resolveJudgeProvider(judge),
+        model: resolveJudgeModel(judge),
         requestId: null,
         inputTokens: 0,
         outputTokens: 0,

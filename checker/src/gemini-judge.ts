@@ -5,6 +5,7 @@ import {
   parseJsonResponseText,
   SYSTEM_PROMPT
 } from './prompt';
+import { activeSpanIds, emitOtlpLog } from './otlp-log';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -128,8 +129,19 @@ export class GeminiJudge implements SemanticJudge {
 
     if (res.status !== 429 || attempt >= this.maxRetries) {
       if (!res.ok && process.env.NODE_ENV !== 'test') {
-        // Log only allowlisted metadata (provider + HTTP status), never raw response bodies.
-        console.error(`[gemini] HTTP ${res.status}`);
+        // Log only allowlisted JSON metadata (provider + HTTP status), never raw response bodies.
+        const { traceId, spanId } = activeSpanIds();
+        const record = {
+          time: new Date().toISOString(),
+          level: 'warn',
+          service: 'worker',
+          msg: 'model.http_error',
+          provider: 'gemini',
+          status: res.status,
+          ...(traceId ? { traceId } : {})
+        };
+        console.error(JSON.stringify(record));
+        emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
       }
       return res;
     }
@@ -138,9 +150,21 @@ export class GeminiJudge implements SemanticJudge {
     const waitMs =
       retryAfterSec > 0 ? retryAfterSec * 1000 : this.retryDelayMs * (attempt + 1);
     if (process.env.NODE_ENV !== 'test') {
-      console.error(
-        `[gemini] HTTP 429 rate-limit, waiting ${Math.round(waitMs / 1000)}s (retry ${attempt + 1}/${this.maxRetries})...`
-      );
+      const { traceId, spanId } = activeSpanIds();
+      const record = {
+        time: new Date().toISOString(),
+        level: 'warn',
+        service: 'worker',
+        msg: 'model.rate_limit_retry',
+        provider: 'gemini',
+        status: 429,
+        waitSec: Math.round(waitMs / 1000),
+        attempt: attempt + 1,
+        maxRetries: this.maxRetries,
+        ...(traceId ? { traceId } : {})
+      };
+      console.error(JSON.stringify(record));
+      emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
     }
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     return this.fetchWithRetry(url, body, signal, attempt + 1);
