@@ -1,21 +1,46 @@
 import { metrics, SpanStatusCode, trace } from '@opentelemetry/api';
+import type { Counter, Histogram, MeterProvider } from '@opentelemetry/api';
 import type { ModelCallLog } from '@leetkob/shared';
 
 const INSTRUMENTATION_NAME = '@leetkob/checker';
+
+interface CachedInstruments {
+  provider: MeterProvider;
+  durationHistogram: Histogram;
+  costCounter: Counter;
+}
+
+let cachedInstruments: CachedInstruments | null = null;
 
 function getTracer() {
   return trace.getTracer(INSTRUMENTATION_NAME);
 }
 
-function getMeter() {
-  return metrics.getMeter(INSTRUMENTATION_NAME);
+function getModelInstruments(): CachedInstruments {
+  const provider = metrics.getMeterProvider();
+  if (cachedInstruments?.provider === provider) {
+    return cachedInstruments;
+  }
+  const meter = metrics.getMeter(INSTRUMENTATION_NAME);
+  cachedInstruments = {
+    provider,
+    durationHistogram: meter.createHistogram('leetkob.model.duration', {
+      description: 'Duration of a semantic model call in seconds',
+      unit: 's'
+    }),
+    costCounter: meter.createCounter('leetkob.model.cost', {
+      description: 'Estimated semantic model spend in USD',
+      unit: 'USD'
+    })
+  };
+  return cachedInstruments;
 }
 
 /**
  * Wraps AST hard-rule evaluation in the `checker.hard_rules` span
  * (contract pa5-interfaces.md, 7.2).
  */
-export async function withHardRulesSpan<T>(
+export function withHardRulesSpan<T>(
   constraintCount: number,
   work: () => Promise<T>
 ): Promise<T> {
@@ -44,16 +69,7 @@ export async function withHardRulesSpan<T>(
  */
 export function recordModelCallMetrics(call: ModelCallLog): void {
   try {
-    const meter = getMeter();
-    const durationHistogram = meter.createHistogram('leetkob.model.duration', {
-      description: 'Duration of a semantic model call in seconds',
-      unit: 's'
-    });
-    const costCounter = meter.createCounter('leetkob.model.cost', {
-      description: 'Estimated semantic model spend in USD',
-      unit: 'USD'
-    });
-
+    const { durationHistogram, costCounter } = getModelInstruments();
     const durationSec = Math.max(0, call.ms) / 1000;
     durationHistogram.record(durationSec, {
       model: call.model,
@@ -64,7 +80,7 @@ export function recordModelCallMetrics(call: ModelCallLog): void {
       costCounter.add(call.costUsd, { model: call.model });
     }
   } catch {
-    /* Telemetry must never alter a grading result. */
+    // Telemetry must never alter a grading result.
   }
 }
 
@@ -72,7 +88,7 @@ export function recordModelCallMetrics(call: ModelCallLog): void {
  * Wraps a single provider call in the `model.call` span with allowlisted GenAI/cost
  * attributes and records checker metrics (contract pa5-interfaces.md, 7.2, 7.3, 7.5).
  */
-export async function withModelCallSpan<T extends { call: ModelCallLog }>(
+export function withModelCallSpan<T extends { call: ModelCallLog }>(
   work: () => Promise<T>
 ): Promise<T> {
   return getTracer().startActiveSpan('model.call', async (span) => {

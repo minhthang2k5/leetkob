@@ -54,7 +54,16 @@ describe('GeminiJudge production logging hygiene (N1-04)', () => {
       const result = await judge.judge(SAMPLE_REQ, { timeoutMs: 1000 });
 
       expect(result.call.status).toBe('API_ERROR');
-      expect(captured).toEqual([`[gemini] HTTP ${status}`]);
+      expect(captured).toHaveLength(1);
+      const parsed = JSON.parse(captured[0]);
+      expect(parsed).toMatchObject({
+        level: 'warn',
+        service: 'worker',
+        msg: 'model.http_error',
+        provider: 'gemini',
+        status
+      });
+      expect(typeof parsed.time).toBe('string');
       expect(captured.some((line) => line.includes(CANARY_KEY))).toBe(false);
       expect(captured.some((line) => line.includes(PROMPT_MARKER))).toBe(false);
     }

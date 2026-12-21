@@ -4,6 +4,7 @@ import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
+import { flushOtlpLogs } from '@leetkob/checker';
 
 /**
  * Loaded by server.ts before anything else, so instrumentation can patch http and
@@ -61,13 +62,18 @@ export function startTelemetry(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 export async function shutdownTelemetry(): Promise<void> {
+  try {
+    await flushOtlpLogs();
+  } catch {
+    // Log flush must never fail process exit.
+  }
   if (!sdk) return;
   const current = sdk;
   sdk = null;
   try {
     await current.shutdown();
   } catch {
-    /* Telemetry shutdown must never fail process exit. */
+    // Telemetry shutdown must never fail process exit.
   }
 }
 

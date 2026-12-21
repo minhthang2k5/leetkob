@@ -10,7 +10,12 @@ import {
   PeriodicExportingMetricReader
 } from '@opentelemetry/sdk-metrics';
 import type { CheckConstraint, ModelCallLog, SemanticJudge } from '@leetkob/shared';
-import { checkSubmission } from '../src/index';
+import {
+  checkSubmission,
+  emitOtlpLog,
+  flushOtlpLogs,
+  parseOtlpHeaders
+} from '../src/index';
 
 const BAN_CONSTRAINT: CheckConstraint = {
   id: 'c1',
@@ -221,5 +226,73 @@ describe('Checker OTel spans and metrics (C3 — contract 7.2, 7.3, 7.5)', () =>
     const offSpans = spanExporter.getFinishedSpans();
     expect(offSpans.some((s) => s.name === 'checker.hard_rules')).toBe(true);
     expect(offSpans.some((s) => s.name === 'model.call')).toBe(false);
+  });
+
+  it('forwards structured JSON logs to OTLP /v1/logs with decoded headers when endpoint is set', async () => {
+    const requests: Array<{
+      url: string;
+      headers: Record<string, string>;
+      body: string;
+    }> = [];
+    const mockFetch = (async (url: string | URL, init?: RequestInit) => {
+      requests.push({
+        url: String(url),
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: String(init?.body ?? '')
+      });
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    expect(parseOtlpHeaders('Authorization=Basic%20dGVzdA==,X-Custom=abc')).toEqual({
+      Authorization: 'Basic dGVzdA==',
+      'X-Custom': 'abc'
+    });
+
+    // No-op when endpoint is unset
+    emitOtlpLog(
+      {
+        time: '2026-12-21T15:00:00.000Z',
+        level: 'info',
+        service: 'backend',
+        msg: 'http.request'
+      },
+      {},
+      mockFetch
+    );
+    await flushOtlpLogs();
+    expect(requests).toHaveLength(0);
+
+    // Emits OTLP JSON to /v1/logs when endpoint is set
+    emitOtlpLog(
+      {
+        time: '2026-12-21T15:00:00.000Z',
+        level: 'info',
+        service: 'backend',
+        msg: 'http.request',
+        submissionId: 'sub-otlp-1',
+        traceId: '0123456789abcdef0123456789abcdef',
+        spanId: '0123456789abcdef'
+      },
+      {
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otlp.example/otlp/',
+        OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Basic%20dGVzdA==',
+        OTEL_SERVICE_NAME: 'leetkob-backend',
+        OTEL_RESOURCE_ATTRIBUTES: 'service.namespace=leetkob'
+      },
+      mockFetch
+    );
+    await flushOtlpLogs();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toBe('https://otlp.example/otlp/v1/logs');
+    expect(requests[0].headers['Content-Type']).toBe('application/json');
+    expect(requests[0].headers.Authorization).toBe('Basic dGVzdA==');
+
+    const payload = JSON.parse(requests[0].body);
+    const logRecord = payload.resourceLogs[0].scopeLogs[0].logRecords[0];
+    expect(logRecord.traceId).toBe('0123456789abcdef0123456789abcdef');
+    expect(logRecord.spanId).toBe('0123456789abcdef');
+    expect(logRecord.severityText).toBe('INFO');
+    expect(logRecord.body.stringValue).toContain('"submissionId":"sub-otlp-1"');
   });
 });

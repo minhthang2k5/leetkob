@@ -1,5 +1,5 @@
 // Must stay first: see telemetry.ts.
-import { logWorkerEvent, shutdownTelemetry } from './telemetry';
+import { logWorkerEvent, registerLabCostCapGauge, shutdownTelemetry } from './telemetry';
 import { PrismaClient } from '@prisma/client';
 import { createWorker, defaultDeps, SubmissionStore } from './index';
 import { workerModelOptions, workerRuntimeOptions } from './config';
@@ -9,6 +9,9 @@ async function main() {
   if (!process.env.WORKER_SAMPLE_SEED) throw new Error('WORKER_SAMPLE_SEED is required');
   const modelOptions = workerModelOptions();
   const { concurrency, reservationUsd } = workerRuntimeOptions();
+  if (typeof modelOptions.labCapUsd === 'number') {
+    registerLabCostCapGauge(modelOptions.labCapUsd);
+  }
   const db = new PrismaClient();
   const controller = new AbortController();
   const stop = () => controller.abort();
