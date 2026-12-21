@@ -1,6 +1,8 @@
 import { ApiError, toProblem } from './problem';
 import type {
   Api,
+  Appeal,
+  MarkChange,
   EvidenceLine,
   Lab,
   LabResults,
@@ -92,6 +94,19 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
         evidence
       }),
     publish: (labId) => call<PublishReceipt>('POST', `/labs/${id(labId)}/publish`),
-    getResults: (labId) => call<LabResults>('GET', `/labs/${id(labId)}/results`)
+    getResults: (labId) => call<LabResults>('GET', `/labs/${id(labId)}/results`),
+    createAppeal: (submissionId, constraintId, explanation) =>
+      call<Appeal>('POST', `/submissions/${id(submissionId)}/appeals`, {
+        constraintId,
+        explanation
+      }),
+    listAppeals: (labId) => call<Appeal[]>('GET', `/labs/${id(labId)}/appeals`),
+    decideAppeal: (appealId, decision, reason) =>
+      call<Appeal>('POST', `/appeals/${id(appealId)}/decision`, { decision, reason }),
+    adjustMark: (submissionId, score, reason) =>
+      call<MarkChange>('POST', `/submissions/${id(submissionId)}/mark-adjustments`, {
+        score,
+        reason
+      })
   };
 }

@@ -217,6 +217,114 @@ describe('mock API keeps the server rules the UI relies on', () => {
   });
 });
 
+// Each mock call waits like a network round trip, and these flows make many calls.
+describe(
+  'mock appeals and marks after publish (pa5-interfaces.md sections 2, 3)',
+  { timeout: 20_000 },
+  () => {
+    async function publishFirstLab() {
+      const { lab } = await firstLabOf('ta.a');
+      const queue = await api.getReviewQueue(lab.id);
+      for (const v of queue.items
+        .flatMap((i) => i.verdicts)
+        .filter((x) => x.requiresReview)) {
+        await api.review(v.id, 'CONFIRMED');
+      }
+      await api.publish(lab.id);
+      return lab;
+    }
+
+    /** A student of class A whose counted submission has a deduction. */
+    async function studentWithDeduction(labId: string) {
+      for (const username of ['sv.an', 'sv.binh', 'sv.chi', 'sv.dung']) {
+        await as(username);
+        const [mine] = (await api.getResults(labId)).items;
+        const row = mine.constraints.find((c) => c.deducted > 0);
+        if (mine.submissionId && row) return { username, mine, row };
+      }
+      throw new Error('the seed has no deduction to appeal');
+    }
+
+    it('lets a student appeal a deduction once; accepting removes it and logs the change', async () => {
+      const lab = await publishFirstLab();
+      const { username, mine, row } = await studentWithDeduction(lab.id);
+
+      const appeal = await api.createAppeal(
+        mine.submissionId!,
+        row.constraintId,
+        'Em tự viết.'
+      );
+      expect(appeal).toMatchObject({ status: 'PENDING', constraintCode: row.code });
+      expect(appeal).not.toHaveProperty('studentName');
+      await expect(
+        api.createAppeal(mine.submissionId!, row.constraintId, 'Lần nữa.')
+      ).rejects.toMatchObject({ status: 409, code: 'APPEAL_EXISTS' });
+
+      await as('ta.a');
+      const [listed] = await api.listAppeals(lab.id);
+      expect(listed.studentName).toBeTruthy();
+      await expect(api.decideAppeal(listed.id, 'ACCEPTED', '  ')).rejects.toMatchObject({
+        status: 400
+      });
+      const decided = await api.decideAppeal(listed.id, 'ACCEPTED', 'Đúng là tự viết.');
+      expect(decided.status).toBe('ACCEPTED');
+      await expect(
+        api.decideAppeal(listed.id, 'REJECTED', 'Đổi ý.')
+      ).rejects.toMatchObject({ status: 409, code: 'APPEAL_DECIDED' });
+
+      await as(username);
+      const [after] = (await api.getResults(lab.id)).items;
+      const removed = after.constraints.find((c) => c.constraintId === row.constraintId)!;
+      expect(removed).toMatchObject({ outcome: 'PASS', deducted: 0 });
+      expect(removed.appeal?.status).toBe('ACCEPTED');
+      expect(after.score).toBe(Math.min(10, mine.score! + row.deducted));
+      expect(after.markChanges).toEqual([
+        expect.objectContaining({
+          kind: 'APPEAL_ACCEPTED',
+          oldScore: mine.score,
+          newScore: after.score
+        })
+      ]);
+      expect(after.markChanges[0]).not.toHaveProperty('changedBy');
+    });
+
+    it('refuses an appeal before publish and from staff', async () => {
+      const { lab } = await firstLabOf('ta.a');
+      await expect(api.listAppeals(lab.id)).resolves.toEqual([]);
+      await expect(
+        api.createAppeal('00000000-0000-4000-8000-000000000000', 'x', 'why')
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('lets a TA set a mark 0–10 with a reason; each change records the mark it replaced', async () => {
+      const lab = await publishFirstLab();
+      const { mine } = await studentWithDeduction(lab.id);
+      await expect(api.adjustMark(mine.submissionId!, 9, 'x')).rejects.toMatchObject({
+        status: 403
+      });
+
+      await as('ta.a');
+      await expect(api.adjustMark(mine.submissionId!, 11, 'x')).rejects.toMatchObject({
+        status: 400
+      });
+      const first = await api.adjustMark(mine.submissionId!, 9, 'Kiểm tra lại.');
+      expect(first).toMatchObject({
+        oldScore: mine.score,
+        newScore: 9,
+        kind: 'MANUAL_ADJUSTMENT'
+      });
+      const second = await api.adjustMark(mine.submissionId!, 0, 'Chép bài.');
+      expect(second.oldScore).toBe(9);
+      const row = (await api.getResults(lab.id)).items.find(
+        (i) => i.submissionId === mine.submissionId
+      )!;
+      expect(row.score).toBe(0);
+      expect(row.markChanges.map((m) => m.newScore)).toEqual([9, 0]);
+      expect(row.markChanges[0].changedBy).toBeTruthy();
+    });
+  }
+);
+
 describe('describeProblem', () => {
   it('tells the person what to do, keyed on the code, not the title', () => {
     const err = new ApiError({

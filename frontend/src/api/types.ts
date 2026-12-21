@@ -159,8 +159,48 @@ export interface ResultConstraint {
   outcome: FinalOutcome;
   deducted: number;
   evidence: EvidenceLine[];
+  /** The TA's note; null unless the outcome is VIOLATION (FAQ-08). */
   note: string | null;
+  /** Why marks came off: the TA's note, or the automatic reason (pa5-interfaces.md §3). */
+  reason: string | null;
+  appeal: Appeal | null;
 }
+
+/** docs/contract/pa5-interfaces.md section 2: one appeal per deduction. */
+export type AppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+export interface Appeal {
+  id: string;
+  labId: string;
+  submissionId: string;
+  constraintId: string;
+  constraintCode: string;
+  /** Staff only. */
+  studentName?: string;
+  status: AppealStatus;
+  explanation: string;
+  createdAt: string;
+  reason: string | null;
+  decidedAt: string | null;
+  /** Staff only. */
+  decidedBy?: string | null;
+}
+
+/** Section 3: every change of a mark after publish, oldest first. */
+export interface MarkChange {
+  id: string;
+  kind: 'APPEAL_ACCEPTED' | 'MANUAL_ADJUSTMENT';
+  oldScore: number;
+  newScore: number;
+  reason: string;
+  createdAt: string;
+  /** Staff only. */
+  changedBy?: string | null;
+}
+
+/** FAQ-13: appeals close 7 × 24 hours after publish. */
+export const APPEAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const APPEAL_TEXT_MAX = 2000;
 
 export interface StudentResult {
   studentId: string;
@@ -168,9 +208,11 @@ export interface StudentResult {
   status: 'SCORED' | 'NO_ACCEPTED_SUBMISSION';
   submissionId: string | null;
   submittedAt: string | null;
+  /** The current mark: the latest MarkChange, else the formula. */
   score: number | null;
   totalDeduction: number;
   constraints: ResultConstraint[];
+  markChanges: MarkChange[];
 }
 
 export interface LabResults {
@@ -207,4 +249,16 @@ export interface Api {
   ): Promise<Verdict>;
   publish(labId: string): Promise<PublishReceipt>;
   getResults(labId: string): Promise<LabResults>;
+  createAppeal(
+    submissionId: string,
+    constraintId: string,
+    explanation: string
+  ): Promise<Appeal>;
+  listAppeals(labId: string): Promise<Appeal[]>;
+  decideAppeal(
+    appealId: string,
+    decision: 'ACCEPTED' | 'REJECTED',
+    reason: string
+  ): Promise<Appeal>;
+  adjustMark(submissionId: string, score: number, reason: string): Promise<MarkChange>;
 }

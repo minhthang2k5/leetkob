@@ -647,3 +647,20 @@ Changed:
 - Test AL-03 assistant viết sai mã 404 (`NOT_FOUND`); API sẵn có trả `LAB_NOT_FOUND`, sửa test theo API.
 
 Verified (máy local, Postgres 16): `lint`, `format:check`, `typecheck` đạt; backend 142/142, trong đó 27 test mới ở `appeals.contract.spec.ts`, có ca gửi đồng thời cho tạo khiếu nại, quyết định và sửa điểm. Chưa chạy CI, chưa deploy.
+
+## 2026-12-21 — N0: A2, giao diện khiếu nại và sửa điểm
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: dựng bản xem trước giao diện để duyệt, rồi code A2 theo bản đã duyệt.
+
+Kept:
+- Sinh viên: dải báo còn mấy ngày để khiếu nại, nút "Khiếu nại khoản này" ở từng khoản trừ, hộp thoại gửi có bộ đếm 2000 ký tự, trạng thái khiếu nại dưới từng khoản và lịch sử điểm.
+- TA: trang khiếu nại theo lab (lọc Chờ xử lý / Chấp nhận / Bác), mục Khiếu nại ở thanh bên có số đang chờ, nút Khiếu nại ở trang lab, khung sửa điểm và lịch sử trong bảng điểm.
+- Khi server trả `409 APPEAL_DECIDED`, thẻ báo "vừa được xử lý ở nơi khác", tải lại và giữ thẻ trong khung nhìn với quyết định thật.
+- Mock API có đủ bốn endpoint với cùng thứ tự lỗi như server, để `npm run dev:mock` dùng được.
+
+Changed:
+- Khung `.note` xếp mỗi thẻ con thành một hàng nên chữ đậm tách dòng; phát hiện khi xem trên trình duyệt, bọc nội dung trong một `span`.
+- Ba test mock gọi nhiều lần nên quá 5 giây; đặt timeout 20 giây cho nhóm đó.
+
+Verified: `lint` (chỉ 2 cảnh báo có sẵn ở `AuthContext.tsx`), `format:check`, `typecheck`, `build` đạt; 43/43 test frontend, trong đó 3 test mới cho khiếu nại và sửa điểm trên mock. Xem trên trình duyệt với `dev:mock`: sinh viên gửi khiếu nại, TA gặp ca đã có quyết định ở tab khác, TA sửa điểm 2 → 7. Chưa chạy với backend thật.

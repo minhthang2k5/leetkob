@@ -93,6 +93,19 @@ export function describeProblem(err: unknown): string {
         ? first.detail
         : (err.problem.detail ?? 'Kiểm tra lại các ô đang báo lỗi.');
     }
+    // docs/contract/pa5-interfaces.md, sections 1–3.
+    case 'APPEAL_WINDOW_CLOSED':
+      return 'Đã quá 7 ngày kể từ lúc công bố điểm, không nhận khiếu nại nữa.';
+    case 'APPEAL_EXISTS':
+      return 'Khoản này đã được khiếu nại. Mỗi khoản trừ chỉ khiếu nại một lần.';
+    case 'NOT_APPEALABLE':
+      return 'Khoản này không còn trừ điểm bài được tính của bạn, nên không cần khiếu nại.';
+    case 'APPEAL_NOT_FOUND':
+      return 'Khiếu nại này không còn nữa. Tải lại trang.';
+    case 'APPEAL_DECIDED':
+      return 'Khiếu nại này vừa được xử lý ở nơi khác. Đã tải lại kết quả mới.';
+    case 'SUBMISSION_NOT_COUNTED':
+      return 'Bài này không phải bài được tính điểm của sinh viên, nên không sửa điểm được.';
     case 'NETWORK_ERROR':
       return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
     default:

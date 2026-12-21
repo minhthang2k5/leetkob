@@ -94,7 +94,8 @@ const PATHS: Record<string, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
   plus: 'M12 5v14M5 12h14',
   out: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
-  back: 'M15 6l-6 6 6 6'
+  back: 'M15 6l-6 6 6 6',
+  appeal: 'M5 5h14v10H9l-4 4zM9 9h6M9 12h4'
 };
 
 /** Simple stroke icons; decorative, so hidden from assistive tech. */
