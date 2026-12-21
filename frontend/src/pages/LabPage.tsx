@@ -10,11 +10,9 @@ import { formatTime } from '../lib/format';
 import { labState, pendingReviews } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
 import { useAppealCounts } from '../lib/useAppealCounts';
+import { pollWhileInFlight } from '../lib/polling';
 import { StudentSubmit } from './student/StudentSubmit';
 import { ResultDetail } from './ResultsPage';
-
-const inFlight = (list?: Submission[]) =>
-  !!list?.some((s) => s.status === 'QUEUED' || s.status === 'RUNNING');
 
 export function LabPage() {
   const { labId = '' } = useParams();
@@ -30,7 +28,7 @@ export function LabPage() {
     queryFn: () => api.listSubmissions(labId),
     enabled: lab.isSuccess,
     // Results arrive from the worker; poll only while something is still in the queue.
-    refetchInterval: (q) => (inFlight(q.state.data) ? 1500 : false)
+    refetchInterval: (q) => pollWhileInFlight(q.state.data)
   });
   const published = lab.data?.status === 'PUBLISHED';
   const myResult = useQuery({

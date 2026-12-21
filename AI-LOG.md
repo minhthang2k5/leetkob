@@ -680,3 +680,12 @@ Kept:
 Rejected: gắn kết quả chấm vào span bằng log chứa code hoặc output: mục 7.5 cấm.
 
 Verified (máy local, Postgres 16): 4 test mới ở `worker/tests/tracing.integration.spec.ts` với SDK thật và exporter trong bộ nhớ: cùng trace id với request nộp bài, quan hệ cha con, thời điểm bắt đầu của `queue.wait`, không lộ code, tên hay token, lần thử lại giữ trace cũ.
+
+## 2026-12-21 — N0: A5, trang bài nộp tự cập nhật
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm phần còn lại của A5 (lý do trừ và FAQ-08 đã xong ở A1, A2).
+
+Kept: trang `/submissions/:id` hỏi lại mỗi 1,5 giây khi bài còn `QUEUED` hoặc `RUNNING`, dừng khi xong; lúc bài chấm xong thì làm mới luôn danh sách bài nộp và điểm của lab. Trạng thái nằm trong vùng `aria-live` để trình đọc màn hình báo. Trang lab dùng chung hàm `pollWhileInFlight` thay cho bản viết riêng.
+
+Verified: `lint`, `typecheck` đạt; frontend 45/45 (2 test mới). Với backend local: nộp một bài, mở trang bài nộp, trang hỏi lại đều; đổi bài sang `JUDGED` trong database thì trang tự hiện "Sai kết quả, 1/2 test" không cần tải lại, và ngừng hỏi.
