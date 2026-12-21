@@ -651,3 +651,16 @@ Rejected:
 - Ghi `OTEL_EXPORTER_OTLP_HEADERS` hoặc tài khoản từ `ACCESS.md` vào repo, test fixture hay log.
 
 Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (gồm `telemetry.spec.ts` kiểm span/metric/OTLP `/v1/logs`/no-leak canary và `gemini-judge-logging.spec.ts`), `backend` (`telemetry-logger.spec.ts` gồm `res.locals.submissionId`, `api-error.spec.ts`), `worker` (`telemetry.spec.ts` gồm gauge `leetkob.lab.cost_cap`), `lint`, `typecheck`, `format:check`, `build` cho cả 3 workspace, và `node scripts/check-eval-data.mjs` (SHA-256 dev set giữ nguyên). Không gọi model thật trong unit test.
+
+## 2026-12-21 — N2: PA#5 C2 script 80 tài khoản SV và C4 load runner + Dockerfile
+
+Tool: Antigravity (Google Gemini).
+Asked for: viết script `C2` tạo 80 tài khoản sinh viên idempotent trong một lớp (mật khẩu qua env, không lưu trong git) và công cụ `C4` (`load/` + `load/Dockerfile`) đăng nhập trước, TA tạo lab mới, bắn 80 bài song song trong 10 giây, retry `429` với cùng `Idempotency-Key`, chạy bằng một lệnh `docker run` không mount.
+
+Kept: `backend/prisma/load-accounts.ts` (`db:seed:load-accounts`) upsert lớp và 80 sinh viên (`load.sv.01`..`load.sv.80`), kiểm tra mật khẩu ≥ 12 ký tự và không in mật khẩu trong lỗi; `load/src/load-test.mjs` thuần Node 20 ESM (0 dependency ngoài) và `load/Dockerfile` chạy non-root `USER node` không cần volume mount.
+
+Changed: gộp hai commit `C2` (`412d37b`) và `C4` (`54c0087`) từ nhánh `feat/pa5-n2-load` vào `feat/pa5-n2-telemetry` để review và tích hợp cùng PR #38.
+
+Rejected: lưu mật khẩu mặc định của 80 tài khoản trong repo hay trong Docker image; cài thêm thư viện HTTP ngoài cho `load/` (dùng `fetch()` có sẵn của Node 20 giúp image gọn và không sửa `package-lock.json`).
+
+Verified: `backend/tests/unit/load-accounts.spec.ts` (3/3 PASS), `node --test load/test/load-test.test.mjs` (3/3 PASS, gồm kiểm thử retry `429` giữ đúng `Idempotency-Key` và không lộ mật khẩu trong summary), `backend` `lint`/`typecheck`/`format:check` PASS, `node scripts/check-eval-data.mjs` OK.
