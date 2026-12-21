@@ -664,3 +664,19 @@ Changed:
 - Ba test mock gọi nhiều lần nên quá 5 giây; đặt timeout 20 giây cho nhóm đó.
 
 Verified: `lint` (chỉ 2 cảnh báo có sẵn ở `AuthContext.tsx`), `format:check`, `typecheck`, `build` đạt; 43/43 test frontend, trong đó 3 test mới cho khiếu nại và sửa điểm trên mock. Xem trên trình duyệt với `dev:mock`: sinh viên gửi khiếu nại, TA gặp ca đã có quyết định ở tab khác, TA sửa điểm 2 → 7. Chưa chạy với backend thật.
+
+## 2026-12-21 — N0: A4, một trace xuyên hàng đợi
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm A4 theo `docs/contract/pa5-interfaces.md` mục 7.2.
+
+Kept:
+- Worker đọc `traceparent` lưu cùng bài nộp và tiếp tục đúng trace của request nộp bài. Không có `traceparent` thì mở trace mới.
+- Span `queue.wait` (từ `createdAt` tới lúc claim), `submission.process` (cha của mọi bước của một lần chấm), `sandbox.judge`, `verdict.store`, cùng ba thuộc tính chung `leetkob.submission_id`, `leetkob.lab_id`, `leetkob.attempt`. Span của checker tự nằm dưới `submission.process` vì chạy trong ngữ cảnh đang mở.
+- Lỗi chỉ ghi tên lớp (`error.type`), không ghi message (mục 7.5).
+- Ba metric của worker theo mục 7.3: `leetkob.submission.latency` (chỉ kết quả cuối), `leetkob.judge.duration`, `leetkob.verdicts`. Chưa có ai làm ba metric này nên A4 làm luôn, vì chúng ghi ở `runner.ts`.
+- Mọi lệnh gọi telemetry được bọc lại, telemetry hỏng không đổi kết quả chấm.
+
+Rejected: gắn kết quả chấm vào span bằng log chứa code hoặc output: mục 7.5 cấm.
+
+Verified (máy local, Postgres 16): 4 test mới ở `worker/tests/tracing.integration.spec.ts` với SDK thật và exporter trong bộ nhớ: cùng trace id với request nộp bài, quan hệ cha con, thời điểm bắt đầu của `queue.wait`, không lộ code, tên hay token, lần thử lại giữ trace cũ.
