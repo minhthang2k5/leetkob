@@ -431,7 +431,7 @@ export function Breakdown({
         return (
           <li
             key={c.constraintId}
-            className={`breakdown-row is-${c.outcome.toLowerCase()}`}
+            className={`breakdown-row is-${c.outcome.toLowerCase()}${removed ? ' is-refunded' : ''}`}
           >
             <span className="code-chip">{c.code}</span>
             <div className="breakdown-body">
@@ -451,24 +451,24 @@ export function Breakdown({
                   <strong>Lý do trừ:</strong> {c.reason}
                 </p>
               )}
-              {c.appeal && (
-                <AppealStatusBox
-                  appeal={c.appeal}
-                  deduction={c.deduction}
-                  staff={staff}
-                />
-              )}
+              {c.appeal && <AppealStatusBox appeal={c.appeal} staff={staff} />}
               {action?.(c)}
             </div>
-            <div className="breakdown-side">
-              <span className={`outcome outcome-${c.outcome.toLowerCase()}`}>
-                {outcomeLabel[c.outcome]}
-              </span>
-              <span className="breakdown-points num">
-                {removed && <s className="struck">−{c.deduction}</s>}{' '}
-                {c.outcome === 'VIOLATION' ? `−${c.deducted}` : '0'}
-              </span>
-            </div>
+            {removed ? (
+              <div className="breakdown-side">
+                <span className="refund num">+{c.deduction}</span>
+                <span className="refund-label">đã hoàn điểm</span>
+              </div>
+            ) : (
+              <div className="breakdown-side">
+                <span className={`outcome outcome-${c.outcome.toLowerCase()}`}>
+                  {outcomeLabel[c.outcome]}
+                </span>
+                <span className="breakdown-points num">
+                  {c.outcome === 'VIOLATION' ? `−${c.deducted}` : '0'}
+                </span>
+              </div>
+            )}
           </li>
         );
       })}

@@ -2124,6 +2124,52 @@ kbd {
   color: var(--pass);
 }
 
+.breakdown-row.is-refunded {
+  border-color: #b9dfc8;
+  border-left-color: var(--pass);
+}
+
+.appeal-granted {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--t-sm);
+}
+
+.appeal-granted-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--pass);
+  color: #fff;
+}
+
+.appeal-granted-body {
+  display: grid;
+  gap: 2px;
+}
+
+.appeal-granted-quote {
+  color: var(--ink-2);
+}
+
+.refund {
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--pass);
+}
+
+.refund-label {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--pass);
+}
+
 .appeal-rejected {
   background: var(--surface-sunk);
   border: 1px solid var(--line);
@@ -2132,11 +2178,6 @@ kbd {
 .appeal-meta {
   color: var(--muted);
   font-size: var(--t-xs);
-}
-
-.struck {
-  color: var(--muted);
-  font-weight: 400;
 }
 
 .tag {

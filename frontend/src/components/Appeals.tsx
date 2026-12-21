@@ -9,15 +9,7 @@ import { ErrorNote } from './Feedback';
 // result, the TA's marks table and the appeals page.
 
 /** The state of one appeal, under the deduction it is about. */
-export function AppealStatusBox({
-  appeal,
-  deduction,
-  staff
-}: {
-  appeal: Appeal;
-  deduction: number;
-  staff: boolean;
-}) {
+export function AppealStatusBox({ appeal, staff }: { appeal: Appeal; staff: boolean }) {
   const who = staff ? 'Sinh viên' : 'Bạn';
   if (appeal.status === 'PENDING') {
     return (
@@ -31,14 +23,45 @@ export function AppealStatusBox({
       </div>
     );
   }
-  const accepted = appeal.status === 'ACCEPTED';
+  if (appeal.status === 'ACCEPTED') {
+    // Design option A: the TA's answer as a signed message; the refund sits on the right.
+    return (
+      <div className="appeal-granted">
+        <span className="appeal-granted-icon" aria-hidden="true">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            focusable="false"
+          >
+            <path d="M5 12l5 5L20 7" />
+          </svg>
+        </span>
+        <div className="appeal-granted-body">
+          <strong>
+            {staff ? 'Đã chấp nhận khiếu nại' : 'Trợ giảng chấp nhận khiếu nại của bạn'}
+          </strong>
+          {appeal.reason && (
+            <span className="appeal-granted-quote">“{appeal.reason}”</span>
+          )}
+          <span className="appeal-meta">
+            {(staff && appeal.decidedBy) || 'Trợ giảng'} · {formatTime(appeal.decidedAt)}
+          </span>
+          <span className="appeal-meta">
+            {who} đã viết: “{appeal.explanation}”
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className={`appeal ${accepted ? 'appeal-accepted' : 'appeal-rejected'}`}>
-      <strong>
-        {accepted
-          ? `Khiếu nại được chấp nhận · bỏ khoản trừ ${deduction} điểm`
-          : `Khiếu nại bị bác · ${formatTime(appeal.decidedAt)}`}
-      </strong>
+    <div className="appeal appeal-rejected">
+      <strong>Khiếu nại bị bác · {formatTime(appeal.decidedAt)}</strong>
       {appeal.reason && (
         <span>
           {staff && appeal.decidedBy ? appeal.decidedBy : 'Trợ giảng'}: {appeal.reason}
@@ -49,7 +72,7 @@ export function AppealStatusBox({
           {who} viết: “{appeal.explanation}”
         </span>
       )}
-      {!accepted && !staff && (
+      {!staff && (
         <span className="appeal-meta">Khoản này đã khiếu nại, không gửi lại được.</span>
       )}
     </div>
