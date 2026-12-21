@@ -16,6 +16,7 @@ import { applyGuardrails } from './guardrail';
 import { evaluateHardRules } from './hard-rules';
 import { splitLines, stripCommentsKeepLines } from './preprocess';
 import { buildAnonymizedPrompt } from './prompt';
+import { withHardRulesSpan, withModelCallSpan } from './telemetry';
 
 export {
   AnthropicJudge,
@@ -45,6 +46,14 @@ export { FakeJudge } from './fake-judge';
 export type { FakeJudgeMode, FakeJudgeOptions } from './fake-judge';
 export { applyGuardrails } from './guardrail';
 export { checkHardRule, evaluateHardRules } from './hard-rules';
+export {
+  activeSpanIds,
+  buildOtlpLogPayload,
+  emitOtlpLog,
+  flushOtlpLogs,
+  parseOtlpHeaders
+} from './otlp-log';
+export type { OtlpLogInput } from './otlp-log';
 export { splitLines, stripCommentsKeepLines } from './preprocess';
 
 export interface ExtendedCheckOptions extends CheckOptions {
@@ -111,36 +120,29 @@ async function evaluateSemanticConstraints(
     throw new Error('SemanticJudge is required when modelOff is false');
   }
 
+  const judge = opts.judge;
   const timeoutMs = opts.timeoutMs ?? loadCheckerConfig().timeoutMs;
   const req = { statement, constraints: semanticConstraints, code: strippedCode };
-  const raced = await runWithTimeout(opts.judge.judge(req, { timeoutMs }), timeoutMs);
+  const { raw, call } = await withModelCallSpan(async () => {
+    const raced = await runWithTimeout(judge.judge(req, { timeoutMs }), timeoutMs);
+    if (raced.timedOut) {
+      const timeoutCall: ModelCallLog = {
+        provider: resolveJudgeProvider(judge),
+        model: resolveJudgeModel(judge),
+        requestId: null,
+        inputTokens: 0,
+        outputTokens: 0,
+        ms: timeoutMs,
+        costUsd: 0,
+        status: 'TIMEOUT',
+        // The anonymised prompt that was sent: evidence that no comment or identity left.
+        prompt: buildAnonymizedPrompt(req)
+      };
+      return { raw: null, call: timeoutCall };
+    }
+    return raced.value;
+  });
 
-  if (raced.timedOut) {
-    const timeoutCall: ModelCallLog = {
-      provider: resolveJudgeProvider(opts.judge),
-      model: resolveJudgeModel(opts.judge),
-      requestId: null,
-      inputTokens: 0,
-      outputTokens: 0,
-      ms: timeoutMs,
-      costUsd: 0,
-      status: 'TIMEOUT',
-      // The anonymised prompt that was sent: evidence that no comment or identity left.
-      prompt: buildAnonymizedPrompt(req)
-    };
-    return {
-      verdicts: applyGuardrails(
-        semanticConstraints,
-        null,
-        timeoutCall,
-        originalLines,
-        strippedLines
-      ),
-      calls: [timeoutCall]
-    };
-  }
-
-  const { raw, call } = raced.value;
   return {
     verdicts: applyGuardrails(
       semanticConstraints,
@@ -179,7 +181,9 @@ export async function checkSubmission(
   }
 
   const verdictById = new Map<string, CheckVerdict>();
-  const hardVerdicts = await evaluateHardRules(banConstraints, input.code, strippedCode);
+  const hardVerdicts = await withHardRulesSpan(banConstraints.length, () =>
+    evaluateHardRules(banConstraints, input.code, strippedCode)
+  );
   for (const v of hardVerdicts) {
     verdictById.set(v.constraintId, v);
   }

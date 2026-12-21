@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { sendInternalError } from '../utils/problem';
 import { errorKind } from '../utils/api-error';
+import { writeBackendLog } from '../utils/logger';
 
 export function errorHandlerMiddleware(
   err: Error,
@@ -11,7 +12,12 @@ export function errorHandlerMiddleware(
 ): void {
   // Never expose internal stack traces, DB columns, or query errors to clients.
   // Log only the error class: its message can carry request data (log injection, S5145).
-  console.error('[Unhandled Exception]:', errorKind(err));
+  writeBackendLog(
+    'error',
+    'unhandled.exception',
+    { errorClass: errorKind(err) },
+    { force: true }
+  );
   sendInternalError(
     res,
     req.originalUrl,
