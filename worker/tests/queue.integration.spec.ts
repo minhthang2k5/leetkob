@@ -371,6 +371,34 @@ describe('worker orchestration and persistence', () => {
     expect(checker.mock.calls[1][1].labSpentUsd).toBe(0.25);
     expect(await store.labSpend(fixture.lab.id)).toBe(0.5);
   });
+  it('asks for the lab spend through reserveSpend, which stores nothing yet', async () => {
+    const fixture = await graph(db),
+      row = await submission(db, fixture);
+    const counting = new SubmissionStore(db);
+    const reserve = vi.spyOn(counting, 'reserveSpend');
+    const worker = createWorker(
+      counting,
+      { judge: async () => accepted, checkSubmission: fakeChecker },
+      { ...options, labCapUsd: 0.5 }
+    );
+    await worker.runOnce();
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(reserve).toHaveBeenCalledWith({
+      lease: { submissionId: row.id, attempt: 1 },
+      labId: fixture.lab.id,
+      labCapUsd: 0.5
+    });
+    expect(await db.spendReservation.count()).toBe(0);
+  });
+  it('a claim carries the trace and the queue time, not into the checker input', async () => {
+    const fixture = await graph(db),
+      row = await submission(db, fixture);
+    const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+    await db.submission.update({ where: { id: row.id }, data: { traceparent } });
+    const job = (await store.claim())!;
+    expect(job).toMatchObject({ traceparent, queuedAt: row.createdAt });
+    expect(JSON.stringify(job.input)).not.toContain(traceparent);
+  });
   it('does not insert a second call log when the same provider response is replayed', async () => {
     const fixture = await graph(db),
       row = await submission(db, fixture);

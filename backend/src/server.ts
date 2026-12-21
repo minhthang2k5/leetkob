@@ -1,7 +1,7 @@
-import dotenv from 'dotenv';
+// Order matters: telemetry reads the environment, and must load before express.
+import 'dotenv/config';
+import './telemetry';
 import app from './app';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 

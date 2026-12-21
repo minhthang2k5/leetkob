@@ -6,6 +6,8 @@ This file is the specification. Tests check an implementation against it.
 If the code and this file disagree, the code is wrong. If this file is wrong,
 change it in a separate commit that says why — never quietly.
 
+PA#5 adds one refusal, `409 submissions-pending`: see [`pa5-interfaces.md`](pa5-interfaces.md) section 4.
+
 ---
 
 ## 1. Conventions
@@ -231,6 +233,7 @@ Students are refused (`403`) before the lab is looked up, so a student cannot le
 | 2026-11-09 | v1 | First version: publish endpoint, RFC 9457 errors, state-based idempotency. |
 | 2026-11-11 | v1 (clarification) | Concurrent requests: exactly one performs the transition, the others get `Idempotent-Replayed: true` (was "either"). Added paging note, examples and existence-disclosure note. `labId` must be UUID v4, as section 1 already said. No change to paths, fields or statuses. |
 | 2026-11-11 | v1 (additive) | New problem type `route-not-found` (404) for unknown `/v1` paths and methods, as section 2 already required of every `/v1` error. The request body is explicitly not read, so a malformed body is ignored instead of failing. No existing path, field or status changes. |
+| 2026-12-17 | v1 (additive) | PA#5: publish also answers `409 submissions-pending` while a submission of the lab is queued or running (`pa5-interfaces.md` section 4). Before, that submission was never judged. Applies once its PR is merged. |
 
 ---
 

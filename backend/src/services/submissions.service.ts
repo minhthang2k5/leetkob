@@ -2,6 +2,7 @@ import { LabStatus, Role, Submission } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
+import { currentTraceparent } from '../utils/trace-context';
 import { getClassAccess, requireLabAccess } from './access.service';
 
 /** Contract B.5: at most 5 submissions per student per lab in a sliding 10 minutes. */
@@ -48,6 +49,7 @@ export async function submit(
     );
   }
 
+  const traceparent = currentTraceparent();
   return prisma.$transaction(async (tx) => {
     // One lock per (student, lab) for the rest of this transaction: two requests at the
     // same moment are counted one after the other, so both cannot pass the limit.
@@ -73,7 +75,7 @@ export async function submit(
 
     // QUEUED is the job: the worker picks it up (contract A.4). Nothing is judged here.
     const created = await tx.submission.create({
-      data: { labId, studentId: user.id, code, createdAt: now },
+      data: { labId, studentId: user.id, code, createdAt: now, traceparent },
       include: includeStudent
     });
     return toSubmission(created, false);

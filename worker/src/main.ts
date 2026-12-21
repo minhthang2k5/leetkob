@@ -1,3 +1,5 @@
+// Must stay first: see telemetry.ts.
+import { shutdownTelemetry } from './telemetry';
 import { PrismaClient } from '@prisma/client';
 import { createWorker, defaultDeps, SubmissionStore } from './index';
 import { workerModelOptions } from './config';
@@ -22,6 +24,7 @@ async function main() {
     process.removeListener('SIGTERM', stop);
     process.removeListener('SIGINT', stop);
     await db.$disconnect();
+    await shutdownTelemetry();
   }
 }
 

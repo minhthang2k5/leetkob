@@ -147,7 +147,11 @@ export function createWorker(
       let checks: CheckResult = { verdicts: [], calls: [] };
       if (outcome.result === 'ACCEPTED') {
         stage = 'CHECKER_FAILURE';
-        const labSpentUsd = await store.labSpend(job.labId);
+        const labSpentUsd = await store.reserveSpend({
+          lease,
+          labId: job.labId,
+          labCapUsd
+        });
         if (lost || !(await store.heartbeat(lease))) return { kind: 'lost', lease };
         if (controller.signal.aborted) throw new Error('Worker stopping');
         checks = await abortAware(
