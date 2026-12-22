@@ -81,6 +81,34 @@ test('runLoadTest pre-logs in, creates lab, retries 429 with same Idempotency-Ke
       );
       return new Response(JSON.stringify(settled), { status: 200 });
     }
+    if (url.endsWith('/v1/labs/lab-load-1/review-queue') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          labId: 'lab-load-1',
+          labStatus: 'DRAFT',
+          pendingCount: 1,
+          modelUsage: {
+            submissionsReachedModel: 3,
+            callsCount: 3,
+            okCalls: 2,
+            errorCalls: 1,
+            timeoutCalls: 0,
+            costUsd: 0.0018
+          },
+          items: submissions.map((s, idx) => ({
+            submission: s,
+            verdicts: [
+              { verdict: 'PASS', source: 'HARD_RULE' },
+              {
+                verdict: idx === 0 ? 'UNSURE' : 'PASS',
+                source: idx === 0 ? 'GUARDRAIL' : 'MODEL'
+              }
+            ]
+          }))
+        }),
+        { status: 200 }
+      );
+    }
 
     return new Response(JSON.stringify({ error: 'unexpected' }), { status: 404 });
   };
@@ -111,6 +139,16 @@ test('runLoadTest pre-logs in, creates lab, retries 429 with same Idempotency-Ke
   assert.equal(summary.duplicates, 0);
   assert.equal(summary.judged, 3);
   assert.equal(summary.accepted, 3);
+  assert.deepEqual(summary.byResult, { ACCEPTED: 3 });
+  assert.equal(summary.failedSubmitCount, 0);
+  assert.deepEqual(summary.failedSubmitByStatus, {});
+  assert.equal(summary.queueDrainSec, summary.totalElapsedSec);
+  assert.equal(summary.submissionsReachedModel, 3);
+  assert.equal(summary.modelCallsCount, 3);
+  assert.equal(summary.modelOkCalls, 2);
+  assert.equal(summary.modelErrorCalls, 1);
+  assert.equal(summary.modelCostUsd, 0.0018);
+  assert.equal(summary.unsureVerdicts, 1);
   assert.equal(summary.http429Retries, 1);
   assert.equal(summary.http5xx, 0);
   assert.equal(summary.e2eLatencySec.p50, 3);
