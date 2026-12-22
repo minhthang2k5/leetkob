@@ -744,3 +744,38 @@ Changed: gộp hai commit `C2` (`412d37b`) và `C4` (`54c0087`) từ nhánh `fea
 Rejected: lưu mật khẩu mặc định của 80 tài khoản trong repo hay trong Docker image; cài thêm thư viện HTTP ngoài cho `load/` (dùng `fetch()` có sẵn của Node 20 giúp image gọn và không sửa `package-lock.json`).
 
 Verified: `backend/tests/unit/load-accounts.spec.ts` (3/3 PASS), `node --test load/test/load-test.test.mjs` (3/3 PASS, gồm kiểm thử retry `429` giữ đúng `Idempotency-Key` và không lộ mật khẩu trong summary), `backend` `lint`/`typecheck`/`format:check` PASS, `node scripts/check-eval-data.mjs` OK.
+
+## 2026-12-22 — N1: PA#5 Deploy VM#2, Grafana Cloud, SLO Alert, Rollback Drill, Load Test C5 & Tối ưu B4
+
+Tool: Antigravity (Google Gemini).
+Asked for: đồng bộ nhánh PA#5 lên `main`, triển khai lên VM#2 (`ctt5.japaneast.cloudapp.azure.com`), hoàn thiện Grafana Cloud (7-panel dashboard + SLO alert email thật), diễn tập rollback thật trên production, cập nhật báo cáo metric của load runner cho đủ Tiêu chí 4 rubric, chạy 2 lượt tải 80 bài nộp trong 10 giây (trước/sau tối ưu `WORKER_CONCURRENCY`), lưu `load/RESULT.md` và ghi nhận chi phí model thực tế từ production.
+
+Kept:
+- Ghép đầy đủ PA#5 Phần I vào `main` bằng merge commit (`PR #39`, `PR #40`, `PR #41`, `PR #42`, `PR #43`; không squash, không `--admin`).
+- **Deploy & Rollback thật trên VM#2 (`Standard B2ls v2`, 2 vCPU / 4 GiB, Japan East):**
+  - Triển khai bản PA#5 (`9ee53b4543a2`), áp dụng migration `20261217000000_pa5_foundation`, xoay mật khẩu 5 tài khoản demo vào `ACCESS.md` (bị ignore trong git).
+  - Diễn tập rollback thật lúc `2026-12-22T04:47:26Z`: lùi `9ee53b4543a2` → `a6e11b00f465` (`ROLLBACK_OK`, cả 4 container healthy trên DB PA#5) và tiến lại `9ee53b4543a2` lúc `04:49:31Z` (`ROLLBACK_OK`, `/version` 200).
+- **Grafana Cloud & SLO Alert thật (Tiêu chí 3):**
+  - Xuất dữ liệu OTLP thật (Logs `/v1/logs`, Traces xuyên suốt HTTP → `queue.wait` → `submission.process` → `sandbox.judge` → `checker.hard_rules`/`model.call` → `verdict.store`, và 10 Metrics).
+  - Import dashboard 7 panel từ `deploy/observability/leetkob-dashboard.json` (`uid: leetkob-prod-overview`) và tạo tài khoản Viewer chỉ đọc lưu trong `ACCESS.md`.
+  - Thử alert SLO thật (`LeeTKOB SLO Breach — Submission Wait > 60s`, `max(leetkob_queue_oldest_age_seconds) > 60`, `Pending period 1m`): dừng `worker` lúc `04:34:39Z`, nộp bài `d7d984f1-102b-46c1-bd48-2bf413351cbd` (`traceId: fb611444f5ae22b6e65eb3d1723d2cc3`), alert kích hoạt và gửi email thật, khởi động lại `worker` lúc `04:44:49Z` và bài được chấm lúc `04:44:53Z`.
+- **Load Test C5 & Tối ưu B4 (Tiêu chí 4):**
+  - PR #42 (`5b117c7aae12`): bổ sung `modelUsage` (chỉ dành cho staff, không lộ prompt/key) vào `GET /v1/labs/{labId}/review-queue` (contract §10 + `RV-12`) và in đủ 7 nhóm chỉ số rubric trong `load/src/load-test.mjs`.
+  - Seed 80 tài khoản `load.sv.01..80` trên VM#2 (`LOAD_COUNT=80`), giữ nguyên toàn bộ sandbox security minimums trong suốt 2 lượt tải.
+  - **Run 1 (`run1-c1`, `WORKER_CONCURRENCY=1`, `05:21:45Z–05:28:12Z`, lab `48214aa9-e1d5-4aa8-88bb-befa25119efb`):** `80/80` OK (`10.196s`), `0` 5xx, `0` dup, `80/80` `JUDGED/ACCEPTED`, queue drain `378.829s`, E2E `p50 = 186.17s` / `p95 = 348.42s`; VM2 chỉ ở `load avg 0.90` (2 vCPU) và trống `2716 MiB` RAM → xác định điểm nghẽn đầu tiên là xử lý tuần tự 1 slot của worker.
+  - **Tối ưu B4 (PR #43, commit `94f3678`, deploy `c90d6b5194dc`):** nâng mặc định `WORKER_CONCURRENCY` từ `1` lên `2` trong `deploy/compose.prod.yaml`.
+  - **Run 2 (`run2-c2`, `WORKER_CONCURRENCY=2`, `05:36:03Z–05:38:56Z`, lab `085b1499-48fe-4ecf-9e3e-08bc98b7844a`):** `80/80` OK (`10.194s`), `0` 5xx, `0` dup, `80/80` `JUDGED/ACCEPTED`, queue drain giảm còn **`164.151s` (-56.7%)**, E2E `p50 = 90.03s` (-51.6%), `p95 = 148.70s` (-57.3%), peak queue age trên Grafana giảm từ `5.76 mins` → `2.26 mins`, VM2 `load avg 1.50` / trống `2640 MiB` RAM.
+  - Lưu đầy đủ báo cáo và 4 ảnh Grafana vào `load/RESULT.md` và `load/screenshots/`.
+- **Chi phí model thực tế trên production (Tiêu chí 6):**
+  - Model triển khai thật: `gemini-2.5-flash` (Google Gemini API, `CHECKER_LAB_COST_CAP_USD=3`).
+  - Đọc trực tiếp từ bảng `model_calls` và Grafana Panel 7 (`leetkob.lab.spend`): Run 1 (`73` call OK / `80` bài) tốn **\$0.042571** (`~$0.000583`/call OK → ước tính **~\$0.047** cho một lab 80 SV đạt 100% call OK); Run 2 (`38` call OK / `80` bài, `42` transient API error đều degrade sạch về `UNSURE` nhờ Guardrail 2) tốn **\$0.022754** (Grafana hiển thị `\$0.0228`, `< 1.5%` mức trần `\$3.00`/lab).
+
+Changed:
+- Sửa tag git cục bộ `pa3`/`pa4` bị lệch với remote (`git fetch origin --prune --tags --force`) để `deploy/update-vm2.ps1` chạy sạch; sửa lỗi quote PowerShell khi chạy lệnh SSH có `$(...)` bằng chuỗi đơn / piped here-string.
+- Điều chỉnh cửa sổ truy vấn `[15m]` cho Panel 4 & 5 trong `deploy/observability/leetkob-dashboard.json` để hiển thị rõ số liệu ngay cả khi lưu lượng thấp.
+
+Rejected:
+- Nâng `WORKER_CONCURRENCY >= 3` trên VM 2 vCPU và tier Gemini hiện tại vì Run 2 đã bộc lộ điểm nghẽn kế tiếp là rate limit phía Gemini (`42/80` transient API error, dù Guardrail 2 bảo vệ an toàn 0 bài lỗi và 0 trừ điểm oan).
+- In mật khẩu `ACCESS.md` hay OTLP token ra terminal/chat hoặc commit vào git.
+
+Verified: CI xanh 8/8 required checks trên PR #42 và PR #43; `reviews.contract.spec.ts` 13/13 (gồm `RV-12`), `load/test/load-test.test.mjs` 3/3, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; cả 2 lượt tải thật `run1-c1` và `run2-c2` đạt `pass: true` với ảnh Grafana đối chiếu khớp chi phí và độ trễ hàng đợi.
