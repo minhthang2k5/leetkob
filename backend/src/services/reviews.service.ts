@@ -51,22 +51,56 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
     );
   }
 
-  const [submissions, pendingCount] = await Promise.all([
-    prisma.submission.findMany({
-      where: { labId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        student: { select: { name: true } },
-        verdicts: { include: { constraint: true } }
-      }
-    }),
-    prisma.constraintVerdict.count({ where: pendingReviewWhere(labId) })
-  ]);
+  const [submissions, pendingCount, modelCallGroups, reachedModelRows] =
+    await Promise.all([
+      prisma.submission.findMany({
+        where: { labId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: { select: { name: true } },
+          verdicts: { include: { constraint: true } }
+        }
+      }),
+      prisma.constraintVerdict.count({ where: pendingReviewWhere(labId) }),
+      prisma.modelCall.groupBy({
+        by: ['status'],
+        where: { submission: { labId } },
+        _count: { _all: true },
+        _sum: { costUsd: true }
+      }),
+      prisma.modelCall.findMany({
+        where: { submission: { labId } },
+        distinct: ['submissionId'],
+        select: { submissionId: true }
+      })
+    ]);
+
+  let callsCount = 0;
+  let okCalls = 0;
+  let errorCalls = 0;
+  let timeoutCalls = 0;
+  let costUsd = 0;
+  for (const group of modelCallGroups) {
+    const count = group._count._all;
+    callsCount += count;
+    costUsd += group._sum.costUsd ?? 0;
+    if (group.status === 'OK') okCalls += count;
+    else if (group.status === 'API_ERROR') errorCalls += count;
+    else if (group.status === 'TIMEOUT') timeoutCalls += count;
+  }
 
   return {
     labId,
     labStatus: lab.status,
     pendingCount,
+    modelUsage: {
+      submissionsReachedModel: reachedModelRows.length,
+      callsCount,
+      okCalls,
+      errorCalls,
+      timeoutCalls,
+      costUsd: Number(costUsd.toFixed(6))
+    },
     items: submissions.map((s) => ({
       submission: toSubmission(s, true),
       // As submitted, comments included: the TA reads what the student wrote.

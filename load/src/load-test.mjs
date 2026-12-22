@@ -343,9 +343,61 @@ export async function runLoadTest(config, deps = {}) {
   const failed = rows.filter((r) => r.status === 'FAILED').length;
   const pending = rows.length - judged - failed;
 
+  const byResult = {};
+  for (const row of rows) {
+    if (row.result) {
+      byResult[row.result] = (byResult[row.result] ?? 0) + 1;
+    }
+  }
+
+  const failedSubmitResults = submitResults.filter((r) => !r.ok);
+  const failedSubmitByStatus = {};
+  for (const r of failedSubmitResults) {
+    const key = String(r.status ?? 'NETWORK_ERROR');
+    failedSubmitByStatus[key] = (failedSubmitByStatus[key] ?? 0) + 1;
+  }
+
   const http429Retries = submitResults.reduce((sum, r) => sum + r.retries429, 0);
   const http5xx = submitResults.reduce((sum, r) => sum + r.http5xx, 0) + poll5xx;
   const replayedResponses = submitResults.filter((r) => r.replayed).length;
+
+  let submissionsReachedModel = null;
+  let modelCallsCount = null;
+  let modelOkCalls = null;
+  let modelErrorCalls = null;
+  let modelTimeoutCalls = null;
+  let modelCostUsd = null;
+  let unsureVerdicts = null;
+
+  const reviewRes = await apiJson(fetchFn, `${config.baseUrl}/v1/labs/${labId}/review-queue`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${taToken}` }
+  });
+  if (reviewRes.status === 200 && reviewRes.body && typeof reviewRes.body === 'object') {
+    const items = Array.isArray(reviewRes.body.items) ? reviewRes.body.items : [];
+    unsureVerdicts = items.reduce(
+      (sum, item) =>
+        sum +
+        (Array.isArray(item.verdicts)
+          ? item.verdicts.filter((v) => v.verdict === 'UNSURE').length
+          : 0),
+      0
+    );
+    const usage = reviewRes.body.modelUsage;
+    if (usage && typeof usage === 'object') {
+      submissionsReachedModel = usage.submissionsReachedModel ?? 0;
+      modelCallsCount = usage.callsCount ?? 0;
+      modelOkCalls = usage.okCalls ?? 0;
+      modelErrorCalls = usage.errorCalls ?? 0;
+      modelTimeoutCalls = usage.timeoutCalls ?? 0;
+      modelCostUsd = usage.costUsd ?? 0;
+    } else {
+      submissionsReachedModel = items.filter(
+        (item) =>
+          Array.isArray(item.verdicts) && item.verdicts.some((v) => v.source === 'MODEL')
+      ).length;
+    }
+  }
 
   const submitLatenciesMs = submitResults.map((r) => r.submitLatencyMs);
   const e2eLatenciesSec = rows
@@ -366,18 +418,29 @@ export async function runLoadTest(config, deps = {}) {
     labId,
     targetCount: config.studentCount,
     submittedOk: acceptedSubmissions.length,
+    failedSubmitCount: failedSubmitResults.length,
+    failedSubmitByStatus,
     uniqueSubmissions: uniqueSubmissionIds.size,
     duplicates,
     judged,
     accepted,
+    byResult,
     failed,
     pending,
     http429Retries,
     http5xx,
     replayedResponses,
     submitWindowSec,
+    queueDrainSec: totalElapsedSec,
     totalElapsedSec,
     timedOut,
+    submissionsReachedModel,
+    modelCallsCount,
+    modelOkCalls,
+    modelErrorCalls,
+    modelTimeoutCalls,
+    modelCostUsd,
+    unsureVerdicts,
     submitLatencyMs: summarizeLatencies(submitLatenciesMs),
     e2eLatencySec: summarizeLatencies(e2eLatenciesSec),
     pass
