@@ -56,7 +56,7 @@ Raising default `WORKER_CONCURRENCY` from `1` to `2` in [PR #43 (`94f3678`)](htt
 
 ## 4. Detection
 
-- **Immediate detection during Run 1:** Observed simultaneously via `load/src/load-test.mjs` stdout metrics (`queueDrainSec = 378.829 s`, `e2eLatencySec.p95 = 348.416 s`) and Grafana Cloud dashboard `leetkob-prod-overview` (Panel 2 `Queue Depth` spiked to `80`, Panel 3 `Oldest QUEUED Age` climbed past `60 s` to `5.76 mins`, Panel 4 `Submission Latency` tracked E2E delay).
+- **Immediate detection during Run 1:** Observed simultaneously via `load/src/load-test.mjs` stdout metrics (`queueDrainSec = 378.829 s`, `e2eLatencySec.p95 = 348.416 s`) and Grafana Cloud dashboard `leetkob-prod-overview` (Panel 2 `API Latency` stayed fast at `p95 <= 471 ms`, Panel 3 `Queue Depth & Oldest Waiting Job Age` showed `Oldest QUEUED Age` climbing past `60 s` to `5.76 mins`, and Panel 4 `Submission Latency` tracked E2E delay while `Sandbox judge duration p95` stayed flat at `4.75 s`).
 - **SLO Alert coverage (Criterion 3):** Our production alert rule **`LeeTKOB SLO Breach — Submission Wait > 60s`** (`max(leetkob_queue_oldest_age_seconds) > 60` for `Pending period: 1m`, verified live with real email delivery at `04:34:39Z` the same day on submission `d7d984f1-102b-46c1-bd48-2bf413351cbd`) **directly catches this class of queue-saturation incident** whenever oldest-job wait stays above `60 s` for more than 1 minute.
 - **Detection gap identified:** While queue-wait SLO alerting worked as designed, we currently have **no alert rule** for elevated upstream model error / `UNSURE` rates (`42/80` = `52.5%` in Run 2). That gap is addressed in Follow-up `FU-3`.
 
