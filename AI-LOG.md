@@ -779,3 +779,16 @@ Rejected:
 - In mật khẩu `ACCESS.md` hay OTLP token ra terminal/chat hoặc commit vào git.
 
 Verified: CI xanh 8/8 required checks trên PR #42 và PR #43; `reviews.contract.spec.ts` 13/13 (gồm `RV-12`), `load/test/load-test.test.mjs` 3/3, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; cả 2 lượt tải thật `run1-c1` và `run2-c2` đạt `pass: true` với ảnh Grafana đối chiếu khớp chi phí và độ trễ hàng đợi.
+
+## 2026-12-22 — N2: PA#5 C6 Post-mortem sự cố bão hòa hàng đợi & rate-limit Gemini
+
+Tool: Antigravity (Google Gemini).
+Asked for: kiểm tra tình trạng các việc còn lại của N2 trên `origin/main` (`c722b05`) và soạn báo cáo Post-mortem `C6` (`docs/postmortem/`) đủ 7 mục theo chuẩn PA#5 dựa trên dữ liệu thực tế từ 2 lượt load test (`load/RESULT.md`, PR #43, PR #44).
+
+Kept: toàn bộ mốc thời gian UTC, mã lab (`48214aa9-...`, `085b1499-...`), commit (`5b117c7`, `94f3678`, `c90d6b5`, `fd7683e`), ảnh Grafana (`load/screenshots/run1|run2-dashboard-*.png`), thông số VM2 (`load avg 0.90` → `1.50`) và chi phí thật (`$0.042571` / `$0.022754`) lấy trực tiếp từ dữ liệu đã xác minh trên `main`, không tự bịa số liệu hay mốc thời gian.
+
+Changed: mở rộng phạm vi phân tích của `docs/postmortem/2026-12-22-worker-queue-saturation.md` để không chỉ nêu nút nghẽn sơ cấp (`WORKER_CONCURRENCY=1` gây vượt SLO `oldest_age > 60s` tới `5.76 mins`) mà còn phân tích luôn nút nghẽn thứ cấp lộ ra ở Run 2 (Gemini trả lỗi thoáng qua `42/80` = `52.5%` ở ~`29 req/min`, được Guardrail 2 chặn an toàn về `UNSURE`), từ đó rút ra 5 hành động phòng ngừa (AI-1..AI-5) có chủ sở hữu và tiêu chí kiểm chứng rõ ràng. Tạo thêm `docs/postmortem/README.md` làm mục lục cho `PA5.md` dẫn link.
+
+Rejected: dựng một sự cố giả lập không có trong log/commit để viết post-mortem, hoặc bỏ qua tỷ lệ `UNSURE` tăng ở Run 2 để làm đẹp báo cáo.
+
+Verified: đối chiếu khớp 100% số liệu và đường dẫn tương đối tới `load/RESULT.md`, 4 ảnh trong `load/screenshots/`, `deploy/compose.prod.yaml`, `deploy/observability/leetkob-dashboard.json` và các commit/PR trên GitHub; `node scripts/check-eval-data.mjs` PASS (2 SHA-256 dev set không đổi).
