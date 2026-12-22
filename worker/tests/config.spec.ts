@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SemanticJudge } from '@leetkob/shared';
-import { workerModelOptions } from '../src/config';
+import { workerModelOptions, workerRuntimeOptions } from '../src/config';
 
 describe('deployment model configuration', () => {
   it('defaults off even when a key is present, without constructing an adapter', () => {
@@ -126,5 +126,47 @@ describe('deployment model configuration', () => {
     expect(gemini).toHaveBeenCalledWith('test-only', 'fixture-model');
     expect(anthropic).not.toHaveBeenCalled();
     expect(judge.judge).not.toHaveBeenCalled();
+  });
+});
+
+describe('worker parallel runtime configuration', () => {
+  it('defaults concurrency to 1 and reservationUsd to 0.02', () => {
+    expect(workerRuntimeOptions({})).toEqual({
+      concurrency: 1,
+      reservationUsd: 0.02
+    });
+  });
+
+  it('parses configured positive concurrency and non-negative reservationUsd', () => {
+    expect(
+      workerRuntimeOptions({ WORKER_CONCURRENCY: '4', WORKER_RESERVATION_USD: '0.05' })
+    ).toEqual({
+      concurrency: 4,
+      reservationUsd: 0.05
+    });
+    expect(
+      workerRuntimeOptions({ WORKER_CONCURRENCY: '2', WORKER_RESERVATION_USD: '0' })
+    ).toEqual({
+      concurrency: 2,
+      reservationUsd: 0
+    });
+  });
+
+  it('rejects invalid WORKER_CONCURRENCY or WORKER_RESERVATION_USD', () => {
+    expect(() => workerRuntimeOptions({ WORKER_CONCURRENCY: '0' })).toThrow(
+      'WORKER_CONCURRENCY'
+    );
+    expect(() => workerRuntimeOptions({ WORKER_CONCURRENCY: '1.5' })).toThrow(
+      'WORKER_CONCURRENCY'
+    );
+    expect(() => workerRuntimeOptions({ WORKER_CONCURRENCY: 'abc' })).toThrow(
+      'WORKER_CONCURRENCY'
+    );
+    expect(() => workerRuntimeOptions({ WORKER_RESERVATION_USD: '-0.01' })).toThrow(
+      'WORKER_RESERVATION_USD'
+    );
+    expect(() => workerRuntimeOptions({ WORKER_RESERVATION_USD: 'NaN' })).toThrow(
+      'WORKER_RESERVATION_USD'
+    );
   });
 });

@@ -689,3 +689,58 @@ Asked for: làm phần còn lại của A5 (lý do trừ và FAQ-08 đã xong �
 Kept: trang `/submissions/:id` hỏi lại mỗi 1,5 giây khi bài còn `QUEUED` hoặc `RUNNING`, dừng khi xong; lúc bài chấm xong thì làm mới luôn danh sách bài nộp và điểm của lab. Trạng thái nằm trong vùng `aria-live` để trình đọc màn hình báo. Trang lab dùng chung hàm `pollWhileInFlight` thay cho bản viết riêng.
 
 Verified: `lint`, `typecheck` đạt; frontend 45/45 (2 test mới). Với backend local: nộp một bài, mở trang bài nộp, trang hỏi lại đều; đổi bài sang `JUDGED` trong database thì trang tự hiện "Sai kết quả, 1/2 test" không cần tải lại, và ngừng hỏi.
+
+## 2026-12-20 — N1: PA#5 Phần I (B1–B6 cục bộ: deploy/rollback, chấm song song, Idempotency-Key, publish gate, OTel gauges & Grafana prep)
+
+Tool: Antigravity (Google Gemini).
+Asked for: đối chiếu `PA5-plan-3-nguoi.md`, `docs/contract/pa5-interfaces.md`, đề và rubric PA#5 để lập kế hoạch và triển khai toàn bộ đầu việc làm được cục bộ của N1 (B1–B6) trên nhánh `feat/pa5-n1` (tách từ `origin/feat/pa5-foundation`), chạy kiểm thử với PostgreSQL/Docker thật, rà soát lại toàn bộ code, chuẩn bị cấu hình OTLP + khung `ACCESS.md` và hướng dẫn thiết lập Grafana Cloud.
+
+Kept:
+- Tách từng hạng mục thành commit riêng rõ ràng trên `feat/pa5-n1`: **B1** (`3fd64e2`: `GET /version`, Caddy `/version`, biến Compose/env), **B2** (`3cf3fb8`: `update-vm2.sh` hỗ trợ Prisma migrations + `rollback [release]` + kiểm `/version`, `update-vm2.ps1` thêm `-Ref` và exclude `ACCESS.md`), **B4** (`8fc66cf`: bỏ giới hạn 1 job/lab trong `claim()`, `reserveSpend()` khóa `labs FOR UPDATE` cộng `model_calls` + `spend_reservations` đang mở, `finish()` settle reservation, `fail()` giữ nguyên reservation, `main.ts` chạy `WORKER_CONCURRENCY` loop sau một lần `reconcile()`), **B3** (`32eb632`: `Idempotency-Key` scoped `(student, lab)` chạy trước `LAB_PUBLISHED`/rate limit, `FOR SHARE` khi nộp và `FOR UPDATE` + `409 SUBMISSIONS_PENDING` khi Publish), **B5** (`75f22ff`, `5c978ab`: 3 gauge OTel `leetkob.queue.depth`, `leetkob.queue.oldest_age`, `leetkob.lab.spend` chỉ gắn `lab_id`, truyền biến `OTEL_*` tùy chọn qua `compose.prod.yaml` & `.env.example`, hướng dẫn Grafana Cloud), **B6-prep** (`cce7846`: chặn `ACCESS.md` trong `.gitignore`/`.dockerignore`, mẫu `deploy/ACCESS.md.example` và tạo khung `ACCESS.md` local bị ignore).
+- Giữ nguyên chữ ký `submit()` để không phá `trace-context.contract.spec.ts`; giữ nguyên `eval/leetkob-eval/` và các file untracked cục bộ.
+
+Changed:
+- **Bắt lỗi khi chạy DB test thật (`a069229`):** Lúc mới viết code, Docker Desktop chưa bật nên chỉ chạy được unit test không DB. Sau khi user bật Docker Desktop và chạy toàn bộ suite trên `leetkob_test`, 2 test PA#3 cũ thất bại: (1) `RV-07` (`reviews.contract.spec.ts`) kỳ vọng `409 REVIEWS_PENDING` nhưng nhận `409 SUBMISSIONS_PENDING` vì fixture cũ để `s3` ở trạng thái `QUEUED`; (2) `queue.integration.spec.ts` kỳ vọng chỉ 1 kết nối claim được khi có 2 bài cùng lab, trong khi PA#5 §6 cho phép claim song song. Đã cập nhật cả 2 test trong commit riêng trích dẫn `pa5-interfaces.md` §4 & §6 mà không nới lỏng bất kỳ kiểm tra nào.
+- **Sửa sai tên metric/SLO do assistant viết lệch contract (`d64baa0`):** Bản nháp đầu của `deploy/observability/README.md` (`75f22ff`) tự suy đoán tên `leetkob.model.calls`, `http_server_request_duration_milliseconds` và gắn SLO vào `leetkob.judge.duration`. Khi rà soát lại `docs/contract/pa5-interfaces.md` §7.3 đã phát hiện sai và sửa lại đúng tên/đơn vị (`leetkob.submission.latency` cho SLO, `leetkob.model.duration`, `leetkob.model.cost`, `leetkob.lab.cost_cap`, `leetkob.verdicts`), đồng thời bổ sung `backend/tests/metrics/queue-lab-gauges.integration.spec.ts` chạy truy vấn SQL gauge trực tiếp trên PostgreSQL 16 vì unit test dùng stub không kiểm chứng được câu SQL trong nhánh `try/catch`.
+- **Lỗi nhỏ bị công cụ bắt trước khi commit:** `tsc --noEmit` bắt lỗi `TS2783` (trùng khóa `studentId` do spread `...notFixture` trong `SB-15`); sửa tên file compose trong hướng dẫn từ `backend/docker-compose.yml` sang đúng `backend/compose.yaml`.
+
+Rejected:
+- Nhận token/key thật của Grafana qua chat hoặc ghi OTLP write token / mật khẩu SSH / Gemini key vào `ACCESS.md`: tách rõ OTLP token ghi dữ liệu chỉ đặt trong `deploy/.env` trên VM#2 (mode `0600`), còn `ACCESS.md` chỉ chứa tài khoản chấm bài (Admin, TA A/B, Student 1/2) và tài khoản Grafana Viewer chỉ đọc.
+- Chỉnh sửa test trong `sandbox/` khi ca `a realistic resource mistake returns 'MEMORY_LIMIT'` ra `TIME_LIMIT` trên Windows Docker Desktop/WSL2: giữ nguyên `sandbox/` không đổi và báo cáo trung thực.
+- Tuyên bố hoàn tất deploy VM#2, rollback thật, alert đã kêu thật hay ghi ước lượng chi phí model production: chưa chạy trên VM#2 (chờ ghép A3 của N2 và A1/A2 của N0). Chi phí thực tế mỗi lab đọc từ metric `leetkob.lab.spend` / `leetkob.model.cost` trên production sẽ cập nhật sau lượt deploy + load test thật.
+
+Verified (máy local Windows, Docker Desktop 29.10.1, PostgreSQL 16 `leetkob_test`): `npm run format:check`, `npm run lint`, `npm run typecheck`, `node scripts/check-eval-data.mjs` (`c836edd8713521bb` / `262cda7b0ef5612e`), `docker compose config -q`, `wsl bash -n deploy/update-vm2.sh`, PowerShell AST check `deploy/update-vm2.ps1`, `git check-ignore -v ACCESS.md` đều đạt. Test suites: `backend` 16/16 files (128/128) + `queue-lab-gauges.integration.spec.ts` 1/1 trên Postgres 16 (tổng 17 files / 129 tests), `@leetkob/worker` 9/9 files (70/70, gồm sandbox Docker và process thật), `@leetkob/checker` với `MODEL_OFF=1` 17/17 files (91/91), `@leetkob/shared` 1/1 file (3/3), `@leetkob/sandbox` 73/74 (36 bài mẫu + 9 attack pass; 1 ca `MEMORY_LIMIT` bị `TIME_LIMIT` trên WSL2). Chưa push, chưa mở PR, chưa deploy VM#2, chưa gọi model thật.
+
+## 2026-12-21 — N2: PA#5 observability A3 + C3 (OTel SDK, OTLP logs, checker spans/metrics, PR #38)
+
+Tool: Antigravity (Google Gemini).
+Asked for: cài đặt `A3` (khởi tạo OpenTelemetry SDK ở `backend/` và `worker/`, log JSON có `submissionId` và `traceId`) và `C3` (span `checker.hard_rules`, `model.call`, metrics mô hình và test không lộ bí mật) theo `docs/contract/pa5-interfaces.md` §7, sau đó sửa toàn bộ góp ý review của N1, N0 và cảnh báo SonarCloud trên PR #38.
+
+Kept:
+- Chỉ bật OpenTelemetry `NodeSDK` (OTLP `http/protobuf`) khi `OTEL_EXPORTER_OTLP_ENDPOINT` được đặt; test và CI để trống nên giữ no-op.
+- Đúng tên span (`checker.hard_rules`, `model.call`), attributes (`gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `leetkob.cost_usd`, `leetkob.call_status`, `leetkob.constraints`, `leetkob.submission_id`) và metrics (`leetkob.model.duration`, `leetkob.model.cost`, `leetkob.lab.cost_cap`).
+- Giữ allowlist field nghiêm ngặt cho log/span/metric — không lộ API key, header `Authorization`, mật khẩu, prompt, code bài nộp, tên sinh viên hay `err.message`.
+
+Changed (các lỗi AI tạo thiếu/sai ở bản đầu và đã được review N0/N1 + SonarCloud bắt ra):
+- **Thiếu đẩy log lên Grafana Cloud (review N1):** bản đầu chỉ in JSON log ra `stdout` nên Grafana Loki không nhận được log. Đã bổ sung `checker/src/otlp-log.ts` dùng `fetch()` sẵn có của Node 20 gửi non-blocking OTLP/HTTP JSON tới `${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs` kèm header giải mã từ `OTEL_EXPORTER_OTLP_HEADERS`, `traceId`, `spanId` và `flushOtlpLogs()` khi tắt `backend`/`worker` (không thêm dependency, không sửa `package-lock.json`).
+- **Còn dòng log text thường & thiếu gauge cap (review N0):** chuyển các dòng `console.error`/`console.log` text thường ở `checker/src/gemini-judge.ts`, `backend/src/utils/api-error.ts`, `backend/src/middlewares/error.middleware.ts`, `backend/src/server.ts` sang log JSON (giữ nguyên chỉ ghi `errorClass`, không ghi `err.message`), gắn `SIGTERM`/`SIGINT` gọi `shutdownTelemetry()` cho `backend`, hỗ trợ đọc `res.locals.submissionId` ở middleware log, bổ sung `registerLabCostCapGauge()` xuất `leetkob.lab.cost_cap` trong `worker`, và cache metric instruments theo `MeterProvider` trong `checker/src/telemetry.ts`.
+- **Cảnh báo SonarCloud trên PR #38:** assistant viết `export async function withHardRulesSpan` và `withModelCallSpan` trong `checker/src/telemetry.ts` không có `await` ở hàm ngoài (`async` nằm trong callback), bị SonarCloud báo 2 warning `Review this async function: it has no await expression`. Đã bỏ `async` thừa ở hàm ngoài và bỏ non-null assertion `opts.judge!` trong `checker/src/index.ts`.
+
+Rejected:
+- Cài thêm `@opentelemetry/sdk-logs` và `@opentelemetry/exporter-logs-otlp-http` vào `package-lock.json` (dễ xung đột lockfile với các PR PA#5 khác; gửi trực tiếp OTLP/HTTP JSON bằng `fetch()` sẵn có của Node 20 gọn hơn và không cần dependency mới).
+- Ghi `OTEL_EXPORTER_OTLP_HEADERS` hoặc tài khoản từ `ACCESS.md` vào repo, test fixture hay log.
+
+Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (gồm `telemetry.spec.ts` kiểm span/metric/OTLP `/v1/logs`/no-leak canary và `gemini-judge-logging.spec.ts`), `backend` (`telemetry-logger.spec.ts` gồm `res.locals.submissionId`, `api-error.spec.ts`), `worker` (`telemetry.spec.ts` gồm gauge `leetkob.lab.cost_cap`), `lint`, `typecheck`, `format:check`, `build` cho cả 3 workspace, và `node scripts/check-eval-data.mjs` (SHA-256 dev set giữ nguyên). Không gọi model thật trong unit test.
+
+## 2026-12-21 — N2: PA#5 C2 script 80 tài khoản SV và C4 load runner + Dockerfile
+
+Tool: Antigravity (Google Gemini).
+Asked for: viết script `C2` tạo 80 tài khoản sinh viên idempotent trong một lớp (mật khẩu qua env, không lưu trong git) và công cụ `C4` (`load/` + `load/Dockerfile`) đăng nhập trước, TA tạo lab mới, bắn 80 bài song song trong 10 giây, retry `429` với cùng `Idempotency-Key`, chạy bằng một lệnh `docker run` không mount.
+
+Kept: `backend/prisma/load-accounts.ts` (`db:seed:load-accounts`) upsert lớp và 80 sinh viên (`load.sv.01`..`load.sv.80`), kiểm tra mật khẩu ≥ 12 ký tự và không in mật khẩu trong lỗi; `load/src/load-test.mjs` thuần Node 20 ESM (0 dependency ngoài) và `load/Dockerfile` chạy non-root `USER node` không cần volume mount.
+
+Changed: gộp hai commit `C2` (`412d37b`) và `C4` (`54c0087`) từ nhánh `feat/pa5-n2-load` vào `feat/pa5-n2-telemetry` để review và tích hợp cùng PR #38.
+
+Rejected: lưu mật khẩu mặc định của 80 tài khoản trong repo hay trong Docker image; cài thêm thư viện HTTP ngoài cho `load/` (dùng `fetch()` có sẵn của Node 20 giúp image gọn và không sửa `package-lock.json`).
+
+Verified: `backend/tests/unit/load-accounts.spec.ts` (3/3 PASS), `node --test load/test/load-test.test.mjs` (3/3 PASS, gồm kiểm thử retry `429` giữ đúng `Idempotency-Key` và không lộ mật khẩu trong summary), `backend` `lint`/`typecheck`/`format:check` PASS, `node scripts/check-eval-data.mjs` OK.

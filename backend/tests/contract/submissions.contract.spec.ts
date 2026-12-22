@@ -325,4 +325,117 @@ describe('Submissions contract (B.5)', () => {
       }
     });
   });
+
+  describe('Idempotency-Key (PA#5, section 5)', () => {
+    const url = `/v1/labs/${labId}/submissions`;
+
+    it('SB-13: invalid Idempotency-Key -> 400 INVALID_REQUEST', async () => {
+      for (const badKey of ['', 'has space', 'bad/char', 'a'.repeat(101)]) {
+        const res = await submit(TEST_TOKENS.STUDENT).set('Idempotency-Key', badKey);
+        expectProblem(res, 400, 'invalid-request', 'INVALID_REQUEST', url);
+        expect(res.body.errors).toEqual([
+          expect.objectContaining({ parameter: 'Idempotency-Key' })
+        ]);
+      }
+    });
+
+    it('SB-14: replay returns stored submission with Idempotent-Replayed, scoped by (student, lab), bypassing rate limit and publish', async () => {
+      const key = 'retry_key-1.0';
+      const first = await submit(TEST_TOKENS.STUDENT).set('Idempotency-Key', key);
+      expect(first.status).toBe(202);
+      expect(first.headers['idempotent-replayed']).toBeUndefined();
+
+      const replay = await submit(TEST_TOKENS.STUDENT).set('Idempotency-Key', key);
+      expect(replay.status).toBe(202);
+      expect(replay.headers['idempotent-replayed']).toBe('true');
+      expect(replay.body.id).toBe(first.body.id);
+
+      // Same key in another lab or from another student is distinct.
+      const otherLab = await submit(TEST_TOKENS.STUDENT, { code: CODE }, otherLabId).set(
+        'Idempotency-Key',
+        key
+      );
+      expect(otherLab.status).toBe(202);
+      expect(otherLab.headers['idempotent-replayed']).toBeUndefined();
+      expect(otherLab.body.id).not.toBe(first.body.id);
+
+      const peer = await submit(PEER_TOKEN).set('Idempotency-Key', key);
+      expect(peer.status).toBe(202);
+      expect(peer.headers['idempotent-replayed']).toBeUndefined();
+      expect(peer.body.id).not.toBe(first.body.id);
+
+      // Replay bypasses rate limit.
+      await pastSubmissions(SUBMISSION_LIMIT, 1);
+      const blocked = await submit(TEST_TOKENS.STUDENT).set(
+        'Idempotency-Key',
+        'brand-new-key'
+      );
+      expectProblem(blocked, 429, 'rate-limited', 'RATE_LIMITED', url);
+
+      const replayAfterLimit = await submit(TEST_TOKENS.STUDENT).set(
+        'Idempotency-Key',
+        key
+      );
+      expect(replayAfterLimit.status).toBe(202);
+      expect(replayAfterLimit.headers['idempotent-replayed']).toBe('true');
+      expect(replayAfterLimit.body.id).toBe(first.body.id);
+
+      // Replay bypasses LAB_PUBLISHED too.
+      await prisma.lab.update({
+        where: { id: labId },
+        data: { status: 'PUBLISHED', publishedAt: new Date() }
+      });
+      const replayAfterPublish = await submit(TEST_TOKENS.STUDENT).set(
+        'Idempotency-Key',
+        key
+      );
+      expect(replayAfterPublish.status).toBe(202);
+      expect(replayAfterPublish.headers['idempotent-replayed']).toBe('true');
+      expect(replayAfterPublish.body.id).toBe(first.body.id);
+    });
+
+    it('SB-15: same Idempotency-Key with different code -> 409 IDEMPOTENCY_KEY_REUSED', async () => {
+      const key = 'mismatch-key';
+      const first = await submit(TEST_TOKENS.STUDENT).set('Idempotency-Key', key);
+      expect(first.status).toBe(202);
+
+      const conflict = await submit(TEST_TOKENS.STUDENT, {
+        code: 'int main() { return 1; }\n'
+      }).set('Idempotency-Key', key);
+      expectProblem(
+        conflict,
+        409,
+        'idempotency-key-reused',
+        'IDEMPOTENCY_KEY_REUSED',
+        url
+      );
+      expect(
+        await prisma.submission.count({
+          where: { labId, studentId: users.student.id }
+        })
+      ).toBe(1);
+    });
+
+    it('SB-16: concurrent identical Idempotency-Key requests create a single row', async () => {
+      await pastSubmissions(SUBMISSION_LIMIT - 1, 2);
+      const key = 'concurrent-key';
+      const responses = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          submit(TEST_TOKENS.STUDENT).set('Idempotency-Key', key)
+        )
+      );
+
+      expect(responses.every((r) => r.status === 202)).toBe(true);
+      const ids = new Set(responses.map((r) => r.body.id));
+      expect(ids.size).toBe(1);
+      expect(
+        responses.filter((r) => r.headers['idempotent-replayed'] === 'true').length
+      ).toBe(3);
+      expect(
+        await prisma.submission.count({
+          where: { labId, studentId: users.student.id, idempotencyKey: key }
+        })
+      ).toBe(1);
+    });
+  });
 });

@@ -24,17 +24,28 @@ app.use(errorHandlerMiddleware);
 describe('respond() on an unexpected error', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('logs only the error class, never its message', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('logs only the error class as structured JSON, never its message', async () => {
+    const lines: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      lines.push(String(chunk));
+      return true;
+    });
 
     await request(app).get('/boom');
 
-    expect(log).toHaveBeenCalledWith('[Unhandled]', 'TypeError');
-    expect(JSON.stringify(log.mock.calls)).not.toContain('admin logged in');
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed).toMatchObject({
+      level: 'error',
+      service: 'backend',
+      msg: 'unhandled.error',
+      errorClass: 'TypeError'
+    });
+    expect(lines[0]).not.toContain('admin logged in');
   });
 
   it('answers a generic 500 problem without the message', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
     const res = await request(app).get('/boom');
 
@@ -46,13 +57,24 @@ describe('respond() on an unexpected error', () => {
 describe('errorHandlerMiddleware', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('logs only the error class and answers a generic 500', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('logs only the error class as structured JSON and answers a generic 500', async () => {
+    const lines: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      lines.push(String(chunk));
+      return true;
+    });
 
     const res = await request(app).get('/thrown');
 
-    expect(log).toHaveBeenCalledWith('[Unhandled Exception]:', 'RangeError');
-    expect(JSON.stringify(log.mock.calls)).not.toContain('admin logged in');
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed).toMatchObject({
+      level: 'error',
+      service: 'backend',
+      msg: 'unhandled.exception',
+      errorClass: 'RangeError'
+    });
+    expect(lines[0]).not.toContain('admin logged in');
     expectProblem(res, 500, 'internal', 'INTERNAL_ERROR', '/thrown');
     expect(JSON.stringify(res.body)).not.toContain('admin logged in');
   });

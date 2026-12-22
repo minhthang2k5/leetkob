@@ -27,7 +27,14 @@ export interface SpendRequest {
 
 /** Only this repository touches Prisma; checker and judge receive no DB client or identity. */
 export class SubmissionStore {
-  constructor(readonly db: PrismaClient) {}
+  constructor(
+    readonly db: PrismaClient,
+    readonly reservationUsd: number = 0.02
+  ) {
+    if (!Number.isFinite(reservationUsd) || reservationUsd < 0) {
+      throw new Error('Invalid worker reservation amount');
+    }
+  }
 
   async recoverExpired(): Promise<Lease[]> {
     return this.db.$queryRaw<Lease[]>`
@@ -45,20 +52,13 @@ export class SubmissionStore {
 
   async claim(): Promise<ClaimedJob | null> {
     return this.db.$transaction(async (tx) => {
-      // Lock both job and lab briefly. At most one healthy RUNNING attempt per lab;
-      // this also serializes cost snapshots without a long transaction around model calls.
+      // Lock only the claimed submission row (pa5-interfaces.md 6): multiple workers
+      // may judge different submissions of the same DRAFT lab concurrently.
       const rows = await tx.$queryRaw<{ id: string; labId: string }[]>`
         SELECT s.id, s."labId" FROM submissions s JOIN labs l ON l.id = s."labId"
         WHERE s.status = 'QUEUED' AND s.attempts < 3 AND l.status = 'DRAFT'
-          AND NOT EXISTS (SELECT 1 FROM submissions active WHERE active."labId" = s."labId" AND active.status = 'RUNNING')
-        ORDER BY s."createdAt", s.id LIMIT 1 FOR UPDATE OF l, s SKIP LOCKED`;
+        ORDER BY s."createdAt", s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`;
       if (!rows.length) return null;
-      // A fresh READ COMMITTED snapshot after acquiring the lab lock closes the
-      // window where another claimant committed during the SELECT above.
-      if (
-        await tx.submission.count({ where: { labId: rows[0].labId, status: 'RUNNING' } })
-      )
-        return null;
       await tx.$executeRaw`UPDATE submissions SET status = 'RUNNING', attempts = attempts + 1,
         "lockedAt" = clock_timestamp(), "lastError" = NULL WHERE id = ${rows[0].id}`;
       const job = await tx.submission.findUniqueOrThrow({
@@ -125,12 +125,57 @@ export class SubmissionStore {
   }
 
   /**
-   * The lab's spend to give the checker before a model call (pa5-interfaces.md, section 6).
-   * For now the recorded spend, which is exact while a lab is judged one submission at a
-   * time. B4 stores a reservation here before it allows several at once.
+   * Reserves an upper-bound model spend before calling the checker (pa5-interfaces.md 6).
+   * Locks the lab row briefly, sums committed ModelCall rows and still-open reservations,
+   * and stores a reservation only if another call fits within `labCapUsd`.
    */
-  async reserveSpend({ labId }: SpendRequest): Promise<number> {
-    return this.labSpend(labId);
+  async reserveSpend({ lease, labId, labCapUsd }: SpendRequest): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM labs WHERE id = ${labId} FOR UPDATE`;
+      const [recorded, reserved] = await Promise.all([
+        tx.modelCall.aggregate({
+          where: { submission: { labId } },
+          _sum: { costUsd: true }
+        }),
+        tx.spendReservation.aggregate({
+          where: {
+            labId,
+            settledAt: null,
+            NOT: { submissionId: lease.submissionId, attempt: lease.attempt }
+          },
+          _sum: { amountUsd: true }
+        })
+      ]);
+      const effectiveSpent =
+        (recorded._sum.costUsd ?? 0) + (reserved._sum.amountUsd ?? 0);
+      if (
+        effectiveSpent < labCapUsd &&
+        effectiveSpent + this.reservationUsd <= labCapUsd + 1e-12
+      ) {
+        await tx.spendReservation.upsert({
+          where: {
+            submissionId_attempt: {
+              submissionId: lease.submissionId,
+              attempt: lease.attempt
+            }
+          },
+          create: {
+            submissionId: lease.submissionId,
+            attempt: lease.attempt,
+            labId,
+            amountUsd: this.reservationUsd,
+            settledAt: null
+          },
+          update: {
+            labId,
+            amountUsd: this.reservationUsd,
+            settledAt: null
+          }
+        });
+        return effectiveSpent;
+      }
+      return Math.max(effectiveSpent, labCapUsd);
+    });
   }
 
   async finish(
@@ -189,6 +234,14 @@ export class SubmissionStore {
             data: { submissionId: lease.submissionId, ...call }
           });
       }
+      await tx.spendReservation.updateMany({
+        where: {
+          submissionId: lease.submissionId,
+          attempt: lease.attempt,
+          settledAt: null
+        },
+        data: { settledAt: new Date() }
+      });
       await tx.submission.update({
         where: { id: lease.submissionId },
         data: {

@@ -1,4 +1,4 @@
-import { LabStatus, Prisma, ReviewVerdict, Role } from '@prisma/client';
+import { LabStatus, Prisma, ReviewVerdict, Role, SubmissionStatus } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { AuthenticatedUser } from '../types/auth';
 
@@ -28,13 +28,17 @@ export interface PublishResult {
 }
 
 export type PublishErrorType =
-  'FORBIDDEN_ROLE' | 'LAB_NOT_FOUND' | 'FORBIDDEN_CLASS' | 'REVIEWS_PENDING';
+  | 'FORBIDDEN_ROLE'
+  | 'LAB_NOT_FOUND'
+  | 'FORBIDDEN_CLASS'
+  | 'SUBMISSIONS_PENDING'
+  | 'REVIEWS_PENDING';
 
 export class PublishError extends Error {
   constructor(
     public readonly errorType: PublishErrorType,
     message: string,
-    public readonly details?: { pendingCount?: number }
+    public readonly details?: { pendingCount?: number; pendingSubmissionsCount?: number }
   ) {
     super(message);
     this.name = 'PublishError';
@@ -83,38 +87,63 @@ export async function publishLab(
     }
   }
 
-  // Step 6: Idempotency Check (Safe Replay)
-  if (lab.status === LabStatus.PUBLISHED && lab.publishedAt) {
-    return {
-      receipt: {
-        labId: lab.id,
-        status: 'PUBLISHED',
-        publishedAt: lab.publishedAt.toISOString()
-      },
-      isReplay: true
-    };
-  }
+  // Step 6-8: Lock the lab row, verify replay / pending submissions / pending reviews,
+  // and publish atomically in one transaction (pa5-interfaces.md section 4).
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<
+      Array<{ status: string; publishedAt: Date | null }>
+    >`
+      SELECT status::text AS status, "publishedAt"
+      FROM labs
+      WHERE id = ${labId}
+      FOR UPDATE
+    `;
+    if (locked.length === 0) {
+      throw new PublishError('LAB_NOT_FOUND', `Lab with ID ${labId} was not found.`);
+    }
 
-  // Step 7: Business Invariant (Required Reviews Check)
-  // Verdicts of this lab's submissions that need a TA (pa3-interfaces.md B.6).
-  const pendingCount = await prisma.constraintVerdict.count({
-    where: pendingReviewWhere(labId)
-  });
+    // Step 6: Idempotency Check (Safe Replay)
+    if (locked[0].status === LabStatus.PUBLISHED && locked[0].publishedAt) {
+      return {
+        receipt: {
+          labId,
+          status: 'PUBLISHED' as const,
+          publishedAt: locked[0].publishedAt.toISOString()
+        },
+        isReplay: true
+      };
+    }
 
-  if (pendingCount > 0) {
-    throw new PublishError(
-      'REVIEWS_PENDING',
-      `Lab ${labId} has ${pendingCount} required reviews pending.`,
-      { pendingCount }
-    );
-  }
+    // Step 7a: Wait for Queue (pa5-interfaces.md section 4)
+    const pendingSubmissionsCount = await tx.submission.count({
+      where: {
+        labId,
+        status: { in: [SubmissionStatus.QUEUED, SubmissionStatus.RUNNING] }
+      }
+    });
+    if (pendingSubmissionsCount > 0) {
+      throw new PublishError(
+        'SUBMISSIONS_PENDING',
+        `Lab ${labId} has ${pendingSubmissionsCount} queued or running submissions.`,
+        { pendingSubmissionsCount }
+      );
+    }
 
-  // Step 8: Atomic Publication
-  // The transition is a single conditional UPDATE (compare-and-set on status = DRAFT).
-  // Under concurrency PostgreSQL makes the second writer wait for the row lock, then
-  // re-evaluates the WHERE clause against the committed row: it matches 0 rows, so
-  // publishedAt is never overwritten and exactly one request performs the transition.
-  const { publishedLab, transitioned } = await prisma.$transaction(async (tx) => {
+    // Step 7b: Business Invariant (Required Reviews Check)
+    // Verdicts of this lab's submissions that need a TA (pa3-interfaces.md B.6).
+    const pendingCount = await tx.constraintVerdict.count({
+      where: pendingReviewWhere(labId)
+    });
+
+    if (pendingCount > 0) {
+      throw new PublishError(
+        'REVIEWS_PENDING',
+        `Lab ${labId} has ${pendingCount} required reviews pending.`,
+        { pendingCount }
+      );
+    }
+
+    // Step 8: Atomic Publication (compare-and-set on status = DRAFT)
     const { count } = await tx.lab.updateMany({
       where: { id: labId, status: LabStatus.DRAFT },
       data: {
@@ -123,17 +152,16 @@ export async function publishLab(
       }
     });
 
-    const current = await tx.lab.findUniqueOrThrow({ where: { id: labId } });
-    return { publishedLab: current, transitioned: count === 1 };
-  });
+    const publishedLab = await tx.lab.findUniqueOrThrow({ where: { id: labId } });
 
-  return {
-    receipt: {
-      labId: publishedLab.id,
-      status: 'PUBLISHED',
-      publishedAt: publishedLab.publishedAt!.toISOString()
-    },
-    // The loser of a concurrent race gets the stored receipt, i.e. a replay.
-    isReplay: !transitioned
-  };
+    return {
+      receipt: {
+        labId: publishedLab.id,
+        status: 'PUBLISHED' as const,
+        publishedAt: publishedLab.publishedAt!.toISOString()
+      },
+      // The loser of a concurrent race gets the stored receipt, i.e. a replay.
+      isReplay: count !== 1
+    };
+  });
 }

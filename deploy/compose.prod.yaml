@@ -39,7 +39,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      APP_COMMIT_SHA: ${APP_COMMIT_SHA:-dev}
       DATABASE_URL: ${DATABASE_URL:?Run deploy/init-env.mjs first}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      OTEL_SERVICE_NAME: leetkob-backend
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment=production}
     depends_on:
       postgres: { condition: service_healthy }
     networks: [front, data]
@@ -81,6 +87,13 @@ services:
       CHECKER_PROVIDER: ${CHECKER_PROVIDER:-auto}
       CHECKER_LAB_COST_CAP_USD: ${CHECKER_LAB_COST_CAP_USD:-3}
       CHECKER_TIMEOUT_MS: ${CHECKER_TIMEOUT_MS:-30000}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      WORKER_RESERVATION_USD: ${WORKER_RESERVATION_USD:-0.02}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_EXPORTER_OTLP_PROTOCOL: ${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      OTEL_SERVICE_NAME: leetkob-worker
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment=production}
     depends_on:
       postgres: { condition: service_healthy }
     networks: [data, egress]

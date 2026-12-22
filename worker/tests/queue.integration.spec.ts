@@ -24,10 +24,13 @@ afterAll(async () => {
 const options = { seed: 'fixture-audit-seed' };
 
 describe('Postgres queue and attempt ownership', () => {
-  it('many contenders still allow only one RUNNING job per lab', async () => {
-    const fixtures = [await graph(db), await graph(db)];
-    for (const fixture of fixtures)
-      for (let i = 0; i < 4; i++) await submission(db, fixture);
+  it('many contenders claim distinct jobs in parallel without duplicating any submission (pa5-interfaces.md 6)', async () => {
+    const fixture = await graph(db);
+    const created = await Promise.all(
+      Array.from({ length: 4 }, (_, i) =>
+        submission(db, fixture, `int main(){return ${i};}`)
+      )
+    );
     const claimed = (
       await Promise.all(
         Array.from({ length: 8 }, (_, i) =>
@@ -35,24 +38,33 @@ describe('Postgres queue and attempt ownership', () => {
         )
       )
     ).filter(Boolean);
-    expect(claimed).toHaveLength(2);
-    expect(new Set(claimed.map((job) => job!.labId)).size).toBe(2);
-    expect(await db.submission.count({ where: { status: 'RUNNING' } })).toBe(2);
+    expect(claimed).toHaveLength(4);
+    expect(new Set(claimed.map((job) => job!.submissionId))).toEqual(
+      new Set(created.map((c) => c.id))
+    );
+    expect(await db.submission.count({ where: { status: 'RUNNING' } })).toBe(4);
   });
-  it('claims the oldest job once across separate connections', async () => {
+  it('claims the oldest job first and claims each job once across separate connections (pa5-interfaces.md 6)', async () => {
     const fixture = await graph(db);
     const first = await submission(db, fixture);
-    await submission(db, fixture);
+    const second = await submission(db, fixture);
     // Contract A.4: same-millisecond inserts are ordered by id, not insertion.
     await db.submission.update({
       where: { id: first.id },
       data: { createdAt: new Date(0) }
     });
-    const claims = await Promise.all([store.claim(), new SubmissionStore(other).claim()]);
-    expect(claims.filter(Boolean)).toHaveLength(1);
-    expect(claims.find(Boolean)?.submissionId).toBe(first.id);
+    const oldest = await store.claim();
+    expect(oldest?.submissionId).toBe(first.id);
     expect(
       await db.submission.findUniqueOrThrow({ where: { id: first.id } })
+    ).toMatchObject({ status: 'RUNNING', attempts: 1 });
+
+    // Only one QUEUED job remains: two connections racing must claim it exactly once.
+    const claims = await Promise.all([store.claim(), new SubmissionStore(other).claim()]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(claims.find(Boolean)?.submissionId).toBe(second.id);
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: second.id } })
     ).toMatchObject({ status: 'RUNNING', attempts: 1 });
   });
   it('different labs can run concurrently and tests are ordered by position', async () => {
@@ -371,7 +383,7 @@ describe('worker orchestration and persistence', () => {
     expect(checker.mock.calls[1][1].labSpentUsd).toBe(0.25);
     expect(await store.labSpend(fixture.lab.id)).toBe(0.5);
   });
-  it('asks for the lab spend through reserveSpend, which stores nothing yet', async () => {
+  it('reserves spend before calling checker and settles the reservation on finish (pa5-interfaces.md 6)', async () => {
     const fixture = await graph(db),
       row = await submission(db, fixture);
     const counting = new SubmissionStore(db);
@@ -388,7 +400,11 @@ describe('worker orchestration and persistence', () => {
       labId: fixture.lab.id,
       labCapUsd: 0.5
     });
-    expect(await db.spendReservation.count()).toBe(0);
+    const saved = await db.spendReservation.findUniqueOrThrow({
+      where: { submissionId_attempt: { submissionId: row.id, attempt: 1 } }
+    });
+    expect(saved.amountUsd).toBe(0.02);
+    expect(saved.settledAt).toBeInstanceOf(Date);
   });
   it('a claim carries the trace and the queue time, not into the checker input', async () => {
     const fixture = await graph(db),

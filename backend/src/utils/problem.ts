@@ -124,6 +124,22 @@ export function sendReviewsPending(
   });
 }
 
+export function sendSubmissionsPending(
+  res: Response,
+  instance: string,
+  detail = 'The lab still has submissions queued or running.'
+): Response {
+  const meta = PROBLEM_TYPES.SUBMISSIONS_PENDING;
+  return sendProblem(res, {
+    type: `${PROBLEM_BASE_URI}${meta.slug}`,
+    title: meta.title,
+    status: meta.status,
+    detail,
+    instance,
+    code: meta.code
+  });
+}
+
 export function sendInternalError(
   res: Response,
   instance: string,

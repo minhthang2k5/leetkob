@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { PROBLEM_TYPES, ProblemErrorDetail } from '../types/problem';
 import { sendInternalError, sendProblem } from './problem';
+import { writeBackendLog } from './logger';
 
 const PROBLEM_BASE_URI = 'https://leetkob.example/problems/';
 
@@ -62,7 +63,12 @@ export async function respond(
     }
     // Only the error's class name: the message can carry request data (an id, a body
     // field), and logging it raw lets a client forge log lines (log injection).
-    console.error('[Unhandled]', errorKind(error));
+    writeBackendLog(
+      'error',
+      'unhandled.error',
+      { errorClass: errorKind(error) },
+      { force: true }
+    );
     sendInternalError(res, instance);
   }
 }
