@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { sendInvalidRequest } from '../utils/problem';
 
-const UUID_V4_REGEX =
+export const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** 400 invalid-request unless the path parameter is a canonical UUID v4 (contract B.1). */
 export function validateUuidParam(
-  name: 'classId' | 'submissionId' | 'labId' | 'verdictId'
+  name: 'classId' | 'submissionId' | 'labId' | 'verdictId' | 'appealId'
 ) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const value = req.params[name];

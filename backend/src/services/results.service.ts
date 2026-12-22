@@ -1,7 +1,11 @@
 import {
+  Appeal,
+  AppealStatus,
   Constraint,
   ConstraintVerdict,
   LabStatus,
+  MarkChange,
+  Prisma,
   ReviewDecision,
   ReviewVerdict
 } from '@prisma/client';
@@ -27,20 +31,100 @@ export function finalOutcome(
   return v.verdict === ReviewVerdict.VIOLATION ? 'VIOLATION' : 'PASS';
 }
 
+/** An appeal with the names the API shows to staff. */
+export type AppealRow = Appeal & {
+  student: { name: string };
+  decidedBy: { name: string } | null;
+};
+export type MarkChangeRow = MarkChange & { changedBy: { name: string } | null };
+
+export const APPEAL_INCLUDE = {
+  student: { select: { name: true } },
+  decidedBy: { select: { name: true } }
+} as const;
+export const MARK_CHANGE_INCLUDE = { changedBy: { select: { name: true } } } as const;
+
+type VerdictRow = ConstraintVerdict & { appeal?: AppealRow | null };
+
 type Counted = {
   id: string;
   createdAt: Date;
-  verdicts: ConstraintVerdict[];
+  verdicts: VerdictRow[];
+  markChanges?: MarkChangeRow[];
 };
 
 function byCode(a: Constraint, b: Constraint): number {
   return a.code.localeCompare(b.code, 'en', { numeric: true });
 }
 
+/** Contract pa5-interfaces.md section 2. Names are for staff only. */
+export function toAppeal(
+  a: AppealRow,
+  ctx: { labId: string; constraintId: string; constraintCode: string },
+  isStaff: boolean
+) {
+  return {
+    id: a.id,
+    labId: ctx.labId,
+    submissionId: a.submissionId,
+    constraintId: ctx.constraintId,
+    constraintCode: ctx.constraintCode,
+    ...(isStaff ? { studentName: a.student.name } : {}),
+    status: a.status,
+    explanation: a.explanation,
+    createdAt: a.createdAt.toISOString(),
+    reason: a.reason,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    ...(isStaff ? { decidedBy: a.decidedBy?.name ?? null } : {})
+  };
+}
+
+/** Contract pa5-interfaces.md section 3. */
+export function toMarkChange(m: MarkChangeRow, isStaff: boolean) {
+  return {
+    id: m.id,
+    kind: m.kind,
+    oldScore: m.oldScore,
+    newScore: m.newScore,
+    reason: m.reason,
+    createdAt: m.createdAt.toISOString(),
+    ...(isStaff ? { changedBy: m.changedBy?.name ?? null } : {})
+  };
+}
+
+/** The outcome after review and appeals: an accepted appeal removes the deduction. */
+function outcomeWithAppeal(v: VerdictRow | undefined): FinalOutcome {
+  if (!v) return 'PENDING_REVIEW';
+  if (v.appeal?.status === AppealStatus.ACCEPTED) return 'PASS';
+  return finalOutcome(v);
+}
+
+/** B.7's formula, without the deductions removed by accepted appeals. */
+export function formulaScore(constraints: Constraint[], verdicts: VerdictRow[]): number {
+  const verdictOf = new Map(verdicts.map((v) => [v.constraintId, v]));
+  const total = constraints.reduce(
+    (sum, c) =>
+      sum + (outcomeWithAppeal(verdictOf.get(c.id)) === 'VIOLATION' ? c.deduction : 0),
+    0
+  );
+  return Math.max(0, FULL_MARKS - total);
+}
+
+/** The newScore of the latest change, or the formula when there is none (section 3). */
+export function currentMark(
+  constraints: Constraint[],
+  verdicts: VerdictRow[],
+  markChanges: Pick<MarkChange, 'seq' | 'newScore'>[]
+): number {
+  if (markChanges.length === 0) return formulaScore(constraints, verdicts);
+  return markChanges.reduce((a, b) => (b.seq > a.seq ? b : a)).newScore;
+}
+
 export function studentResult(
   student: { id: string; name: string },
   constraints: Constraint[],
-  counted: Counted | undefined
+  counted: Counted | undefined,
+  isStaff = false
 ) {
   if (!counted) {
     return {
@@ -51,7 +135,8 @@ export function studentResult(
       submittedAt: null,
       score: null,
       totalDeduction: 0,
-      constraints: []
+      constraints: [],
+      markChanges: []
     };
   }
 
@@ -59,11 +144,20 @@ export function studentResult(
   const rows = [...constraints].sort(byCode).map((c) => {
     const v = verdictOf.get(c.id);
     // A constraint with no verdict yet (still judging) is waiting, like an unreviewed one.
-    const outcome: FinalOutcome = v ? finalOutcome(v) : 'PENDING_REVIEW';
-    const evidence =
-      outcome === 'VIOLATION' && v
-        ? (v.evidence as { line: number; text: string }[])
-        : [];
+    const outcome = outcomeWithAppeal(v);
+    const violation = outcome === 'VIOLATION' && v;
+    const evidence = violation ? (v.evidence as { line: number; text: string }[]) : [];
+    // FAQ-08: a proposal the TA rejected leaves no trace, so note and reason only show
+    // with a deduction. The reason is the TA's note, or the automatic one when none.
+    const note = violation ? v.reviewNote : null;
+    const reason = violation ? (v.reviewNote ?? v.reason ?? null) : null;
+    const appeal = v?.appeal
+      ? toAppeal(
+          v.appeal,
+          { labId: c.labId, constraintId: c.id, constraintCode: c.code },
+          isStaff
+        )
+      : null;
     return {
       constraintId: c.id,
       code: c.code,
@@ -72,10 +166,13 @@ export function studentResult(
       outcome,
       deducted: outcome === 'VIOLATION' ? c.deduction : 0,
       evidence,
-      note: v?.reviewNote ?? null
+      note,
+      reason,
+      appeal
     };
   });
   const totalDeduction = rows.reduce((sum, r) => sum + r.deducted, 0);
+  const changes = [...(counted.markChanges ?? [])].sort((a, b) => a.seq - b.seq);
 
   return {
     studentId: student.id,
@@ -83,9 +180,10 @@ export function studentResult(
     status: 'SCORED' as const,
     submissionId: counted.id,
     submittedAt: counted.createdAt.toISOString(),
-    score: Math.max(0, FULL_MARKS - totalDeduction),
+    score: currentMark(constraints, counted.verdicts, changes),
     totalDeduction,
-    constraints: rows
+    constraints: rows,
+    markChanges: changes.map((m) => toMarkChange(m, isStaff))
   };
 }
 
@@ -98,11 +196,30 @@ async function countedSubmissions(labId: string, studentIds?: string[]) {
       ...(studentIds ? { studentId: { in: studentIds } } : {})
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { id: true, studentId: true, createdAt: true, verdicts: true }
+    select: {
+      id: true,
+      studentId: true,
+      createdAt: true,
+      verdicts: { include: { appeal: { include: APPEAL_INCLUDE } } },
+      markChanges: { include: MARK_CHANGE_INCLUDE }
+    }
   });
   const latest = new Map<string, Counted>();
   for (const r of rows) if (!latest.has(r.studentId)) latest.set(r.studentId, r);
   return latest;
+}
+
+/** Whether this submission is its student's counted one in its lab. */
+export async function isCountedSubmission(
+  db: Prisma.TransactionClient,
+  s: { id: string; labId: string; studentId: string }
+): Promise<boolean> {
+  const latest = await db.submission.findFirst({
+    where: { labId: s.labId, studentId: s.studentId, result: 'ACCEPTED' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true }
+  });
+  return latest?.id === s.id;
 }
 
 export async function getResults(user: AuthenticatedUser, labId: string) {
@@ -141,7 +258,9 @@ export async function getResults(user: AuthenticatedUser, labId: string) {
     labId,
     labStatus: lab.status,
     publishedAt: lab.publishedAt?.toISOString() ?? null,
-    items: students.map((s) => studentResult(s, constraints, counted.get(s.id)))
+    items: students.map((s) =>
+      studentResult(s, constraints, counted.get(s.id), access.isStaff)
+    )
   };
 }
 

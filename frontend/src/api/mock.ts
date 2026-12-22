@@ -4,10 +4,13 @@
 // It is NOT the checker: the "verdicts" below are a crude imitation for demo data only.
 
 import { ApiError } from './problem';
-import { FULL_MARKS } from './types';
+import { APPEAL_TEXT_MAX, APPEAL_WINDOW_MS, FULL_MARKS } from './types';
 import { validReviewEvidence } from '../lib/review-evidence';
 import type {
   Api,
+  Appeal,
+  AppealStatus,
+  MarkChange,
   ClassSummary,
   Constraint,
   EvidenceLine,
@@ -37,6 +40,32 @@ interface StoredSubmission {
   createdAt: number;
 }
 
+interface StoredAppeal {
+  id: string;
+  labId: string;
+  submissionId: string;
+  constraintId: string;
+  studentId: string;
+  explanation: string;
+  status: AppealStatus;
+  reason: string | null;
+  decidedById: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+interface StoredChange {
+  id: string;
+  seq: number;
+  submissionId: string;
+  kind: MarkChange['kind'];
+  oldScore: number;
+  newScore: number;
+  reason: string;
+  changedById: string;
+  createdAt: string;
+}
+
 const QUEUED_MS = 1200;
 const RUNNING_MS = 3200;
 
@@ -57,7 +86,13 @@ function fail(status: number, code: string, detail: string, instance: string): n
     LAB_NOT_FOUND: 'not-found',
     REVIEWS_PENDING: 'reviews-pending',
     INVALID_REQUEST: 'invalid-request',
-    ROUTE_NOT_FOUND: 'route-not-found'
+    ROUTE_NOT_FOUND: 'route-not-found',
+    APPEAL_WINDOW_CLOSED: 'appeal-window-closed',
+    NOT_APPEALABLE: 'not-appealable',
+    APPEAL_EXISTS: 'appeal-exists',
+    APPEAL_NOT_FOUND: 'appeal-not-found',
+    APPEAL_DECIDED: 'appeal-decided',
+    SUBMISSION_NOT_COUNTED: 'submission-not-counted'
   };
   throw new ApiError({
     type: `https://leetkob.example/problems/${slug[code] ?? 'internal'}`,
@@ -205,6 +240,8 @@ export function createMockApi(getToken: () => string | null): Api {
 
   const labs: Lab[] = [];
   const submissions: StoredSubmission[] = [];
+  const appeals: StoredAppeal[] = [];
+  const changes: StoredChange[] = [];
   const reviews = new Map<
     string,
     Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote'> & {
@@ -442,14 +479,52 @@ export function createMockApi(getToken: () => string | null): Api {
     return v.verdict === 'VIOLATION' ? 'VIOLATION' : 'PASS';
   }
 
-  function resultFor(lab: Lab, student: StoredUser): StudentResult {
-    const counted = submissions
-      .filter((x) => x.labId === lab.id && x.studentId === student.id)
+  /** The latest Accepted submission of a student (contract B.7, "counted submission"). */
+  function countedOf(lab: Lab, studentId: string): StoredSubmission | undefined {
+    return submissions
+      .filter((x) => x.labId === lab.id && x.studentId === studentId)
       .sort((a, b) => b.createdAt - a.createdAt)
       .find((x) => {
         const v = view(x, true);
         return v.status === 'JUDGED' && v.result === 'ACCEPTED';
       });
+  }
+
+  const nameOf = (userId: string | null) =>
+    users.find((x) => x.id === userId)?.name ?? null;
+
+  function appealView(a: StoredAppeal, forStaff: boolean): Appeal {
+    const lab = labs.find((l) => l.id === a.labId)!;
+    return {
+      id: a.id,
+      labId: a.labId,
+      submissionId: a.submissionId,
+      constraintId: a.constraintId,
+      constraintCode: lab.constraints.find((c) => c.id === a.constraintId)?.code ?? '?',
+      ...(forStaff ? { studentName: nameOf(a.studentId) ?? '' } : {}),
+      status: a.status,
+      explanation: a.explanation,
+      createdAt: a.createdAt,
+      reason: a.reason,
+      decidedAt: a.decidedAt,
+      ...(forStaff ? { decidedBy: nameOf(a.decidedById) } : {})
+    };
+  }
+
+  function changeView(m: StoredChange, forStaff: boolean): MarkChange {
+    return {
+      id: m.id,
+      kind: m.kind,
+      oldScore: m.oldScore,
+      newScore: m.newScore,
+      reason: m.reason,
+      createdAt: m.createdAt,
+      ...(forStaff ? { changedBy: nameOf(m.changedById) } : {})
+    };
+  }
+
+  function resultFor(lab: Lab, student: StoredUser, forStaff = false): StudentResult {
+    const counted = countedOf(lab, student.id);
     if (!counted) {
       return {
         studentId: student.id,
@@ -459,13 +534,20 @@ export function createMockApi(getToken: () => string | null): Api {
         submittedAt: null,
         score: null,
         totalDeduction: 0,
-        constraints: []
+        constraints: [],
+        markChanges: []
       };
     }
     const verdicts = verdictsFor(counted, lab);
     const rows = lab.constraints.map((c) => {
       const v = verdicts.find((x) => x.constraintId === c.id);
-      const outcome: FinalOutcome = v ? outcomeOf(v) : 'PENDING_REVIEW';
+      const appeal = appeals.find(
+        (a) => a.submissionId === counted.id && a.constraintId === c.id
+      );
+      // An accepted appeal removes the deduction (pa5-interfaces.md section 3).
+      const outcome: FinalOutcome =
+        appeal?.status === 'ACCEPTED' ? 'PASS' : v ? outcomeOf(v) : 'PENDING_REVIEW';
+      const violation = outcome === 'VIOLATION' && v;
       return {
         constraintId: c.id,
         code: c.code,
@@ -473,21 +555,74 @@ export function createMockApi(getToken: () => string | null): Api {
         deduction: c.deduction ?? 0,
         outcome,
         deducted: outcome === 'VIOLATION' ? (c.deduction ?? 0) : 0,
-        evidence: outcome === 'VIOLATION' && v ? v.evidence : [],
-        note: v?.reviewNote ?? null
+        evidence: violation ? v.evidence : [],
+        note: violation ? v.reviewNote : null,
+        reason: violation ? (v.reviewNote ?? v.reason) : null,
+        appeal: appeal ? appealView(appeal, forStaff) : null
       };
     });
     const totalDeduction = rows.reduce((sum, r) => sum + r.deducted, 0);
+    const history = changes
+      .filter((m) => m.submissionId === counted.id)
+      .sort((a, b) => a.seq - b.seq);
+    const formula = Math.max(0, FULL_MARKS - totalDeduction);
     return {
       studentId: student.id,
       studentName: student.name,
       status: 'SCORED',
       submissionId: counted.id,
       submittedAt: new Date(counted.createdAt).toISOString(),
-      score: Math.max(0, FULL_MARKS - totalDeduction),
+      score: history.length > 0 ? history[history.length - 1].newScore : formula,
       totalDeduction,
-      constraints: rows
+      constraints: rows,
+      markChanges: history.map((m) => changeView(m, forStaff))
     };
+  }
+
+  function requireText(value: string, pointer: string, instance: string): string {
+    const text = value?.trim() ?? '';
+    if (!text || value.length > APPEAL_TEXT_MAX) {
+      throw new ApiError({
+        type: 'https://leetkob.example/problems/invalid-request',
+        title: 'INVALID_REQUEST',
+        status: 400,
+        detail: 'The request payload failed validation.',
+        instance,
+        code: 'INVALID_REQUEST',
+        errors: [
+          {
+            pointer,
+            detail: text
+              ? `Tối đa ${APPEAL_TEXT_MAX} ký tự.`
+              : 'Hãy viết lý do, không để trống.'
+          }
+        ]
+      });
+    }
+    return value;
+  }
+
+  function addChange(
+    submissionId: string,
+    kind: MarkChange['kind'],
+    oldScore: number,
+    newScore: number,
+    reason: string,
+    changedById: string
+  ): StoredChange {
+    const change = {
+      id: uid(),
+      seq: changes.length + 1,
+      submissionId,
+      kind,
+      oldScore,
+      newScore,
+      reason,
+      changedById,
+      createdAt: new Date().toISOString()
+    };
+    changes.push(change);
+    return change;
   }
 
   const studentsOf = (classId: string) =>
@@ -742,8 +877,125 @@ export function createMockApi(getToken: () => string | null): Api {
         labId,
         labStatus: lab.status,
         publishedAt: lab.publishedAt,
-        items: people.map((p) => resultFor(lab, p))
+        items: people.map((p) => resultFor(lab, p, u.role !== 'STUDENT'))
       });
+    },
+
+    async createAppeal(submissionId, constraintId, explanation) {
+      const instance = `/v1/submissions/${submissionId}/appeals`;
+      const u = currentUser(instance);
+      requireText(explanation, '/explanation', instance);
+      if (u.role !== 'STUDENT') {
+        fail(403, 'FORBIDDEN', 'Only the student who submitted can appeal.', instance);
+      }
+      const s = submissions.find((x) => x.id === submissionId);
+      if (!s || s.studentId !== u.id) {
+        fail(404, 'SUBMISSION_NOT_FOUND', 'No such submission.', instance);
+      }
+      const lab = labFor(s.labId, u, instance);
+      if (lab.status !== 'PUBLISHED' || !lab.publishedAt) {
+        fail(409, 'RESULTS_NOT_PUBLISHED', 'Results are not published yet.', instance);
+      }
+      const row = resultFor(lab, u).constraints.find(
+        (c) => c.constraintId === constraintId
+      );
+      if (countedOf(lab, u.id)?.id !== s.id || !row || row.deducted <= 0) {
+        if (!row?.appeal) {
+          fail(409, 'NOT_APPEALABLE', 'Nothing to appeal.', instance);
+        }
+      }
+      if (row?.appeal) fail(409, 'APPEAL_EXISTS', 'Already appealed.', instance);
+      if (Date.now() - Date.parse(lab.publishedAt) > APPEAL_WINDOW_MS) {
+        fail(409, 'APPEAL_WINDOW_CLOSED', 'The appeal window is closed.', instance);
+      }
+      const appeal: StoredAppeal = {
+        id: uid(),
+        labId: lab.id,
+        submissionId,
+        constraintId,
+        studentId: u.id,
+        explanation,
+        status: 'PENDING',
+        reason: null,
+        decidedById: null,
+        decidedAt: null,
+        createdAt: new Date().toISOString()
+      };
+      appeals.push(appeal);
+      return delay(appealView(appeal, false));
+    },
+
+    async listAppeals(labId) {
+      const instance = `/v1/labs/${labId}/appeals`;
+      const u = currentUser(instance);
+      const lab = labFor(labId, u, instance);
+      if (lab.status !== 'PUBLISHED') return delay([]);
+      const staff = u.role !== 'STUDENT';
+      return delay(
+        appeals
+          .filter((a) => a.labId === labId && (staff || a.studentId === u.id))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((a) => appealView(a, staff))
+      );
+    },
+
+    async decideAppeal(appealId, decision, reason) {
+      const instance = `/v1/appeals/${appealId}/decision`;
+      const u = currentUser(instance);
+      requireText(reason, '/reason', instance);
+      const appeal = appeals.find((a) => a.id === appealId);
+      if (!appeal) fail(404, 'APPEAL_NOT_FOUND', 'No such appeal.', instance);
+      requireStaff(u, instance);
+      const lab = labFor(appeal.labId, u, instance);
+      if (appeal.status !== 'PENDING') {
+        fail(409, 'APPEAL_DECIDED', 'This appeal was already decided.', instance);
+      }
+      const student = users.find((x) => x.id === appeal.studentId)!;
+      const before = resultFor(lab, student).score ?? 0;
+      appeal.status = decision;
+      appeal.reason = reason;
+      appeal.decidedById = u.id;
+      appeal.decidedAt = new Date().toISOString();
+      if (decision === 'ACCEPTED') {
+        const after = resultFor(lab, student);
+        const formula = Math.max(0, FULL_MARKS - after.totalDeduction);
+        addChange(
+          appeal.submissionId,
+          'APPEAL_ACCEPTED',
+          before,
+          Math.max(before, formula),
+          reason,
+          u.id
+        );
+      }
+      return delay(appealView(appeal, true));
+    },
+
+    async adjustMark(submissionId, score, reason) {
+      const instance = `/v1/submissions/${submissionId}/mark-adjustments`;
+      const u = currentUser(instance);
+      requireText(reason, '/reason', instance);
+      if (!Number.isInteger(score) || score < 0 || score > FULL_MARKS) {
+        fail(400, 'INVALID_REQUEST', 'Điểm phải là số nguyên từ 0 đến 10.', instance);
+      }
+      const s = submissions.find((x) => x.id === submissionId);
+      if (!s) fail(404, 'SUBMISSION_NOT_FOUND', 'No such submission.', instance);
+      requireStaff(u, instance);
+      const lab = labFor(s.labId, u, instance);
+      if (lab.status !== 'PUBLISHED') {
+        fail(409, 'RESULTS_NOT_PUBLISHED', 'Results are not published yet.', instance);
+      }
+      if (countedOf(lab, s.studentId)?.id !== s.id) {
+        fail(409, 'SUBMISSION_NOT_COUNTED', 'Not the counted submission.', instance);
+      }
+      const student = users.find((x) => x.id === s.studentId)!;
+      const before = resultFor(lab, student).score ?? 0;
+      return delay(
+        changeView(
+          addChange(submissionId, 'MANUAL_ADJUSTMENT', before, score, reason, u.id),
+          true
+        )
+      );
     }
   };
 }

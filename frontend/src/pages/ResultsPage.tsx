@@ -1,8 +1,11 @@
 import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, FULL_MARKS } from '../api';
 import type { FinalOutcome, ResultConstraint, StudentResult } from '../api';
+import { AppealDialog, AppealStatusBox, MarkHistory } from '../components/Appeals';
+import { appealDeadline, canAppeal } from '../lib/appeals';
 import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Empty, Icon, PageHead } from '../components/ui';
@@ -51,15 +54,33 @@ export function ResultsPage() {
       {results.error && <ErrorNote error={results.error} />}
       {results.data &&
         (staff ? (
-          <MarksTable items={results.data.items} />
+          <MarksTable
+            labId={labId}
+            published={lab.data.status === 'PUBLISHED'}
+            items={results.data.items}
+          />
         ) : (
-          results.data.items[0] && <ResultDetail result={results.data.items[0]} />
+          results.data.items[0] && (
+            <ResultDetail
+              labId={labId}
+              publishedAt={lab.data.publishedAt}
+              result={results.data.items[0]}
+            />
+          )
         ))}
     </>
   );
 }
 
-function MarksTable({ items }: { items: StudentResult[] }) {
+function MarksTable({
+  labId,
+  published,
+  items
+}: {
+  labId: string;
+  published: boolean;
+  items: StudentResult[];
+}) {
   const [open, setOpen] = useState<string | null>(null);
   if (items.length === 0) {
     return (
@@ -132,7 +153,14 @@ function MarksTable({ items }: { items: StudentResult[] }) {
                     {r.score === null ? (
                       '–'
                     ) : (
-                      <strong className="score-cell num">{r.score}</strong>
+                      <>
+                        <strong className="score-cell num">{r.score}</strong>
+                        {r.markChanges.at(-1)?.kind === 'MANUAL_ADJUSTMENT' && (
+                          <span className="tag tag-edited" title="Điểm đã sửa tay">
+                            đã sửa
+                          </span>
+                        )}
+                      </>
                     )}
                   </td>
                   <td>
@@ -143,7 +171,11 @@ function MarksTable({ items }: { items: StudentResult[] }) {
                         aria-expanded={open === r.studentId}
                         onClick={() => setOpen(open === r.studentId ? null : r.studentId)}
                       >
-                        {open === r.studentId ? 'Thu gọn' : 'Chi tiết'}
+                        {open === r.studentId
+                          ? 'Thu gọn'
+                          : published && r.status === 'SCORED'
+                            ? 'Chi tiết, sửa điểm'
+                            : 'Chi tiết'}
                         <span className="sr-only">: {r.studentName}</span>
                       </button>
                     )}
@@ -152,7 +184,28 @@ function MarksTable({ items }: { items: StudentResult[] }) {
                 {open === r.studentId && (
                   <tr className="detail-row">
                     <td colSpan={codes.length + 5}>
-                      <Breakdown constraints={r.constraints} />
+                      <div className="mark-detail">
+                        <Breakdown constraints={r.constraints} staff />
+                        {published && r.submissionId && r.score !== null && (
+                          <div className="mark-side">
+                            <MarkEditor
+                              labId={labId}
+                              submissionId={r.submissionId}
+                              studentName={r.studentName}
+                              current={r.score}
+                            />
+                            {r.markChanges.length > 0 && (
+                              <section
+                                aria-label="Lịch sử điểm"
+                                className="mark-history-box"
+                              >
+                                <h3>Lịch sử điểm</h3>
+                                <MarkHistory changes={r.markChanges} />
+                              </section>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -166,15 +219,120 @@ function MarksTable({ items }: { items: StudentResult[] }) {
 }
 
 function OutcomeCell({ c }: { c: ResultConstraint }) {
+  const tag =
+    c.appeal?.status === 'ACCEPTED' ? (
+      <span className="tag tag-accepted" title="Khiếu nại được chấp nhận">
+        KN
+      </span>
+    ) : c.appeal?.status === 'PENDING' ? (
+      <span className="tag tag-pending" title="Khiếu nại đang chờ">
+        chờ KN
+      </span>
+    ) : null;
   if (c.outcome === 'VIOLATION') {
-    return <span className="cell-bad num">−{c.deducted}</span>;
+    return (
+      <>
+        <span className="cell-bad num">−{c.deducted}</span>
+        {tag}
+      </>
+    );
   }
   if (c.outcome === 'PENDING_REVIEW') return <span className="cell-wait">chờ</span>;
-  return <span className="cell-ok">đạt</span>;
+  return (
+    <>
+      <span className="cell-ok">đạt</span>
+      {tag}
+    </>
+  );
 }
 
-/** A student's own result: the score first, then why. */
-export function ResultDetail({ result }: { result: StudentResult }) {
+/** TA, after publish: set the mark by hand, with a reason the student sees. */
+function MarkEditor({
+  labId,
+  submissionId,
+  studentName,
+  current
+}: {
+  labId: string;
+  submissionId: string;
+  studentName: string;
+  current: number;
+}) {
+  const queryClient = useQueryClient();
+  const [score, setScore] = useState(String(current));
+  const [reason, setReason] = useState('');
+  const save = useMutation({
+    mutationFn: () => api.adjustMark(submissionId, Number(score), reason),
+    onSuccess: () => {
+      setReason('');
+      queryClient.invalidateQueries({ queryKey: ['results', labId] });
+    }
+  });
+  const n = Number(score);
+  const validScore = score !== '' && Number.isInteger(n) && n >= 0 && n <= FULL_MARKS;
+  const ready = validScore && reason.trim().length > 0 && !save.isPending;
+
+  return (
+    <form
+      className="mark-editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) save.mutate();
+      }}
+    >
+      <h3>Sửa điểm · {studentName}</h3>
+      <div className="mark-editor-row">
+        <p className="mark-now">
+          <span>Điểm hiện tại</span>
+          <strong className="num">{current}</strong>
+        </p>
+        <label className="field mark-input">
+          <span>Điểm mới (0–{FULL_MARKS})</span>
+          <input
+            type="number"
+            min={0}
+            max={FULL_MARKS}
+            step={1}
+            inputMode="numeric"
+            value={score}
+            aria-invalid={!validScore}
+            onChange={(e) => setScore(e.target.value)}
+          />
+        </label>
+      </div>
+      <label className="field">
+        <span>Lý do (sinh viên sẽ thấy)</span>
+        <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <p className="hint">
+        Chỉ sửa được bài được tính điểm. Mỗi lần sửa được ghi lại, không xoá được.
+      </p>
+      <ErrorNote error={save.error} title="Chưa lưu được" />
+      {save.isSuccess && (
+        <p className="note" role="status">
+          Đã lưu: {save.data.oldScore} → {save.data.newScore}.
+        </p>
+      )}
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={!ready}>
+          {save.isPending ? 'Đang lưu…' : validScore ? `Lưu điểm ${n}` : 'Lưu điểm'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** A student's own result: the score first, then why, then how to appeal. */
+export function ResultDetail({
+  labId,
+  publishedAt,
+  result
+}: {
+  labId: string;
+  publishedAt: string | null;
+  result: StudentResult;
+}) {
+  const [appealing, setAppealing] = useState<ResultConstraint | null>(null);
   if (result.status === 'NO_ACCEPTED_SUBMISSION') {
     return (
       <Empty title="Không có bài để tính điểm">
@@ -183,60 +341,137 @@ export function ResultDetail({ result }: { result: StudentResult }) {
       </Empty>
     );
   }
+  const deadline = appealDeadline(publishedAt);
+  const open = !!deadline && Date.now() <= deadline.getTime();
+  const daysLeft = deadline
+    ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 86_400_000))
+    : 0;
+  const hasDeduction = result.constraints.some((c) => c.deducted > 0 || c.appeal);
+  const first = result.markChanges[0];
+
   return (
-    <section className="panel result">
-      <div className="result-score">
-        <p className="result-figure">
-          <span className="score-num num">{result.score}</span>
-          <span className="score-of">/ {FULL_MARKS}</span>
+    <>
+      {deadline && hasDeduction && (
+        <p className={`note ${open ? '' : 'note-muted'}`}>
+          {open ? (
+            <span>
+              <strong>Còn {daysLeft} ngày để khiếu nại.</strong> Hạn chót{' '}
+              {formatTime(deadline.toISOString())}. Mỗi khoản trừ chỉ khiếu nại được một
+              lần.
+            </span>
+          ) : (
+            <span>Đã hết hạn khiếu nại lúc {formatTime(deadline.toISOString())}.</span>
+          )}
         </p>
-        <p className="result-caption">
-          {result.totalDeduction === 0
-            ? 'Không bị trừ điểm ràng buộc nào.'
-            : `Bị trừ ${result.totalDeduction} điểm do vi phạm ràng buộc.`}
-          <br />
-          Tính trên bài nộp lúc {formatTime(result.submittedAt)}, bài Accepted mới nhất
-          của bạn.
-        </p>
-      </div>
-      <Breakdown constraints={result.constraints} />
-    </section>
+      )}
+      <section className="panel result">
+        <div className="result-score">
+          <p className="result-figure">
+            <span className="score-num num">{result.score}</span>
+            <span className="score-of">/ {FULL_MARKS}</span>
+          </p>
+          <p className="result-caption">
+            {result.totalDeduction === 0
+              ? 'Không bị trừ điểm ràng buộc nào.'
+              : `Bị trừ ${result.totalDeduction} điểm do vi phạm ràng buộc.`}
+            {first &&
+              ` Điểm lúc công bố là ${first.oldScore}, đã đổi sau đó: xem lịch sử điểm.`}
+            <br />
+            Tính trên bài nộp lúc {formatTime(result.submittedAt)}, bài Accepted mới nhất
+            của bạn.
+          </p>
+        </div>
+        <Breakdown
+          constraints={result.constraints}
+          action={(c) =>
+            result.submissionId && canAppeal(c, deadline) ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={() => setAppealing(c)}
+              >
+                Khiếu nại khoản này<span className="sr-only">: {c.code}</span>
+              </button>
+            ) : null
+          }
+        />
+      </section>
+      {result.markChanges.length > 0 && (
+        <section className="panel" aria-labelledby="history-h">
+          <h2 id="history-h">Lịch sử điểm</h2>
+          <MarkHistory changes={result.markChanges} />
+        </section>
+      )}
+      {appealing && result.submissionId && (
+        <AppealDialog
+          labId={labId}
+          submissionId={result.submissionId}
+          row={appealing}
+          deadline={deadline}
+          onClose={() => setAppealing(null)}
+        />
+      )}
+    </>
   );
 }
 
-export function Breakdown({ constraints }: { constraints: ResultConstraint[] }) {
+export function Breakdown({
+  constraints,
+  staff = false,
+  action
+}: {
+  constraints: ResultConstraint[];
+  staff?: boolean;
+  action?: (c: ResultConstraint) => ReactNode;
+}) {
   return (
     <ol className="breakdown">
-      {constraints.map((c) => (
-        <li
-          key={c.constraintId}
-          className={`breakdown-row is-${c.outcome.toLowerCase()}`}
-        >
-          <span className="code-chip">{c.code}</span>
-          <div className="breakdown-body">
-            <p className="breakdown-text">{c.text}</p>
-            {c.evidence.length > 0 && (
-              <ul className="evidence-list">
-                {c.evidence.map((e) => (
-                  <li key={`${e.line}-${e.text}`}>
-                    <span className="num">dòng {e.line}</span>
-                    <code>{e.text}</code>
-                  </li>
-                ))}
-              </ul>
+      {constraints.map((c) => {
+        const removed = c.appeal?.status === 'ACCEPTED';
+        return (
+          <li
+            key={c.constraintId}
+            className={`breakdown-row is-${c.outcome.toLowerCase()}${removed ? ' is-refunded' : ''}`}
+          >
+            <span className="code-chip">{c.code}</span>
+            <div className="breakdown-body">
+              <p className="breakdown-text">{c.text}</p>
+              {c.evidence.length > 0 && (
+                <ul className="evidence-list">
+                  {c.evidence.map((e) => (
+                    <li key={`${e.line}-${e.text}`}>
+                      <span className="num">dòng {e.line}</span>
+                      <code>{e.text}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {c.reason && (
+                <p className="breakdown-note">
+                  <strong>Lý do trừ:</strong> {c.reason}
+                </p>
+              )}
+              {c.appeal && <AppealStatusBox appeal={c.appeal} staff={staff} />}
+              {action?.(c)}
+            </div>
+            {removed ? (
+              <div className="breakdown-side">
+                <span className="refund num">+{c.deduction}</span>
+                <span className="refund-label">đã hoàn điểm</span>
+              </div>
+            ) : (
+              <div className="breakdown-side">
+                <span className={`outcome outcome-${c.outcome.toLowerCase()}`}>
+                  {outcomeLabel[c.outcome]}
+                </span>
+                <span className="breakdown-points num">
+                  {c.outcome === 'VIOLATION' ? `−${c.deducted}` : '0'}
+                </span>
+              </div>
             )}
-            {c.note && <p className="breakdown-note">Trợ giảng: {c.note}</p>}
-          </div>
-          <div className="breakdown-side">
-            <span className={`outcome outcome-${c.outcome.toLowerCase()}`}>
-              {outcomeLabel[c.outcome]}
-            </span>
-            <span className="breakdown-points num">
-              {c.outcome === 'VIOLATION' ? `−${c.deducted}` : '0'}
-            </span>
-          </div>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ol>
   );
 }

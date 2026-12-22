@@ -2,6 +2,17 @@ import type { CheckOptions, CheckResult } from '@leetkob/shared';
 import { withSandboxAttempt } from '@leetkob/sandbox';
 import { SubmissionStore, type ClaimedJob, type Lease } from './store';
 import type { WorkerDeps } from './index';
+import {
+  inSpan,
+  jobAttributes,
+  recordJudge,
+  recordQueueWait,
+  recordSubmissionLatency,
+  recordVerdicts,
+  setAttributes,
+  submitContext
+} from './tracing';
+import type { Span } from '@opentelemetry/api';
 
 export interface WorkerOptions {
   seed: string;
@@ -110,7 +121,28 @@ export function createWorker(
     for (const lease of await store.recoverExpired()) await deps.cleanupAttempt?.(lease);
     const job = await store.claim();
     if (!job) return { kind: 'idle' };
+    // Section 7.2: continue the trace of the submit request across the queue.
+    const parent = submitContext(job.traceparent);
+    recordQueueWait(parent, job, new Date());
+    return inSpan(
+      'submission.process',
+      jobAttributes(job),
+      (span) => processJob(job, span, signal),
+      parent
+    );
+  }
+
+  async function processJob(
+    job: ClaimedJob,
+    processSpan: Span,
+    signal?: AbortSignal
+  ): Promise<WorkResult> {
     const lease = { submissionId: job.submissionId, attempt: job.attempt };
+    const done = (result: WorkResult): WorkResult => {
+      setAttributes(processSpan, { 'leetkob.outcome': result.kind });
+      if (result.kind === 'failed') recordSubmissionLatency(job, 'failed');
+      return result;
+    };
     const controller = new AbortController();
     let lost = false;
     let heartbeat: Promise<void> | undefined;
@@ -139,10 +171,21 @@ export function createWorker(
     if (signal?.aborted) stop();
     emit('claimed', lease);
     try {
-      const outcome = await withSandboxAttempt(lease, controller.signal, () =>
-        deps.judge(job.input.code, job.tests)
-      );
-      if (lost || !(await store.heartbeat(lease))) return { kind: 'lost', lease };
+      const judgeStarted = Date.now();
+      const outcome = await inSpan('sandbox.judge', jobAttributes(job), async (span) => {
+        const judged = await withSandboxAttempt(lease, controller.signal, () =>
+          deps.judge(job.input.code, job.tests)
+        );
+        setAttributes(span, {
+          'leetkob.result': judged.result,
+          'leetkob.tests_passed': judged.testsPassed,
+          'leetkob.tests_total': judged.testsTotal
+        });
+        return judged;
+      });
+      recordJudge(outcome.result, Date.now() - judgeStarted);
+      setAttributes(processSpan, { 'leetkob.result': outcome.result });
+      if (lost || !(await store.heartbeat(lease))) return done({ kind: 'lost', lease });
       if (controller.signal.aborted) throw new Error('Worker stopping');
       let checks: CheckResult = { verdicts: [], calls: [] };
       if (outcome.result === 'ACCEPTED') {
@@ -152,7 +195,7 @@ export function createWorker(
           labId: job.labId,
           labCapUsd
         });
-        if (lost || !(await store.heartbeat(lease))) return { kind: 'lost', lease };
+        if (lost || !(await store.heartbeat(lease))) return done({ kind: 'lost', lease });
         if (controller.signal.aborted) throw new Error('Worker stopping');
         checks = await abortAware(
           deps.checkSubmission(job.input, {
@@ -164,16 +207,22 @@ export function createWorker(
         );
         validateChecks(job, checks);
       }
-      if (lost || !(await store.heartbeat(lease))) return { kind: 'lost', lease };
+      if (lost || !(await store.heartbeat(lease))) return done({ kind: 'lost', lease });
       if (controller.signal.aborted) throw new Error('Worker stopping');
       stage = 'PERSISTENCE_FAILURE';
-      const finished = await store.finish(lease, outcome, checks, options.seed);
+      const finished = await inSpan('verdict.store', jobAttributes(job), () =>
+        store.finish(lease, outcome, checks, options.seed)
+      );
       emit(finished ? 'judged' : 'lost', lease);
-      return { kind: finished ? 'judged' : 'lost', lease };
+      if (finished) {
+        recordVerdicts(checks);
+        recordSubmissionLatency(job, 'judged');
+      }
+      return done({ kind: finished ? 'judged' : 'lost', lease });
     } catch {
       if (lost) {
         emit('lost', lease);
-        return { kind: 'lost', lease };
+        return done({ kind: 'lost', lease });
       }
       const changed = await store.fail(
         lease,
@@ -181,7 +230,7 @@ export function createWorker(
       );
       const kind = changed ? (lease.attempt >= 3 ? 'failed' : 'retry') : 'lost';
       emit(kind, lease);
-      return { kind, lease };
+      return done({ kind, lease });
     } finally {
       clearInterval(interval);
       if (shutdownTimer) clearTimeout(shutdownTimer);

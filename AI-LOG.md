@@ -630,3 +630,62 @@ Rejected:
 - Tự trả lại chỗ giữ chi phí khi worker chết: lần gọi có thể đã bị tính tiền, nên chỗ đó vẫn tính là đã tiêu.
 
 Verified (máy local, Postgres 16, Docker): `lint`, `format:check`, `typecheck` đạt; backend 115/115, worker 64/64 với sandbox thật, checker 91/91 với `MODEL_OFF=1`. Áp migration lên DB có dữ liệu của bản `6081c60`: số dòng và nội dung bài nộp không đổi; test backend của bản `6081c60` chạy trên DB mới đạt 107/107. Image backend và worker build được, khởi động trên Node 20. Chưa push, chưa chạy CI, chưa deploy, không gọi model thật.
+
+## 2026-12-21 — N0: A1, API khiếu nại và sửa điểm sau công bố
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm A1 theo `docs/contract/pa5-interfaces.md` mục 2 và 3.
+
+Kept:
+- `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{labId}/appeals`, `POST /v1/appeals/{id}/decision`, `POST /v1/submissions/{id}/mark-adjustments`, kiểm theo đúng thứ tự lỗi của contract.
+- Quyết định khiếu nại là compare-and-set trên `PENDING`. Mọi thay đổi điểm của một bài khoá dòng `submissions` trước, nên `oldScore` luôn là điểm bị thay.
+- Chấp nhận khiếu nại ghi `MarkChange` trong cùng transaction, điểm mới là `max(điểm hiện tại, công thức bỏ các khoản đã chấp nhận)`.
+- `LabResults` thêm `markChanges`, `constraints[].reason` và `appeal`; `score` là điểm hiện tại.
+
+Changed:
+- RS-03 và RS-05 sửa theo contract mục 3: thêm các trường mới, `note` của mục được cho qua thành `null` (FAQ-08). Không bỏ kiểm tra nào.
+- Test AL-03 assistant viết sai mã 404 (`NOT_FOUND`); API sẵn có trả `LAB_NOT_FOUND`, sửa test theo API.
+
+Verified (máy local, Postgres 16): `lint`, `format:check`, `typecheck` đạt; backend 142/142, trong đó 27 test mới ở `appeals.contract.spec.ts`, có ca gửi đồng thời cho tạo khiếu nại, quyết định và sửa điểm. Chưa chạy CI, chưa deploy.
+
+## 2026-12-21 — N0: A2, giao diện khiếu nại và sửa điểm
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: dựng bản xem trước giao diện để duyệt, rồi code A2 theo bản đã duyệt.
+
+Kept:
+- Sinh viên: dải báo còn mấy ngày để khiếu nại, nút "Khiếu nại khoản này" ở từng khoản trừ, hộp thoại gửi có bộ đếm 2000 ký tự, trạng thái khiếu nại dưới từng khoản và lịch sử điểm.
+- TA: trang khiếu nại theo lab (lọc Chờ xử lý / Chấp nhận / Bác), mục Khiếu nại ở thanh bên có số đang chờ, nút Khiếu nại ở trang lab, khung sửa điểm và lịch sử trong bảng điểm.
+- Khi server trả `409 APPEAL_DECIDED`, thẻ báo "vừa được xử lý ở nơi khác", tải lại và giữ thẻ trong khung nhìn với quyết định thật.
+- Mock API có đủ bốn endpoint với cùng thứ tự lỗi như server, để `npm run dev:mock` dùng được.
+
+Changed:
+- Khung `.note` xếp mỗi thẻ con thành một hàng nên chữ đậm tách dòng; phát hiện khi xem trên trình duyệt, bọc nội dung trong một `span`.
+- Ba test mock gọi nhiều lần nên quá 5 giây; đặt timeout 20 giây cho nhóm đó.
+
+Verified: `lint` (chỉ 2 cảnh báo có sẵn ở `AuthContext.tsx`), `format:check`, `typecheck`, `build` đạt; 43/43 test frontend, trong đó 3 test mới cho khiếu nại và sửa điểm trên mock. Xem trên trình duyệt với `dev:mock`: sinh viên gửi khiếu nại, TA gặp ca đã có quyết định ở tab khác, TA sửa điểm 2 → 7. Chưa chạy với backend thật.
+
+## 2026-12-21 — N0: A4, một trace xuyên hàng đợi
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm A4 theo `docs/contract/pa5-interfaces.md` mục 7.2.
+
+Kept:
+- Worker đọc `traceparent` lưu cùng bài nộp và tiếp tục đúng trace của request nộp bài. Không có `traceparent` thì mở trace mới.
+- Span `queue.wait` (từ `createdAt` tới lúc claim), `submission.process` (cha của mọi bước của một lần chấm), `sandbox.judge`, `verdict.store`, cùng ba thuộc tính chung `leetkob.submission_id`, `leetkob.lab_id`, `leetkob.attempt`. Span của checker tự nằm dưới `submission.process` vì chạy trong ngữ cảnh đang mở.
+- Lỗi chỉ ghi tên lớp (`error.type`), không ghi message (mục 7.5).
+- Ba metric của worker theo mục 7.3: `leetkob.submission.latency` (chỉ kết quả cuối), `leetkob.judge.duration`, `leetkob.verdicts`. Chưa có ai làm ba metric này nên A4 làm luôn, vì chúng ghi ở `runner.ts`.
+- Mọi lệnh gọi telemetry được bọc lại, telemetry hỏng không đổi kết quả chấm.
+
+Rejected: gắn kết quả chấm vào span bằng log chứa code hoặc output: mục 7.5 cấm.
+
+Verified (máy local, Postgres 16): 4 test mới ở `worker/tests/tracing.integration.spec.ts` với SDK thật và exporter trong bộ nhớ: cùng trace id với request nộp bài, quan hệ cha con, thời điểm bắt đầu của `queue.wait`, không lộ code, tên hay token, lần thử lại giữ trace cũ.
+
+## 2026-12-21 — N0: A5, trang bài nộp tự cập nhật
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm phần còn lại của A5 (lý do trừ và FAQ-08 đã xong ở A1, A2).
+
+Kept: trang `/submissions/:id` hỏi lại mỗi 1,5 giây khi bài còn `QUEUED` hoặc `RUNNING`, dừng khi xong; lúc bài chấm xong thì làm mới luôn danh sách bài nộp và điểm của lab. Trạng thái nằm trong vùng `aria-live` để trình đọc màn hình báo. Trang lab dùng chung hàm `pollWhileInFlight` thay cho bản viết riêng.
+
+Verified: `lint`, `typecheck` đạt; frontend 45/45 (2 test mới). Với backend local: nộp một bài, mở trang bài nộp, trang hỏi lại đều; đổi bài sang `JUDGED` trong database thì trang tự hiện "Sai kết quả, 1/2 test" không cần tải lại, và ngừng hỏi.

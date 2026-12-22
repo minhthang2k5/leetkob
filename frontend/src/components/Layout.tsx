@@ -4,6 +4,7 @@ import { isMock } from '../api';
 import { initials, roleLabel } from '../lib/format';
 import { pendingReviews } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
+import { useAppealCounts } from '../lib/useAppealCounts';
 import { Icon } from './ui';
 
 /** Sidebar + page. The sidebar names jobs (labs, reviews, marks), not system objects. */
@@ -13,6 +14,7 @@ export function Layout() {
   const staff = me.user.role !== 'STUDENT';
   const { labs } = useAllLabs();
   const waiting = labs.reduce((sum, l) => sum + pendingReviews(l), 0);
+  const appeals = useAppealCounts();
 
   return (
     <div className="app">
@@ -39,6 +41,20 @@ export function Layout() {
               {waiting > 0 && (
                 <span className="nav-count" aria-label={`${waiting} verdict cần review`}>
                   {waiting}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {staff && (
+            <NavLink to="/appeals" className="nav-item">
+              <Icon name="appeal" />
+              <span>Khiếu nại</span>
+              {appeals.total > 0 && (
+                <span
+                  className="nav-count"
+                  aria-label={`${appeals.total} khiếu nại đang chờ`}
+                >
+                  {appeals.total}
                 </span>
               )}
             </NavLink>

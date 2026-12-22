@@ -9,11 +9,10 @@ import { Icon, PageHead, Progress, StateBadge } from '../components/ui';
 import { formatTime } from '../lib/format';
 import { labState, pendingReviews } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
+import { useAppealCounts } from '../lib/useAppealCounts';
+import { pollWhileInFlight } from '../lib/polling';
 import { StudentSubmit } from './student/StudentSubmit';
 import { ResultDetail } from './ResultsPage';
-
-const inFlight = (list?: Submission[]) =>
-  !!list?.some((s) => s.status === 'QUEUED' || s.status === 'RUNNING');
 
 export function LabPage() {
   const { labId = '' } = useParams();
@@ -21,6 +20,7 @@ export function LabPage() {
   const staff = me.user.role !== 'STUDENT';
   const { labs } = useAllLabs();
   const summary = labs.find((l) => l.id === labId);
+  const appealsWaiting = useAppealCounts().pendingByLab.get(labId) ?? 0;
 
   const lab = useQuery({ queryKey: ['lab', labId], queryFn: () => api.getLab(labId) });
   const subs = useQuery({
@@ -28,7 +28,7 @@ export function LabPage() {
     queryFn: () => api.listSubmissions(labId),
     enabled: lab.isSuccess,
     // Results arrive from the worker; poll only while something is still in the queue.
-    refetchInterval: (q) => (inFlight(q.state.data) ? 1500 : false)
+    refetchInterval: (q) => pollWhileInFlight(q.state.data)
   });
   const published = lab.data?.status === 'PUBLISHED';
   const myResult = useQuery({
@@ -67,6 +67,17 @@ export function LabPage() {
               <Link className="btn btn-secondary" to={`/labs/${labId}/results`}>
                 Bảng điểm
               </Link>
+              {published && (
+                <Link
+                  className={`btn ${appealsWaiting > 0 ? 'btn-primary' : 'btn-secondary'}`}
+                  to={`/labs/${labId}/appeals`}
+                >
+                  Khiếu nại
+                  {appealsWaiting > 0 && (
+                    <span className="btn-count num">{appealsWaiting}</span>
+                  )}
+                </Link>
+              )}
               <Link
                 className={`btn ${pending > 0 ? 'btn-primary' : 'btn-secondary'}`}
                 to={`/labs/${labId}/review`}
@@ -103,7 +114,11 @@ export function LabPage() {
               {myResult.isPending && <Loading what="điểm" />}
               <ErrorNote error={myResult.error} />
               {myResult.data?.items[0] && (
-                <ResultDetail result={myResult.data.items[0]} />
+                <ResultDetail
+                  labId={labId}
+                  publishedAt={lab.data.publishedAt}
+                  result={myResult.data.items[0]}
+                />
               )}
             </>
           )}

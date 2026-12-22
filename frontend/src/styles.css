@@ -2066,3 +2066,361 @@ kbd {
 .listing-full .listing-caption {
   font-size: var(--t-sm);
 }
+
+/* ---------------------------------------------------------------- appeals and marks after publish (PA#5) */
+
+.btn-small {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: var(--t-sm);
+  justify-self: start;
+}
+
+.btn-success {
+  background: var(--pass);
+  color: #fff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #155c39;
+}
+
+.btn-reject {
+  color: var(--violation);
+}
+
+.note-warn {
+  background: var(--unsure-soft);
+  color: #6b4600;
+}
+
+.note-muted {
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+}
+
+.appeal {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.appeal-pending {
+  background: var(--unsure-soft);
+}
+
+.appeal-pending > strong {
+  color: var(--unsure);
+}
+
+.appeal-accepted {
+  background: var(--pass-soft);
+}
+
+.appeal-accepted > strong {
+  color: var(--pass);
+}
+
+.breakdown-row.is-refunded {
+  border-color: #b9dfc8;
+  border-left-color: var(--pass);
+}
+
+.appeal-granted {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--t-sm);
+}
+
+.appeal-granted-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--pass);
+  color: #fff;
+}
+
+.appeal-granted-body {
+  display: grid;
+  gap: 2px;
+}
+
+.appeal-granted-quote {
+  color: var(--ink-2);
+}
+
+.refund {
+  font-family: var(--font-display);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--pass);
+}
+
+.refund-label {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--pass);
+}
+
+.appeal-rejected {
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+}
+
+.appeal-meta {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.tag-accepted {
+  background: var(--pass-soft);
+  color: var(--pass);
+}
+
+.tag-pending {
+  background: var(--unsure-soft);
+  color: var(--unsure);
+}
+
+.tag-edited {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.mark-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.mark-history li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--t-sm);
+}
+
+.mark-history-top {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mark-history-reason {
+  color: var(--ink-2);
+}
+
+.mark-history-time {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.mark-detail {
+  display: grid;
+  gap: 20px;
+  padding: 8px 0;
+}
+
+@media (min-width: 1101px) {
+  .mark-detail {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.mark-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.mark-editor,
+.mark-history-box {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.mark-editor h3,
+.mark-history-box h3 {
+  font-size: var(--t-base);
+}
+
+.mark-editor-row {
+  display: flex;
+  gap: 20px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.mark-now {
+  display: grid;
+}
+
+.mark-now span {
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+.mark-now strong {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.1;
+}
+
+.mark-input input {
+  width: 104px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(24, 32, 47, 0.45);
+  overflow-y: auto;
+}
+
+.modal {
+  display: grid;
+  gap: 16px;
+  width: min(640px, 100%);
+  padding: 24px 26px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgba(24, 32, 47, 0.25);
+}
+
+.modal-head {
+  display: grid;
+  gap: 4px;
+}
+
+.modal-head h2 {
+  font-size: var(--t-lg);
+}
+
+.modal-kicker {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.modal-form {
+  display: grid;
+  gap: 10px;
+}
+
+.appeal-target {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #f3c7c2;
+  border-radius: var(--r-sm);
+  background: #fffafa;
+  font-size: var(--t-sm);
+}
+
+.appeal-target > strong {
+  color: var(--violation);
+}
+
+.evidence-inline {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.evidence-inline .num {
+  color: var(--muted);
+}
+
+.counter {
+  justify-self: end;
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+.counter.is-over {
+  color: var(--violation);
+  font-weight: 700;
+}
+
+.appeal-list {
+  display: grid;
+  gap: 16px;
+}
+
+.appeal-card {
+  display: grid;
+  gap: 12px;
+}
+
+.appeal-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.appeal-card-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--t-md);
+}
+
+.appeal-card-text {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--t-base);
+}
+
+.appeal-quote {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunk);
+  color: var(--ink-2);
+}
+
+.appeal-decide {
+  display: grid;
+  gap: 10px;
+}
+
+.appeal-decide .actions {
+  align-items: center;
+  flex-wrap: wrap;
+}

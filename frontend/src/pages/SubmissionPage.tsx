@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { useMe } from '../auth/AuthContext';
 import { SubmissionState } from '../components/Badges';
@@ -8,6 +9,7 @@ import type { Mark } from '../components/CodeListing';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Icon, PageHead } from '../components/ui';
 import { formatTime } from '../lib/format';
+import { isInFlight, pollWhileInFlight } from '../lib/polling';
 import { Breakdown } from './ResultsPage';
 
 /**
@@ -19,9 +21,12 @@ export function SubmissionPage() {
   const me = useMe();
   const staff = me.user.role !== 'STUDENT';
 
+  const queryClient = useQueryClient();
   const sub = useQuery({
     queryKey: ['submission', submissionId],
-    queryFn: () => api.getSubmission(submissionId)
+    queryFn: () => api.getSubmission(submissionId),
+    // The worker judges it later: ask again until it leaves the queue and the sandbox.
+    refetchInterval: (q) => pollWhileInFlight(q.state.data)
   });
   const labId = sub.data?.labId ?? '';
   const lab = useQuery({
@@ -36,6 +41,17 @@ export function SubmissionPage() {
     queryFn: () => api.getResults(labId),
     enabled: !!labId && (staff || published)
   });
+
+  // When judging finishes, the lab's list and the marks change too.
+  const wasInFlight = useRef(false);
+  const inFlightNow = isInFlight(sub.data);
+  useEffect(() => {
+    if (wasInFlight.current && !inFlightNow && labId) {
+      queryClient.invalidateQueries({ queryKey: ['submissions', labId] });
+      queryClient.invalidateQueries({ queryKey: ['results', labId] });
+    }
+    wasInFlight.current = inFlightNow;
+  }, [inFlightNow, labId, queryClient]);
 
   if (sub.isPending) return <Loading what="bài nộp" />;
   if (sub.error) return <ErrorNote error={sub.error} title="Không mở được bài nộp" />;
@@ -65,7 +81,9 @@ export function SubmissionPage() {
         sub={
           <span className="sub-row">
             <span>Nộp lúc {formatTime(s.createdAt)}</span>
-            <SubmissionState s={s} />
+            <span aria-live="polite">
+              <SubmissionState s={s} />
+            </span>
             {result && <span className="counted-tag">Bài tính điểm</span>}
             <span>{lines} dòng</span>
           </span>

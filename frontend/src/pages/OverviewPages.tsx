@@ -5,6 +5,7 @@ import { Empty, PageHead, Progress, StateBadge } from '../components/ui';
 import { labState, pendingReviews } from '../lib/labState';
 import { relativeTime } from '../lib/format';
 import { useAllLabs } from '../lib/useAllLabs';
+import { useAppealCounts } from '../lib/useAppealCounts';
 import { FULL_MARKS } from '../api';
 
 /** Staff: every lab that still blocks publishing, most work first. */
@@ -124,6 +125,56 @@ export function MarksOverviewPage() {
               </li>
             );
           })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Staff: appeals still waiting, per published lab (pa5-interfaces.md section 2). */
+export function AppealsOverviewPage() {
+  const { labs, pendingByLab, total, isPending, error } = useAppealCounts();
+  const sorted = [...labs].sort(
+    (a, b) => (pendingByLab.get(b.id) ?? 0) - (pendingByLab.get(a.id) ?? 0)
+  );
+
+  return (
+    <>
+      <PageHead
+        title="Khiếu nại"
+        sub={
+          total > 0
+            ? `${total} khiếu nại đang chờ bạn xử lý.`
+            : 'Không có khiếu nại nào đang chờ.'
+        }
+      />
+      {isPending && <Loading what="khiếu nại" />}
+      <ErrorNote error={error} />
+      {!isPending && sorted.length === 0 && (
+        <Empty title="Chưa có lab nào đã công bố">
+          Sinh viên khiếu nại được trong 7 ngày sau khi bạn công bố điểm một lab.
+        </Empty>
+      )}
+      {sorted.length > 0 && (
+        <ul className="row-list">
+          {sorted.map((lab) => (
+            <li key={lab.id} className="row">
+              <div className="row-main">
+                <p className="row-kicker">{lab.cls.code}</p>
+                <h2 className="row-title">
+                  <Link to={`/labs/${lab.id}/appeals`}>{lab.title}</Link>
+                </h2>
+                <p className="row-meta">Công bố {relativeTime(lab.publishedAt)}</p>
+              </div>
+              <div className="row-side">
+                <span className="row-figure num">{pendingByLab.get(lab.id) ?? 0}</span>
+                <span className="row-figure-label">đang chờ</span>
+                <Link className="btn btn-secondary" to={`/labs/${lab.id}/appeals`}>
+                  Mở khiếu nại<span className="sr-only">: {lab.title}</span>
+                </Link>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </>
