@@ -233,6 +233,25 @@ keeps working on the migrated database, so the application can be rolled back wi
 | 2, 3        | A1 (API), A2 (UI), A5 (`reason` and `note` in B.7) |
 | 4, 5        | B3                                                 |
 | 7.2 – 7.5   | A3 (SDK, logs), A4 (worker spans), C3 (checker spans and metrics), B5 (dashboard, queue and lab gauges) |
+| 10          | Load-test reporting (`modelUsage` on review-queue) |
+
+## 10. Staff Model Usage Summary on Review Queue
+
+Extends `GET /v1/labs/{labId}/review-queue` (TA of the class or admin only, `pa3-interfaces.md` B.6), additively, with a `modelUsage` summary object so the self-contained PA#5 load runner can report how many submissions reached the model and their total cost without database access:
+
+```jsonc
+"modelUsage": {
+  "submissionsReachedModel": 80, // distinct submissions of this lab with >= 1 ModelCall row
+  "callsCount": 80,              // total ModelCall rows for this lab
+  "okCalls": 79,
+  "errorCalls": 1,
+  "timeoutCalls": 0,
+  "costUsd": 0.0524              // sum of ModelCall.costUsd for this lab
+}
+```
+
+- Never exposed to students (the review-queue route already refuses students with `403 FORBIDDEN`).
+- Never includes prompts, API keys, provider request ids, or student identities.
 
 ---
 
@@ -241,6 +260,7 @@ keeps working on the migrated database, so the application can be rolled back wi
 | Date       | Version | Change                                                                                                  |
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | 2026-12-17 | v1      | First version: appeals, marks after publish, publish waits for the queue, idempotent submit, parallel judging with reservations, telemetry names. |
+| 2026-12-22 | v1.1    | Add additive staff-only `modelUsage` aggregate to `GET /v1/labs/{labId}/review-queue` for PA#5 rubric criterion 4 load-test reporting. |
 
 ## Decisions and sources
 
