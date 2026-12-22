@@ -446,5 +446,60 @@ describe('Review queue contract (B.6)', () => {
         evidence: [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }]
       });
     });
+
+    it('RV-12: review-queue includes staff-only modelUsage aggregate without prompts or keys (pa5-interfaces.md 10)', async () => {
+      await prisma.modelCall.createMany({
+        data: [
+          {
+            submissionId: s.s1,
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            requestId: 'req-ok',
+            inputTokens: 500,
+            outputTokens: 80,
+            ms: 1200,
+            costUsd: 0.0006,
+            status: 'OK',
+            prompt: 'SECRET_PROMPT_CANARY_NEVER_RETURN'
+          },
+          {
+            submissionId: s.s1,
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            requestId: null,
+            inputTokens: 0,
+            outputTokens: 0,
+            ms: 500,
+            costUsd: 0,
+            status: 'API_ERROR',
+            prompt: 'SECRET_PROMPT_CANARY_2'
+          },
+          {
+            submissionId: s.s2,
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            requestId: null,
+            inputTokens: 0,
+            outputTokens: 0,
+            ms: 30000,
+            costUsd: 0,
+            status: 'TIMEOUT',
+            prompt: 'SECRET_PROMPT_CANARY_3'
+          }
+        ]
+      });
+
+      const res = await queue(s.labId);
+      expect(res.status).toBe(200);
+      expect(res.body.modelUsage).toEqual({
+        submissionsReachedModel: 2,
+        callsCount: 3,
+        okCalls: 1,
+        errorCalls: 1,
+        timeoutCalls: 1,
+        costUsd: 0.0006
+      });
+      expect(JSON.stringify(res.body)).not.toContain('SECRET_PROMPT_CANARY');
+    });
   });
 });
