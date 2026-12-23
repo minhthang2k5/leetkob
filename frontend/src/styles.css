@@ -1158,6 +1158,7 @@ fieldset.panel {
   gap: 6px;
 }
 
+.field > label:first-child,
 .field > span {
   font-weight: 700;
   font-size: var(--t-sm);
@@ -1828,6 +1829,39 @@ kbd {
 
 .due-fields .field {
   width: 170px;
+}
+
+.date-field {
+  position: relative;
+}
+
+.date-field input[type='text'] {
+  padding-right: 44px;
+}
+
+.date-field button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* Only its calendar is used; it sits under the button so the calendar opens there. */
+.date-field .date-picker {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .due-fields p {

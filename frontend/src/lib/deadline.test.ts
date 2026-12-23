@@ -7,7 +7,8 @@ import {
   fromInputs,
   pollWhileOpen,
   timeLeft,
-  toInputs
+  toInputs,
+  toIsoDay
 } from './deadline';
 
 const NOW = new Date(2026, 11, 23, 10, 0).getTime();
@@ -26,13 +27,23 @@ describe('deadline', () => {
     const due = defaultDue(new Date(NOW));
     expect(formatDue(due.toISOString())).toBe('23:59, 30/12/2026');
     const { date, time } = toInputs(due);
+    expect([date, time]).toEqual(['30/12/2026', '23:59']);
     expect(fromInputs(date, time)).toBe(due.toISOString());
   });
 
   it('refuses half-filled or impossible inputs', () => {
     expect(fromInputs('', '10:00')).toBeNull();
-    expect(fromInputs('2026-12-30', '')).toBeNull();
-    expect(fromInputs('2026-13-40', '10:00')).toBeNull();
+    expect(fromInputs('30/12/2026', '')).toBeNull();
+    for (const day of ['31/02/2026', '12/30/2026', '30/12/26', '2026-12-30'])
+      expect(fromInputs(day, '10:00')).toBeNull();
+    for (const time of ['24:00', '10:60', '10h'])
+      expect(fromInputs('30/12/2026', time)).toBeNull();
+  });
+
+  it('reads the day before the month', () => {
+    expect(formatDue(fromInputs('12/10/2027', '9:05')!)).toBe('09:05, 12/10/2027');
+    expect(toIsoDay('12/10/2027')).toBe('2027-10-12');
+    expect(toIsoDay('1/2/2027')).toBe('2027-02-01');
   });
 
   it('asks again right after the deadline, at least once a minute, and not when closed', () => {

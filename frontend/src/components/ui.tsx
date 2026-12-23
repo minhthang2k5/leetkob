@@ -96,6 +96,7 @@ const PATHS: Record<string, string> = {
   out: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
   back: 'M15 6l-6 6 6 6',
   appeal: 'M5 5h14v10H9l-4 4zM9 9h6M9 12h4',
+  calendar: 'M5 6h14v13H5zM5 10h14M9 4v3M15 4v3',
   publish: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5'
 };
 

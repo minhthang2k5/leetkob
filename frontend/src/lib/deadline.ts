@@ -21,18 +21,45 @@ export function timeLeft(iso: string, now: number = Date.now()): string {
   return `${Math.floor(ms / DAY)} ngày`;
 }
 
-/** Values of the date and time inputs, in the viewer's time zone. */
+/** "30/12/2026" or "1/2/2027" to its parts; null when it is not a real day. */
+export function parseDay(text: string): { d: number; m: number; y: number } | null {
+  const match = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(text);
+  if (!match) return null;
+  const [d, m, y] = match.slice(1).map(Number);
+  const at = new Date(y, m - 1, d);
+  // Date rolls 31/02 over to March: a day that moved was not real.
+  return at.getFullYear() === y && at.getMonth() === m - 1 && at.getDate() === d
+    ? { d, m, y }
+    : null;
+}
+
+/** The same day as a native date input wants it: "2026-12-30". */
+export function toIsoDay(text: string): string | null {
+  const day = parseDay(text);
+  return day && `${day.y}-${pad(day.m)}-${pad(day.d)}`;
+}
+
+/** "9:05" or "23:59" to hours and minutes; null when it is not a time of day. */
+function parseTime(text: string): { h: number; min: number } | null {
+  const match = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text);
+  if (!match) return null;
+  const [h, min] = match.slice(1).map(Number);
+  return h < 24 && min < 60 ? { h, min } : null;
+}
+
+/** Values of the day and time inputs, in the viewer's time zone. */
 export function toInputs(at: Date): { date: string; time: string } {
   return {
-    date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+    date: `${pad(at.getDate())}/${pad(at.getMonth() + 1)}/${at.getFullYear()}`,
     time: `${pad(at.getHours())}:${pad(at.getMinutes())}`
   };
 }
 
 /** The inputs back to an instant with an offset, or null when they are not a real one. */
 export function fromInputs(date: string, time: string): string | null {
-  const at = new Date(`${date}T${time}`);
-  return date && time && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
+  const day = parseDay(date);
+  const t = parseTime(time);
+  return day && t ? new Date(day.y, day.m - 1, day.d, t.h, t.min).toISOString() : null;
 }
 
 /** What a new lab starts with: 23:59, a week from today. */
