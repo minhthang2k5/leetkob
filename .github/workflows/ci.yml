@@ -5,7 +5,7 @@ name: CI
 # Each is its own job so each shows up as its own required check on `main`.
 # PA#3 adds four jobs: frontend, sandbox, checker and eval-data. Graders read the sandbox
 # job of the run on the `pa3` tag (rubric criterion 2).
-# PA#4 adds the `eval` job: the only job that gets the model key (GEMINI_API_KEY, a repository
+# PA#4 adds the `eval` job: the only job that gets the model key (FITAI_API_KEY, a repository
 # secret). It runs the checker with the real model on the dev set and our own cases, inside
 # the job, then scores the predictions with the published eval.mjs.
 on:
@@ -177,17 +177,21 @@ jobs:
     # One run at a time per branch or tag. A single repository-wide group does not work:
     # GitHub keeps only one pending run per group and cancels the older pending one, so a
     # second pull request cancelled the first one's gate (PR #29). Runs of different pull
-    # requests may overlap; the checker retries 429 responses, and the free-tier quota covers
-    # a few parallel runs of 50 calls.
+    # requests may overlap; the checker retries 429 responses.
     concurrency:
       group: eval-gate-${{ github.ref }}
       cancel-in-progress: false
     env:
       # eval.mjs needs Node 22 or later.
       NODE_VERSION: '22'
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      CHECKER_PROVIDER: gemini
-      GEMINI_MODEL: gemini-2.5-flash
+      # Qwen on the school's FIT-AI endpoint. The key expires on 2027-01-15; without a valid
+      # key this job fails, it never passes with the model off.
+      FITAI_API_KEY: ${{ secrets.FITAI_API_KEY }}
+      CHECKER_PROVIDER: fitai
+      FITAI_BASE_URL: https://api-fit.hcmus.edu.vn/v1
+      FITAI_MODEL: Qwen-27B
+      # The checker's default for this provider is 30 s; Gemini runs already waited 120 s.
+      CHECKER_TIMEOUT_MS: '120000'
       MODEL_OFF: '0'
       EVAL_OUT_DIR: eval-out
     steps:

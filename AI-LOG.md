@@ -805,3 +805,16 @@ Changed: trợ lý tự code phương án A (tab trong trang review) khi chưa �
 Rejected: nút và link công bố trong Hàng đợi review; nêu tên sinh viên trong câu cảnh báo cuối trang; hộp hỏi lại khi bấm công bố, vì cả trang đã là bước xác nhận.
 
 Verified: backend 164/164, frontend 50/50, `lint`, `typecheck`, `format:check` và build đạt. Với backend local: nộp hai bài vào lab tạm, nút bị khoá khi còn 4 verdict, review xong thì công bố được, điểm 10 và 7 đúng.
+
+## 2026-12-23 — N0: Đổi job `eval` trong CI từ Gemini sang Qwen (FIT-AI)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: chạy thử bộ eval của CI bằng Qwen-27B, rồi đổi CI sang dùng model này, vì job `eval` với Gemini đỏ ở PR #41, #43, #45, #46 cùng lúc có lỗi 503.
+
+Kept: chỉ đổi nhà cung cấp, key (`FITAI_API_KEY`) và timeout; giữ nguyên ngưỡng, dữ liệu, `eval.mjs` và quy tắc thiếu key thì job đỏ.
+
+Changed: thêm `CHECKER_TIMEOUT_MS=120000`, vì CLI chỉ tự nâng timeout lên 120 giây cho Gemini, còn FIT-AI mặc định 30 giây.
+
+Rejected: nới ngưỡng recall để CI xanh; dùng Gemini làm dự phòng khi Qwen lỗi, vì khi đó không biết job xanh là nhờ model nào.
+
+Verified: chạy ở máy trên `main` (`10cbabc`): dev set recall 37/37, bộ của nhóm 10/10, 0 trừ oan, 0 `unsure`, 50/50 lần gọi OK. Chạy cổng khi không có key thì thoát mã 1.

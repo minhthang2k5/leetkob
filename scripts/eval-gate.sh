@@ -14,8 +14,8 @@ mkdir -p "$OUT_DIR"
 # off and the gate would say nothing about a checker change, so the job fails instead of
 # passing quietly. A maintainer reads the fork's code and pushes it to a branch of this
 # repository to run the gate.
-if [[ -z "${GEMINI_API_KEY:-}" ]]; then
-  echo "::error::GEMINI_API_KEY is not available (pull request from a fork, or the secret is missing). The eval gate needs the real model."
+if [[ -z "${FITAI_API_KEY:-}" ]]; then
+  echo "::error::FITAI_API_KEY is not available (pull request from a fork, or the secret is missing). The eval gate needs the real model."
   exit 1
 fi
 if [[ "${MODEL_OFF:-0}" == "1" ]]; then
@@ -28,7 +28,7 @@ for set in leetkob-eval own-cases; do
   data="eval/$set"
   echo "::group::checker on $data"
   node checker/dist/cli.js "$data" \
-    --provider gemini \
+    --provider fitai \
     --out "$OUT_DIR/$set.predictions.jsonl" \
     --calls-out "$OUT_DIR/$set.calls.jsonl"
   echo "::endgroup::"
