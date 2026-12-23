@@ -147,7 +147,7 @@ export interface SemanticRequest {
 }
 
 export interface ModelCallLog {
-  provider: string; // "anthropic" or "gemini"
+  provider: string; // "anthropic", "gemini", or "fitai" (OpenAI-compatible)
   model: string; // chosen by N2 before the real dev-set run
   requestId: string | null; // the provider's request id (required on the real dev-set run)
   inputTokens: number;
@@ -175,14 +175,15 @@ Rules:
 4. **Cost cap per lab** (brief, section 3): before calling the model the checker is told the lab's spend so far;
    past the cap it does not call the model and the semantic constraints become `UNSURE` with
    `reason: "lab cost cap reached"`. The cap amount is N2's decision and is recorded in `README.md`.
-5. Deployments support Anthropic or Gemini. The worker defaults to `MODEL_OFF=1`;
+5. Deployments support Anthropic, Gemini, or FIT-AI (OpenAI-compatible Chat Completions,
+   e.g. `https://api-fit.hcmus.edu.vn/v1`, `Qwen-27B`). The worker defaults to `MODEL_OFF=1`;
    merely providing a key never enables calls. With `MODEL_OFF=0`, `CHECKER_PROVIDER` selects
-   `anthropic`, `gemini`, or `auto` (default). Auto matches the checker CLI: only a Gemini key
-   selects Gemini; otherwise Anthropic is selected. Explicit selection takes precedence and
+   `anthropic`, `gemini`, `fitai`, or `auto` (default). Auto matches the checker CLI: only a Gemini key
+   selects Gemini; only a FIT-AI key selects FIT-AI; otherwise Anthropic is selected. Explicit selection takes precedence and
    unknown providers are rejected. The selected key is required. Optional model variables use
    the existing adapter defaults, just as in the checker CLI. Keys are supplied
    only to the trusted worker environment, never frontend, CI, image builds or student sandboxes.
-   One call per submission, anonymisation, guardrails, timeout and cost-cap rules apply to both providers.
+   One call per submission, anonymisation, guardrails, timeout and cost-cap rules apply to all providers.
 
 ### A.4 Queue — `submissions` table (N0 creates jobs, N1 consumes them)
 
