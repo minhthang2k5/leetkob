@@ -778,7 +778,7 @@ Rejected:
 - Nâng `WORKER_CONCURRENCY >= 3` trên VM 2 vCPU và tier Gemini hiện tại vì Run 2 đã bộc lộ điểm nghẽn kế tiếp là rate limit phía Gemini (`42/80` transient API error, dù Guardrail 2 bảo vệ an toàn 0 bài lỗi và 0 trừ điểm oan).
 - In mật khẩu `ACCESS.md` hay OTLP token ra terminal/chat hoặc commit vào git.
 
-Verified: CI xanh 8/8 required checks trên PR #42 và PR #43; `reviews.contract.spec.ts` 13/13 (gồm `RV-12`), `load/test/load-test.test.mjs` 3/3, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; cả 2 lượt tải thật `run1-c1` và `run2-c2` đạt `pass: true` với ảnh Grafana đối chiếu khớp chi phí và độ trễ hàng đợi.
+Verified: trên PR #42 cả 9/9 job CI đều xanh; trên PR #43 và PR #44 có 8/9 job không gọi model (`lint`, `format-check`, `typecheck`, `test`, `frontend`, `sandbox`, `checker`, `eval-data`) xanh, riêng job `eval` bị đỏ do lỗi Gemini tạm thời trên `own-cases` (`run 50981338418`, `50984186937`); `reviews.contract.spec.ts` 13/13 (gồm `RV-12`), `load/test/load-test.test.mjs` 3/3, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; cả 2 lượt tải thật `run1-c1` và `run2-c2` đạt `pass: true` với ảnh Grafana đối chiếu khớp chi phí và độ trễ hàng đợi.
 
 ## 2026-12-22 — N2: PA#5 C6 Post-mortem sự cố bão hòa hàng đợi & rate-limit Gemini
 
@@ -818,3 +818,23 @@ Changed: thêm `CHECKER_TIMEOUT_MS=120000`, vì CLI chỉ tự nâng timeout lê
 Rejected: nới ngưỡng recall để CI xanh; dùng Gemini làm dự phòng khi Qwen lỗi, vì khi đó không biết job xanh là nhờ model nào.
 
 Verified: chạy ở máy trên `main` (`10cbabc`): dev set recall 37/37, bộ của nhóm 10/10, 0 trừ oan, 0 `unsure`, 50/50 lần gọi OK. Chạy cổng khi không có key thì thoát mã 1.
+
+## 2026-12-23 — N1: Thêm provider FIT-AI (`Qwen-27B`) và hoàn thành Alert `FU-3` (tỉ lệ lỗi model > 25%)
+
+Tool: Antigravity (Google Gemini).
+Asked for: kiểm soát log production không lộ secret, bổ sung provider OpenAI-compatible cho FIT-AI (`https://api-fit.hcmus.edu.vn/v1`, `Qwen-27B`) để tránh nút nghẽn rate-limit Gemini trên production, kiểm chứng thực tế trên `eval/own-cases` và VM#2, đồng thời hoàn thành Follow-up `FU-3` tạo alert tỉ lệ lỗi model > 25% trên Grafana Cloud và chỉnh lại diễn đạt số job CI trong `AI-LOG.md`.
+
+Kept:
+- Thêm `checker/src/openai-compat-judge.ts` (`OpenAiCompatJudge`, 0 dependency mới, dùng `fetch()` của Node 20), nối `CHECKER_PROVIDER=fitai` trong `checker/`, `worker/` và `deploy/vm2.sh fitai` (PR #47, `4ce2830`), giữ nguyên hợp đồng `raw: unknown` + 1 call/bài và toàn bộ 5 guardrails.
+- Tạo Grafana Cloud Alert **`LeeTKOB High Model Error Rate (> 25%)`** (hoàn tất `FU-3` của post-mortem `PM-2026-12-22-01`) với PromQL `(sum(increase(leetkob_model_duration_seconds_count{status!="OK"}[15m])) or vector(0)) / clamp_min(sum(increase(leetkob_model_duration_seconds_count[15m])), 1) > 0.25`, Pending period `1m`, gửi về Contact point Email.
+
+Changed:
+- **Bắt lỗi schema ở lần chạy thử đầu tiên với `Qwen-27B`:** bản đầu dùng `response_format: { type: 'json_object' }` nên `Qwen-27B` xuất trường `evidence[].line` dạng chuỗi (`"10"`) thay vì số nguyên (`10`), bị Guardrail 1 đánh `schema invalid` khiến `eval/own-cases` chỉ đạt `recall = 40%` (`unsure = 41.7%`). Đổi sang `response_format: { type: 'json_schema', json_schema: { strict: true, ... } }` (tương đương `GEMINI_RESPONSE_SCHEMA`) → `eval/own-cases` đạt **`wrongful = 0`, `recall = 100.0% (10/10)`, `unsure = 0.0% (0/24)`**, tổng chi phí `$0.003419` (11/11 OK).
+- **Sửa tên metric PromQL của `FU-3`:** đối chiếu `deploy/observability/leetkob-dashboard.json` phát hiện bản nháp `FU-3` thiếu hậu tố `_seconds` (`leetkob_model_duration_count` → sửa đúng thành `leetkob_model_duration_seconds_count` kèm `or vector(0)` và `clamp_min(..., 1)` để tránh `NoData` khi nhàn rỗi).
+- **Sửa diễn đạt CI trong mục `2026-12-22 — N1`:** đổi `"8/8 required checks"` thành `"8/9 job CI (...; riêng eval chạy song song)"` cho chính xác theo phản hồi review của N0.
+
+Rejected:
+- Tự động fallback sang Gemini trong cùng một bài nộp khi FIT-AI lỗi (sẽ vi phạm quy tắc 1 `ModelCall`/bài nộp trong `pa3-interfaces.md` §A.3; vẫn giữ `GEMINI_API_KEY` dự phòng trong `deploy/.env.worker` để chuyển tay khi cần).
+- Đặt `FITAI_API_KEY` vào `deploy/.env` hoặc `backend/.env` (chỉ đặt trong `deploy/.env.worker` quyền `600` trên VM#2).
+
+Verified: PR #47 xanh 9/9 job CI (gồm `eval`); `@leetkob/checker` 99/99 PASS (gồm `openai-compat-judge.spec.ts` 4/4), `@leetkob/worker` `config.spec.ts` 13/13 PASS, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; quét 1.741 dòng log production VM#2 (`backend`/`worker`/`web`) đạt `0` leak secret/prompt/tên SV; đối chiếu Grafana Loki (`2026-12-22 05:20–05:40Z`) xác nhận toàn bộ 49 lỗi Run 1 (7) + Run 2 (42) đều là `HTTP 429` (`provider=gemini`); kiểm chứng sống `fitai-smoke` (`2/2 OK`, `$0.0002834`/bài) và **Load Test Run 3 (`run3-fitai`, lab `bdcae915-905b-4ebb-8020-94acb3a80426`, `06:26:26Z–06:28:19Z`)**: `80/80 JUDGED/ACCEPTED` trong **`104.052s` (-72.5% vs Run 1)**, E2E `p50 = 51.49s` / `p95 = 87.94s`, **`80/80` `Qwen-27B` `OK`, `0` lỗi, `0` `UNSURE`**, chi phí thật cả lab 80 SV chỉ **`$0.022669`** (`$0.000283`/bài, `< 0.8%` trần `$3.00`), VM2 `load avg 2.07` (2/2 vCPU); preview Alert `FU-3` trên Grafana Cloud trả `0 (Normal)`.
