@@ -310,7 +310,9 @@ requiredReviews, reviewedRequired }`: all submissions of the lab, distinct stude
 - `Lab = LabSummary & { statement, tests: TestCase[], constraints: Constraint[] }`
 - `Constraint = { id, code, text, deduction, kind: "BAN_LIST" | "SEMANTIC" }`. `kind` is set by the server with
   `classifyConstraint()` (A.2); a client value is ignored.
-- A student gets `tests: []` and constraints **without** `deduction` (hidden tests stay hidden).
+- A student gets `tests: []` (hidden tests stay hidden) and every constraint with its `deduction`, from the moment the
+  lab is open, as [FAQ-06](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-06) says (changed
+  2026-12-23; it was left out). Whether a submission breaks a constraint is still not shown before publish (B.5).
 - A TA of another class gets `403 FORBIDDEN` on every lab route, as in `publish.md`.
 - Validation: at least 1 test and at least 1 constraint, constraint codes unique in the lab, `deduction` an integer ≥ 0.
   Upper limits, each a `400 invalid-request` with a pointer such as `/tests/3/input`:
