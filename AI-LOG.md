@@ -904,6 +904,19 @@ Rejected: bố cục code ở trên, các mục ở dưới mà trợ lý vẽ; 
 
 Verified: backend 180/180, worker 79/79, frontend 64/64, `lint`, `typecheck`, `format:check`, build đạt; migration khớp schema. Trên trình duyệt với backend local: đổi qua lại ba lần, công bố thì khoá, sinh viên chỉ thấy quyết định cuối và API của sinh viên không có lịch sử.
 
+## 2026-12-23 — N0: Nộp không giới hạn số lần và kết quả từng test (FAQ-02)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm nốt FAQ-02: bỏ giới hạn 5 lần trong 10 phút, cho sinh viên thấy kết quả từng test.
+
+Kept: hai lần nộp của một sinh viên trong một lab cách nhau ít nhất 10 giây, sớm hơn thì `429` kèm số giây phải đợi. Trang bài nộp liệt kê từng test, suy ra từ `testsPassed`, `testsTotal` và `result`, vì sandbox chạy lần lượt và dừng ở test đầu tiên không đạt.
+
+Changed: đề xuất đầu của trợ lý là 3 giây; đối chiếu với tốc độ chấm trong load test lượt 3 (80 bài trong 104 giây) thì một người nộp liên tục chiếm gần nửa công suất, nên đổi thành 10 giây. Trợ lý cũng từng nói hiện từng test thì bắt buộc sửa sandbox; đọc lại code thì chỉ kết quả của các test sau chỗ sai mới cần. Khi chụp ảnh thấy ô nhập code không dùng phông chữ code; đã sửa.
+
+Rejected: cho sandbox chạy hết mọi test, vì script deploy yêu cầu triển khai sandbox riêng và phải đo tải lại.
+
+Verified: backend 181/181, worker 79/79, frontend 67/67, load script 3/3, `lint`, `typecheck`, `format:check`, build đạt. Trên trình duyệt với backend local: nộp lần thứ 7 và 8 vẫn được, nộp lại ngay thì báo số giây phải đợi.
+
 ## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
 
 Tool: Claude Code (Anthropic Claude).

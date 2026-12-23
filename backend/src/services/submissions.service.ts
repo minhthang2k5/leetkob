@@ -6,9 +6,8 @@ import { currentTraceparent } from '../utils/trace-context';
 import { getClassAccess, requireLabAccess } from './access.service';
 import { isPastDeadline } from './counted.service';
 
-/** Contract B.5: at most 5 submissions per student per lab in a sliding 10 minutes. */
-export const SUBMISSION_LIMIT = 5;
-export const SUBMISSION_WINDOW_MS = 10 * 60 * 1000;
+/** Contract B.5: any number of submissions, at least this far apart per student and lab. */
+export const SUBMISSION_GAP_MS = 10 * 1000;
 
 type WithStudent = Submission & { student: { name: string } };
 
@@ -138,20 +137,21 @@ export async function submitWithIdempotency(
         }
       }
 
-      const since = new Date(now.getTime() - SUBMISSION_WINDOW_MS);
-      const recent = await tx.submission.findMany({
-        where: { labId, studentId: user.id, createdAt: { gt: since } },
-        orderBy: { createdAt: 'asc' },
+      const last = await tx.submission.findFirst({
+        where: {
+          labId,
+          studentId: user.id,
+          createdAt: { gt: new Date(now.getTime() - SUBMISSION_GAP_MS) }
+        },
+        orderBy: { createdAt: 'desc' },
         select: { createdAt: true }
       });
-      if (recent.length >= SUBMISSION_LIMIT) {
-        const freesAt =
-          recent[recent.length - SUBMISSION_LIMIT].createdAt.getTime() +
-          SUBMISSION_WINDOW_MS;
-        const retryAfter = Math.max(1, Math.ceil((freesAt - now.getTime()) / 1000));
+      if (last) {
+        const left = last.createdAt.getTime() + SUBMISSION_GAP_MS - now.getTime();
+        const retryAfter = Math.max(1, Math.ceil(left / 1000));
         throw new ApiError(
           'RATE_LIMITED',
-          `At most ${SUBMISSION_LIMIT} submissions per ${SUBMISSION_WINDOW_MS / 60000} minutes for one lab.`,
+          `Submissions to one lab must be at least ${SUBMISSION_GAP_MS / 1000} seconds apart.`,
           { headers: { 'Retry-After': String(retryAfter) } }
         );
       }

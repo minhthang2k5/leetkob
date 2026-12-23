@@ -84,7 +84,7 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 
 | FAQ | What the deployment does |
 |---|---|
-| 02 | The last submission before the deadline counts, whatever its result. A submission our system failed to judge is skipped. Before the deadline the review queue shows each student's latest one, under **Còn nhận bài** |
+| 02 | A student submits as often as they like before the deadline, at least 10 seconds apart, and sees the result of each test, never its input or output. The last submission before the deadline counts, whatever its result. A submission our system failed to judge is skipped. Before the deadline the review queue shows each student's latest one, under **Còn nhận bài** |
 | 03 | A lab has a deadline; a submission is refused by the time the server received it, not the time it was judged |
 | 04 | A student whose counted submission is not Accepted, or who has none, gets 0 |
 | 06 | From the moment a lab is open a student sees every constraint with its deduction. The submit form says how the code is reviewed: hard rules and a model, what the model receives, and that a TA decides, not the model |
@@ -96,14 +96,14 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 | 13 | One appeal per deduction, within 7 days of publish, with an explanation; the TA answers with a reason |
 | 14 | A rejected appeal cannot be reopened |
 
-**Our own addition.** The FAQ says nothing about stopping a lab before its deadline. We let a TA do it, after a warning, so that a class that has finished does not wait. The announced deadline stays visible to students, and a closed lab is not reopened.
+**Our own additions.** The FAQ does not ask for the 10 seconds between two submissions; without them one student could fill the queue for the whole class. It also says nothing about stopping a lab before its deadline. We let a TA do it, after a warning, so that a class that has finished does not wait. The announced deadline stays visible to students, and a closed lab is not reopened.
 
 **Where we do not follow the FAQ yet.** Decided by the team: the walkthrough does not depend on any of these, so they wait for PA#6.
 
 | FAQ | Today |
 |---|---|
 | 01 | Classes and members are seeded; no screen or invite code |
-| 02 | At most 5 submissions per student per lab in 10 minutes. A student sees how many tests passed, not each test |
+| 02 | Judging stops at the first test that fails, so the tests after it show **Chưa chạy** instead of a result |
 | 04 | No manual mark for a submission that was not Accepted (optional in the FAQ) |
 | 05 | Limits are fixed: 2 s CPU, 5 s wall, 256 MB, 64 processes, 64 KB of output per test |
 | 07 | Constraints cannot be edited after the lab is created |

@@ -404,16 +404,16 @@ describe('describeProblem', () => {
     expect(seen.constraints.every((c) => c.deduction > 0)).toBe(true);
   });
 
-  it('turns Retry-After into minutes for a 429', () => {
+  it('says how many seconds to wait after a 429', () => {
     const err = new ApiError({
       type: 'x',
       title: 'Too many submissions',
       status: 429,
       code: 'RATE_LIMITED',
-      retryAfter: 125
+      retryAfter: 7
     });
     expect(describeProblem(err)).toBe(
-      'Bạn đã nộp 5 lần trong 10 phút. Thử lại sau khoảng 3 phút.'
+      'Hai lần nộp phải cách nhau 10 giây. Đợi thêm 7 giây rồi nộp lại.'
     );
   });
 });

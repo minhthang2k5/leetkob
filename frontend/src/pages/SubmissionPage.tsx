@@ -10,6 +10,7 @@ import { ErrorNote, Loading } from '../components/Feedback';
 import { Icon, PageHead } from '../components/ui';
 import { formatTime } from '../lib/format';
 import { isInFlight, pollWhileInFlight } from '../lib/polling';
+import { testOutcomes } from '../lib/testOutcomes';
 import { Breakdown } from './ResultsPage';
 
 /**
@@ -66,6 +67,7 @@ export function SubmissionPage() {
       matches: true
     }))
   );
+  const tests = testOutcomes(s);
   const lines = s.code.replace(/\n$/, '').split('\n').length;
 
   return (
@@ -96,6 +98,24 @@ export function SubmissionPage() {
             <section className="panel" aria-labelledby="compile-h">
               <h2 id="compile-h">Lỗi biên dịch</h2>
               <pre className="compile-out">{s.compileOutput}</pre>
+            </section>
+          )}
+          {tests.length > 0 && (
+            <section className="panel" aria-labelledby="tests-h">
+              <h2 id="tests-h">Kết quả từng test</h2>
+              <ol className="test-list">
+                {tests.map((t) => (
+                  <li key={t.number} className={`test-${t.state.toLowerCase()}`}>
+                    <span className="num">Test {t.number}</span>
+                    <strong>{t.label}</strong>
+                  </li>
+                ))}
+              </ol>
+              {tests.some((t) => t.state === 'NOT_RUN') && (
+                <p className="hint">
+                  Máy chấm dừng ở test đầu tiên không đạt, nên các test sau chưa chạy.
+                </p>
+              )}
             </section>
           )}
           <section className="panel" aria-label="Mã nguồn">

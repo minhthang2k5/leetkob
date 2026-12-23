@@ -25,7 +25,7 @@ Each row claims only what a file, commit, PR, CI run or log line shows. Where a 
 
 ## What we did not manage
 
-- **FAQ gaps.** No editing of constraints, no class management screens, no per-test results for students, and a limit on how often a student may submit. The full list is in [`PA5.md`](PA5.md) section 3.
+- **FAQ gaps.** No editing of constraints, no class management screens, no manual mark for a submission that was not Accepted, and sandbox limits that differ from the FAQ's. The full list is in [`PA5.md`](PA5.md) section 3.
 - **The SLO under a burst.** With 80 submissions in 10 seconds p95 was 87.9 s in our best run, above the 60 s target.
 - **Model errors under load.** Going from one job at a time to two raised failed Gemini calls from 7 to 42 of 80. No mark was wrong, but a TA had more to review. Changing the provider removed them; the worker still does not retry a failed call.
 - **A red gate.** The `eval` job was red on PRs #41, #43, #45 and #46, and cancelled by the merge on #44; branch protection on `main` was switched off from 2026-12-22. The logs show HTTP 503 from Gemini. No deduction was wrongful in those runs. The job passes since #47.

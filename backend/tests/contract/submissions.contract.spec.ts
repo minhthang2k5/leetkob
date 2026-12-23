@@ -3,10 +3,7 @@ import request from 'supertest';
 import app from '../../src/app';
 import { prisma } from '../../src/utils/prisma';
 import { SEED_DATA } from '../../prisma/seed';
-import {
-  SUBMISSION_LIMIT,
-  SUBMISSION_WINDOW_MS
-} from '../../src/services/submissions.service';
+import { SUBMISSION_GAP_MS } from '../../src/services/submissions.service';
 import { TEST_TOKENS } from '../helpers/test-tokens';
 import { disconnectTestDatabase, resetTestDatabase } from '../helpers/test-db';
 import { expectProblem, pointers } from '../helpers/problem';
@@ -44,18 +41,21 @@ const SUBMISSION_KEYS = [
   'testsTotal'
 ];
 
-/** Rows written straight to the DB, `minutesAgo` in the past. */
-async function pastSubmissions(count: number, minutesAgo: number, lab = labId) {
-  const createdAt = new Date(Date.now() - minutesAgo * 60_000);
-  await prisma.submission.createMany({
-    data: Array.from({ length: count }, () => ({
-      labId: lab,
+/** A row of the fixture student written straight to the DB, `msAgo` in the past. */
+async function pastSubmission(msAgo: number) {
+  await prisma.submission.create({
+    data: {
+      labId,
       studentId: users.student.id,
       code: CODE,
-      createdAt
-    }))
+      createdAt: new Date(Date.now() - msAgo)
+    }
   });
 }
+
+/** Moves every stored submission a minute back: the next one is no longer too soon. */
+const aMinuteLater = () =>
+  prisma.$executeRaw`UPDATE submissions SET "createdAt" = "createdAt" - interval '1 minute'`;
 
 describe('Submissions contract (B.5)', () => {
   let peerId: string;
@@ -163,11 +163,9 @@ describe('Submissions contract (B.5)', () => {
     });
   });
 
-  describe('submission limit: 5 per 10 minutes per lab', () => {
-    it('SB-06: the 6th submission in 10 minutes -> 429 with Retry-After; another lab is not affected', async () => {
-      for (let i = 0; i < SUBMISSION_LIMIT; i++) {
-        expect((await submit(TEST_TOKENS.STUDENT)).status).toBe(202);
-      }
+  describe('submission limit: any number, 10 seconds apart (FAQ-02)', () => {
+    it('SB-06: again within 10 seconds -> 429 with Retry-After; other labs and students are not affected', async () => {
+      expect((await submit(TEST_TOKENS.STUDENT)).status).toBe(202);
 
       const res = await submit(TEST_TOKENS.STUDENT);
 
@@ -179,46 +177,51 @@ describe('Submissions contract (B.5)', () => {
         `/v1/labs/${labId}/submissions`
       );
       const retryAfter = Number(res.headers['retry-after']);
-      expect(retryAfter).toBeGreaterThan(SUBMISSION_WINDOW_MS / 1000 - 30);
-      expect(retryAfter).toBeLessThanOrEqual(SUBMISSION_WINDOW_MS / 1000);
-      expect(await prisma.submission.count({ where: notFixture })).toBe(SUBMISSION_LIMIT);
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      expect(retryAfter).toBeLessThanOrEqual(SUBMISSION_GAP_MS / 1000);
+      expect(await prisma.submission.count({ where: notFixture })).toBe(1);
 
       expect((await submit(TEST_TOKENS.STUDENT, { code: CODE }, otherLabId)).status).toBe(
         202
       );
-      // The limit is per student too.
       expect((await submit(PEER_TOKEN)).status).toBe(202);
     });
 
-    it('SB-07: the window slides: old submissions stop counting, Retry-After follows the oldest', async () => {
-      await pastSubmissions(SUBMISSION_LIMIT, 11); // outside the window
-      expect((await submit(TEST_TOKENS.STUDENT)).status).toBe(202);
-
-      await prisma.submission.deleteMany();
-      await pastSubmissions(SUBMISSION_LIMIT, 9); // inside, leaves in about 60 s
+    it('SB-07: Retry-After is the time left, and once it has passed the next one is taken', async () => {
+      await pastSubmission(SUBMISSION_GAP_MS - 4_000);
       const res = await submit(TEST_TOKENS.STUDENT);
-
       expect(res.status).toBe(429);
       const retryAfter = Number(res.headers['retry-after']);
-      expect(retryAfter).toBeGreaterThanOrEqual(50);
-      expect(retryAfter).toBeLessThanOrEqual(61);
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      expect(retryAfter).toBeLessThanOrEqual(4);
+
+      await prisma.submission.deleteMany({ where: notFixture });
+      await pastSubmission(SUBMISSION_GAP_MS + 100);
+      expect((await submit(TEST_TOKENS.STUDENT)).status).toBe(202);
     });
 
-    it('SB-08: requests at the same moment cannot pass the limit together', async () => {
-      await pastSubmissions(SUBMISSION_LIMIT - 1, 1);
+    it('SB-07b: there is no limit on how many: the 12th submission of a lab is taken too', async () => {
+      for (let i = 0; i < 12; i++) {
+        expect((await submit(TEST_TOKENS.STUDENT)).status).toBe(202);
+        await aMinuteLater();
+      }
+      expect(await prisma.submission.count({ where: notFixture })).toBe(12);
+    });
 
+    it('SB-08: of requests at the same moment only one passes', async () => {
       const results = await Promise.all(
         Array.from({ length: 4 }, () => submit(TEST_TOKENS.STUDENT))
       );
 
       expect(results.map((r) => r.status).sort()).toEqual([202, 429, 429, 429]);
-      expect(await prisma.submission.count({ where: notFixture })).toBe(SUBMISSION_LIMIT);
+      expect(await prisma.submission.count({ where: notFixture })).toBe(1);
     });
   });
 
   describe('GET /v1/labs/{labId}/submissions and /v1/submissions/{id}', () => {
     it('SB-09: a student sees only their own, newest first; staff see all with studentName', async () => {
       const first = await submit(TEST_TOKENS.STUDENT);
+      await aMinuteLater();
       const second = await submit(TEST_TOKENS.STUDENT);
       await submit(PEER_TOKEN);
 
@@ -364,8 +367,7 @@ describe('Submissions contract (B.5)', () => {
       expect(peer.headers['idempotent-replayed']).toBeUndefined();
       expect(peer.body.id).not.toBe(first.body.id);
 
-      // Replay bypasses rate limit.
-      await pastSubmissions(SUBMISSION_LIMIT, 1);
+      // Replay bypasses the gap between submissions; a new key does not.
       const blocked = await submit(TEST_TOKENS.STUDENT).set(
         'Idempotency-Key',
         'brand-new-key'
@@ -417,7 +419,6 @@ describe('Submissions contract (B.5)', () => {
     });
 
     it('SB-16: concurrent identical Idempotency-Key requests create a single row', async () => {
-      await pastSubmissions(SUBMISSION_LIMIT - 1, 2);
       const key = 'concurrent-key';
       const responses = await Promise.all(
         Array.from({ length: 4 }, () =>

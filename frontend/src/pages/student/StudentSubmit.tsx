@@ -8,6 +8,7 @@ import { ErrorNote, Loading } from '../../components/Feedback';
 import { SubmissionState } from '../../components/Badges';
 import { countedId } from '../../lib/deadline';
 import { formatTime } from '../../lib/format';
+import { testOutcomes } from '../../lib/testOutcomes';
 
 const MAX_BYTES = 64 * 1024;
 
@@ -147,10 +148,12 @@ export function StudentSubmit({
 }
 
 function SubmissionRow({ s, tag }: { s: Submission; tag: string | null }) {
+  const failed = testOutcomes(s).find((t) => t.state === 'FAILED');
   return (
     <li>
       <span className="num">{formatTime(s.createdAt)}</span>
       <SubmissionState s={s} />
+      {failed && <span className="sub-failed">dừng ở test {failed.number}</span>}
       {tag && <span className="counted-tag">{tag}</span>}
       <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
         Xem code

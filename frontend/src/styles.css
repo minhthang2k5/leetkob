@@ -1185,7 +1185,7 @@ fieldset.panel {
 }
 
 .field.mono textarea,
-.editor {
+.field .editor {
   font-family: var(--font-code);
   font-size: var(--t-sm);
   line-height: 1.6;
@@ -1821,6 +1821,50 @@ kbd {
   display: grid;
   gap: 6px;
   color: var(--ink-2);
+}
+
+.test-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.test-list li {
+  display: grid;
+  gap: 2px;
+  min-width: 104px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+}
+
+.test-list .test-passed {
+  background: var(--pass-soft);
+}
+
+.test-list .test-passed strong {
+  color: var(--pass);
+}
+
+.test-list .test-failed {
+  background: var(--violation-soft);
+}
+
+.test-list .test-failed strong {
+  color: var(--violation);
+}
+
+.test-list .test-not_run strong,
+.sub-failed {
+  color: var(--muted);
+}
+
+.sub-failed {
+  font-size: var(--t-sm);
 }
 
 .due-line {
