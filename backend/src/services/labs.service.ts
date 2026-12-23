@@ -26,8 +26,9 @@ export function toLabSummary(lab: Lab, now: Date = new Date()) {
 }
 
 /**
- * Staff (TA of the class, admin) see everything. A student gets `tests: []` and
- * constraints without `deduction`: hidden tests and marks stay on the server.
+ * Staff (TA of the class, admin) see everything. A student gets `tests: []`: hidden tests
+ * stay on the server. Deductions are for everyone, so nobody loses marks to a rule they
+ * could not read beforehand (FAQ-06).
  */
 export function toLab(
   lab: Lab & { tests: TestCase[]; constraints: Constraint[] },
@@ -45,7 +46,7 @@ export function toLab(
       code: c.code,
       text: c.text,
       kind: c.kind,
-      ...(isStaff ? { deduction: c.deduction } : {})
+      deduction: c.deduction
     }))
   };
 }

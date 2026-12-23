@@ -68,8 +68,8 @@ export interface Constraint {
   id: string;
   code: string;
   text: string;
-  /** Staff only: the server leaves it out for a student (contract B.4). */
-  deduction?: number;
+  /** Marks lost when a TA confirms the violation; students see it too (FAQ-06). */
+  deduction: number;
   kind: ConstraintKind;
 }
 
@@ -125,6 +125,16 @@ export interface EvidenceLine {
   text: string;
 }
 
+/** One change of the verdict in force, by a TA (contract B.6, FAQ-10). Staff only. */
+export interface VerdictChange {
+  id: string;
+  from: VerdictValue;
+  to: VerdictValue;
+  note: string | null;
+  createdAt: string;
+  changedBy: string | null;
+}
+
 export interface Verdict {
   id: string;
   constraintId: string;
@@ -140,6 +150,8 @@ export interface Verdict {
   isReviewed: boolean;
   decision: ReviewDecision | null;
   reviewNote: string | null;
+  /** Oldest first. */
+  changes: VerdictChange[];
 }
 
 export interface ReviewItem {

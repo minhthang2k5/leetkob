@@ -257,7 +257,7 @@ describe('Labs contract (B.4)', () => {
       expect(res.body.constraints.every((c: object) => 'deduction' in c)).toBe(true);
     });
 
-    it('LB-13: a student gets tests: [] and constraints without deduction', async () => {
+    it('LB-13: a student gets tests: [] and constraints with their deductions (FAQ-06)', async () => {
       const { body } = await create(TEST_TOKENS.TA_CLASS_A);
 
       const res = await request(app)
@@ -268,8 +268,17 @@ describe('Labs contract (B.4)', () => {
       expect(res.body.tests).toEqual([]);
       expect(res.body.statement).toBe(newLab().statement);
       for (const c of res.body.constraints) {
-        expect(Object.keys(c).sort()).toEqual(['code', 'id', 'kind', 'text']);
+        expect(Object.keys(c).sort()).toEqual([
+          'code',
+          'deduction',
+          'id',
+          'kind',
+          'text'
+        ]);
       }
+      expect(res.body.constraints.map((c: { deduction: number }) => c.deduction)).toEqual(
+        [3, 5, 2]
+      );
       // Hidden tests never appear anywhere in the response.
       expect(JSON.stringify(res.body)).not.toContain('1 2 3');
     });

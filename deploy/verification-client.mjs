@@ -19,7 +19,7 @@ export function verificationOrigin(input) {
 const uuid =
   "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const route = new RegExp(
-  `^/v1/(?:auth/login|me|classes/${uuid}/labs|labs/${uuid}(?:/(?:submissions|review-queue|publish))?|submissions/${uuid}|verdicts/${uuid}/review)$`,
+  `^/v1/(?:auth/login|me|classes/${uuid}/labs|labs/${uuid}(?:/(?:submissions|review-queue|close|publish))?|submissions/${uuid}|verdicts/${uuid}/review)$`,
 );
 
 export function createVerificationClient(input) {

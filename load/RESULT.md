@@ -9,7 +9,7 @@ This report documents the production load tests on the LeeTKOB public deployment
 
 - **Target Deployment URL:** `https://ctt5.japaneast.cloudapp.azure.com`
 - **VM Specification:** Azure `Standard B2ls v2` — 2 vCPU, 4 GiB RAM (3855 MiB usable, 0 swap), Ubuntu 24.04 x64, Japan East
-- **Workload:** 80 distinct students (`load.sv.01`..`load.sv.80`, seeded via `npm run db:seed:load-accounts -w backend`) each submitting a recursive merge-sort C++ solution to a freshly created lab (`C1` hard rule + `C2` semantic constraint) spread over a 10-second submission window, with `Idempotency-Key` headers and retry on `429`.
+- **Workload:** 80 distinct students (`load.sv.01`..`load.sv.80`, seeded via `npm run db:seed:load-accounts -w backend`) each submitting the same C++ solution, which reverses an array in place with two pointers, to a freshly created lab (`C1` hard rule + `C2` semantic constraint) spread over a 10-second submission window, with `Idempotency-Key` headers and retry on `429`.
 - **Sandbox Security Minimums:** All sandbox minimums remained **enabled** throughout all three runs (`--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, non-root user, memory == memory-swap, `--pids-limit`, compile inside sandbox; no `-v`, no `--privileged`, no `-e`).
 - **Model Provider:**
   - Run 1 & Run 2: `CHECKER_PROVIDER=gemini`, `gemini-2.5-flash`, `MODEL_OFF=0`, `CHECKER_LAB_COST_CAP_USD=3`, `CHECKER_TIMEOUT_MS=30000`.
@@ -31,6 +31,18 @@ docker run --rm \
 ```
 
 ---
+
+### Known errors in the measurements of Runs 1–3
+
+Found on 2026-12-23 when we checked the screenshots against the code. The marks of the runs come from the script's own output and do not change.
+
+| What | Why | Since fixed |
+| --- | --- | --- |
+| Panel 3 shows the age of the oldest job but **no queue depth** | The gauge had the unit `1`, which Prometheus most likely stored as `leetkob_queue_depth_ratio`; the panel asked for `leetkob_queue_depth` | Unit `{submission}`, and the panel reads both names |
+| Panel 4 shows a **sandbox judge p95 of 4.75 s in every run** | The histogram kept the SDK's default buckets, the first being 0–5 s. Every value fell into it, and 95% of 5 s is 4.75 s. It is not a measurement | Buckets from 0.25 s, with a test |
+| Panel 4 shows a submission p95 of 7.75 min in Run 1; the script measured 348.4 s (5.8 min) | Same cause: one bucket from 250 s to 500 s. **Use the script's number** | Finer buckets, one boundary at the SLO's 60 s |
+| The last request left about 10.0 s after the first, not clearly within 10 s | The script spread 80 requests over the full 10 s | The last one now leaves at 9.75 s; the report has `sendWindowSec` |
+| `duplicates` was rows minus 80, so one failed and one double submission gave 0 | It compared totals | Counted per student. In these runs `submittedOk` and `uniqueSubmissions` are both 80, so there was no duplicate |
 
 ## 2. Side-by-Side Comparison (Run 1 → Run 2 → Run 3)
 

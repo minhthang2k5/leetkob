@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { trace } from '@opentelemetry/api';
 
 const ZERO_TRACE_ID = '00000000000000000000000000000000';
@@ -23,6 +24,21 @@ export interface OtlpLogInput {
   traceId?: string;
   spanId?: string;
   [key: string]: unknown;
+}
+
+const logFields = new AsyncLocalStorage<{ submissionId: string }>();
+
+/**
+ * Every line logged while `work` runs carries `submissionId` (contract 7.4). The worker sets
+ * it around the checker, which never receives it as an argument or puts it in a prompt.
+ */
+export function withLogContext<T>(fields: { submissionId: string }, work: () => T): T {
+  return logFields.run(fields, work);
+}
+
+/** The fields to spread into a log line; empty outside a job, as in the CLI. */
+export function logContext(): { submissionId?: string } {
+  return logFields.getStore() ?? {};
 }
 
 export function activeSpanIds(): { traceId?: string; spanId?: string } {

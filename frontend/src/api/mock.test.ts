@@ -29,7 +29,7 @@ async function firstLabOf(username: string) {
 }
 
 describe('mock API keeps the server rules the UI relies on', () => {
-  it('requires evidence for override violation and persists TA evidence through a later confirmation', async () => {
+  it('requires evidence for override violation and persists TA evidence through a later decision', async () => {
     const { lab } = await firstLabOf('ta.a');
     const queue = await api.getReviewQueue(lab.id);
     const item = queue.items.find((i) =>
@@ -61,8 +61,9 @@ describe('mock API keeps the server rules the UI relies on', () => {
     });
     expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(queue.pendingCount - 1);
     evidence[0].text = 'caller mutation must not overwrite stored evidence';
-    const confirmed = await api.review(verdict.id, 'CONFIRMED');
-    expect(confirmed.evidence).toEqual([{ line, text: item.code.split('\n')[line - 1] }]);
+    // An UNSURE is decided again, never confirmed (FAQ-09); the TA's lines stay on record.
+    const later = await api.review(verdict.id, 'OVERRIDDEN_PASS');
+    expect(later.evidence).toEqual([{ line, text: item.code.split('\n')[line - 1] }]);
   });
 
   it.each(
@@ -141,11 +142,37 @@ describe('mock API keeps the server rules the UI relies on', () => {
     for (const v of queue.items
       .flatMap((i) => i.verdicts)
       .filter((x) => x.requiresReview)) {
-      await api.review(v.id, 'CONFIRMED');
+      await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
     }
     expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(0);
     const receipt = await api.publish(lab.id);
     expect(receipt.status).toBe('PUBLISHED');
+  });
+
+  it('lets a TA change a PASS outside the queue and records each change (FAQ-10)', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    const pass = queue.items.flatMap((i) => i.verdicts).find((v) => !v.requiresReview)!;
+    expect((await api.review(pass.id, 'CONFIRMED')).changes).toEqual([]);
+    const evidence = [{ line: 1, text: '#include <iostream>' }];
+    await api.review(pass.id, 'OVERRIDDEN_VIOLATION', 'missed', evidence);
+    const back = await api.review(pass.id, 'CONFIRMED');
+    expect(back.changes).toMatchObject([
+      { from: 'PASS', to: 'VIOLATION', note: 'missed', changedBy: 'Nguyễn Thu Hà' },
+      { from: 'VIOLATION', to: 'PASS', note: null }
+    ]);
+    expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(queue.pendingCount);
+  });
+
+  it('refuses to confirm an UNSURE: the TA picks pass or violation (FAQ-09)', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const unsure = (await api.getReviewQueue(lab.id)).items
+      .flatMap((i) => i.verdicts)
+      .find((v) => v.verdict === 'UNSURE')!;
+    await expect(api.review(unsure.id, 'CONFIRMED')).rejects.toMatchObject({
+      code: 'INVALID_REQUEST'
+    });
+    expect((await api.review(unsure.id, 'OVERRIDDEN_PASS')).isReviewed).toBe(true);
   });
 
   it('counts the last judged submission, and refuses one after the lab is closed', async () => {
@@ -188,7 +215,7 @@ describe('mock API keeps the server rules the UI relies on', () => {
     for (const v of queue.items
       .flatMap((i) => i.verdicts)
       .filter((x) => x.requiresReview)) {
-      await api.review(v.id, 'CONFIRMED');
+      await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
     }
     await api.closeLab(lab.id);
     await api.publish(lab.id);
@@ -250,7 +277,7 @@ describe(
       for (const v of queue.items
         .flatMap((i) => i.verdicts)
         .filter((x) => x.requiresReview)) {
-        await api.review(v.id, 'CONFIRMED');
+        await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
       }
       await api.closeLab(lab.id);
       await api.publish(lab.id);
@@ -370,23 +397,23 @@ describe('describeProblem', () => {
     expect(describeProblem(err)).toBe('Sai tên đăng nhập hoặc mật khẩu.');
   });
 
-  it('hides deductions from a student, like the server', async () => {
+  it('hides the tests from a student but shows each deduction, like the server', async () => {
     const { lab } = await firstLabOf('sv.an');
     const seen = await api.getLab(lab.id);
     expect(seen.tests).toEqual([]);
-    expect(seen.constraints.every((c) => !('deduction' in c))).toBe(true);
+    expect(seen.constraints.every((c) => c.deduction > 0)).toBe(true);
   });
 
-  it('turns Retry-After into minutes for a 429', () => {
+  it('says how many seconds to wait after a 429', () => {
     const err = new ApiError({
       type: 'x',
       title: 'Too many submissions',
       status: 429,
       code: 'RATE_LIMITED',
-      retryAfter: 125
+      retryAfter: 7
     });
     expect(describeProblem(err)).toBe(
-      'Bạn đã nộp 5 lần trong 10 phút. Thử lại sau khoảng 3 phút.'
+      'Hai lần nộp phải cách nhau 10 giây. Đợi thêm 7 giây rồi nộp lại.'
     );
   });
 });

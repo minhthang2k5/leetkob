@@ -101,6 +101,7 @@ model User {
   appeals          Appeal[]            @relation("AppealStudent")
   decidedAppeals   Appeal[]            @relation("AppealDecider")
   markChanges      MarkChange[]
+  verdictChanges   VerdictChange[]
 
   @@map("users")
 }
@@ -277,10 +278,29 @@ model ConstraintVerdict {
   constraint Constraint @relation(fields: [constraintId], references: [id], onDelete: Cascade)
   reviewedBy User?      @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
   appeal     Appeal?
+  changes    VerdictChange[]
 
   @@unique([submissionId, constraintId])
   @@index([constraintId])
   @@map("constraint_verdicts")
+}
+
+/// One change of the verdict in force, by a TA (FAQ-10). Rows are only added.
+model VerdictChange {
+  id          String        @id @default(uuid())
+  seq         Int           @unique @default(autoincrement())
+  verdictId   String
+  oldVerdict  ReviewVerdict
+  newVerdict  ReviewVerdict
+  note        String?
+  changedById String?
+  createdAt   DateTime      @default(now())
+
+  verdict   ConstraintVerdict @relation(fields: [verdictId], references: [id], onDelete: Cascade)
+  changedBy User?             @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([verdictId, seq])
+  @@map("verdict_changes")
 }
 
 /// One call to the model provider (contract A.3, ModelCallLog). Proves which prompt was

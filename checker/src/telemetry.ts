@@ -2,6 +2,11 @@ import { metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Counter, Histogram, MeterProvider } from '@opentelemetry/api';
 import type { ModelCallLog } from '@leetkob/shared';
 
+/** Seconds: a call takes about 0.5 to 10 s, and times out at 30 s (contract 7.3). */
+export const MODEL_DURATION_BUCKETS = [
+  0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15, 20, 30, 60, 120
+];
+
 const INSTRUMENTATION_NAME = '@leetkob/checker';
 
 interface CachedInstruments {
@@ -26,7 +31,8 @@ function getModelInstruments(): CachedInstruments {
     provider,
     durationHistogram: meter.createHistogram('leetkob.model.duration', {
       description: 'Duration of a semantic model call in seconds',
-      unit: 's'
+      unit: 's',
+      advice: { explicitBucketBoundaries: MODEL_DURATION_BUCKETS }
     }),
     costCounter: meter.createCounter('leetkob.model.cost', {
       description: 'Estimated semantic model spend in USD',

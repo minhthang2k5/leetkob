@@ -242,7 +242,7 @@ RFC 9457 problem details exactly as in `publish.md` section 2. Every slug there 
 | `submission-not-found`  | 404         | `SUBMISSION_NOT_FOUND`  | Submission not found  | `submissionId` is a valid UUID but no submission exists, or it belongs to another student.                                 |
 | `verdict-not-found`     | 404         | `VERDICT_NOT_FOUND`     | Verdict not found     | `verdictId` is a valid UUID but no verdict exists.                                                                         |
 | `lab-published`         | 409         | `LAB_PUBLISHED`         | Lab already published | Submitting to, or reviewing a verdict of, a lab that is already published.                                                 |
-| `rate-limited`          | 429         | `RATE_LIMITED`          | Too many submissions  | A student exceeded the submission limit (B.5). The response has a `Retry-After` header in seconds.                         |
+| `rate-limited`          | 429         | `RATE_LIMITED`          | Too many submissions  | A student submitted again too soon (B.5).     The response has a `Retry-After` header in seconds.                         |
 | `results-not-published` | 409         | `RESULTS_NOT_PUBLISHED` | Results not published | A student asks for the results (B.7) of a lab that is not published yet.                                                   |
 
 `invalid-request` (400) also covers a body that fails validation; `errors[]` lists each `{ pointer, detail }`.
@@ -310,7 +310,9 @@ requiredReviews, reviewedRequired }`: all submissions of the lab, distinct stude
 - `Lab = LabSummary & { statement, tests: TestCase[], constraints: Constraint[] }`
 - `Constraint = { id, code, text, deduction, kind: "BAN_LIST" | "SEMANTIC" }`. `kind` is set by the server with
   `classifyConstraint()` (A.2); a client value is ignored.
-- A student gets `tests: []` and constraints **without** `deduction` (hidden tests stay hidden).
+- A student gets `tests: []` (hidden tests stay hidden) and every constraint with its `deduction`, from the moment the
+  lab is open, as [FAQ-06](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-06) says (changed
+  2026-12-23; it was left out). Whether a submission breaks a constraint is still not shown before publish (B.5).
 - A TA of another class gets `403 FORBIDDEN` on every lab route, as in `publish.md`.
 - Validation: at least 1 test and at least 1 constraint, constraint codes unique in the lab, `deduction` an integer ≥ 0.
   Upper limits, each a `400 invalid-request` with a pointer such as `/tests/3/input`:
@@ -352,9 +354,14 @@ Submission = {
 - Only a **student enrolled in the lab's class** may submit; a TA or an admin gets `403 FORBIDDEN`. A published lab
   takes no more submissions: `409 LAB_PUBLISHED`; nor does one past its deadline: `409 LAB_CLOSED` (`pa5-interfaces.md`
   section 11). `code` must not be blank and is at most 64 KB (UTF-8); the body at most 256 KB.
-- **Submission limit:** a student may submit at most **5 times per 10 minutes per lab**; above it `429 RATE_LIMITED`.
-  The window slides: `Retry-After` is the number of seconds until the oldest of those 5 leaves the window. Two
-  requests at the same moment cannot both pass the limit. The numbers are N0's decision and may change in a PR to this file.
+- **Submission limit:** before the deadline a student may submit as often as they like, as
+  [FAQ-02](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-02) says, but **at least 10 seconds apart in
+  one lab**; sooner is `429 RATE_LIMITED`, and `Retry-After` is the number of seconds left (changed 2026-12-23; it was 5
+  per 10 minutes). Of two requests at the same moment one passes. The gap is a team decision: it keeps one student from
+  filling the queue.
+- **Per test** (FAQ-02): tests run in order and stop at the first one that fails. So tests 1 to `testsPassed` passed, the
+  next one ended with `result`, and the rest did not run. A client shows each test from these fields; the input and
+  output of a test are never sent to a student.
 - Before the lab is published, a student's `Submission` **never** contains constraint verdicts or deductions.
 - A student asking for another student's submission gets `404 SUBMISSION_NOT_FOUND` (does not reveal that it exists).
 - Only `GET /v1/submissions/{submissionId}` carries `code`: the source exactly as submitted (comments included), for
@@ -389,7 +396,13 @@ Verdict = {
   "isSampled": false,
   "isReviewed": false,
   "decision": null | "CONFIRMED" | "OVERRIDDEN_PASS" | "OVERRIDDEN_VIOLATION",
-  "reviewNote": null
+  "reviewNote": null,
+  "changes": [VerdictChange]   // oldest first (added 2026-12-23)
+}
+
+VerdictChange = {
+  "id", "from": "PASS", "to": "VIOLATION",   // the verdict in force before and after
+  "note": null | "TA's review note", "createdAt", "changedBy": null | "TA A"
 }
 
 // POST /v1/verdicts/{verdictId}/review
@@ -410,6 +423,15 @@ Verdict = {
   characters; `evidence` is optional in general, and **required (at least 1 `{ line, text }` item with `line` within
   the submission's line count)** when `decision` is `OVERRIDDEN_VIOLATION` (FAQ-09). Anything else is `400 invalid-request`
   with pointers `/decision`, `/note`, `/evidence`. The review records who and when (FAQ-10).
+- An `UNSURE` has nothing to confirm: the TA decides `OVERRIDDEN_PASS` or `OVERRIDDEN_VIOLATION`, as
+  [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-09) says. `CONFIRMED` on it is
+  `400 invalid-request` with the pointer `/decision`, after the `404` and `403` checks (changed 2026-12-23; it was
+  accepted and deducted nothing).
+- A TA may review **any** verdict of the lab, also one with `requiresReview: false`, as
+  [FAQ-10](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-10) says; that never blocks publish.
+- `changes` records every time the verdict in force changed: the automatic one, then whatever the TA last decided. A
+  review that keeps it adds nothing. Rows are only added. Two reviews at once are serialised, so `from` is always the
+  verdict being replaced. Never sent to a student.
 - A review may be changed again until the lab is published; after that `409 LAB_PUBLISHED`.
 - The PA#2 table `submission_reviews` is replaced by these verdicts: publish now counts pending verdicts of the lab's
   submissions. Behaviour of `publish.md` is unchanged.
@@ -454,7 +476,7 @@ StudentResult = {
   [FAQ-04](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-04) says (changed 2026-12-23; it was
   `null`). `status` still tells it from an Accepted submission that lost every mark.
 - **Outcome** is the final one, after review: `OVERRIDDEN_PASS` → PASS, `OVERRIDDEN_VIOLATION` → VIOLATION; otherwise
-  the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` the TA confirmed counts as PASS
+  the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` confirmed before 2026-12-23 counts as PASS
   (no proof, no deduction). `PENDING_REVIEW` appears only in a staff preview, for a verdict still needing review; it
   deducts nothing. The model's own verdict, source and reason are never in this response.
 - A student gets `409 RESULTS_NOT_PUBLISHED` before publish. Order of answers: `400` → `404` → `403` → `409`, as in B.4.
@@ -495,4 +517,4 @@ StudentResult = {
 | Hard rules parse C++ with `web-tree-sitter` (new dependency, agreed by the team).                                            | Team decision, 23/11 meeting.                                                             | Team notes.                                  |
 | Students see judge status and result only, never verdicts or deductions, before publish.                                     | From the product owners' FAQ.                                                             | [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-08) (2026-10-25). |
 | Login with username + password (`scrypt`), opaque session token.                                                             | Team default.                                                                             | Team notes.                                  |
-| Submission limit 5 per 10 minutes per lab.                                                                                   | Team default (N0).                                                                        | Team notes.                                  |
+| Submissions of one student at least 10 s apart.                                                                              | Team default (N0).                                                                        | Team notes.                                  |

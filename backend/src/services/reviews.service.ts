@@ -3,7 +3,9 @@ import {
   ConstraintVerdict,
   LabStatus,
   Prisma,
-  ReviewVerdict
+  ReviewDecision,
+  ReviewVerdict,
+  VerdictChange
 } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
@@ -14,7 +16,28 @@ import { countedSubmissionIds } from './counted.service';
 import { pendingReviewWhere } from './lab.service';
 import { toSubmission } from './submissions.service';
 
-type VerdictWithConstraint = ConstraintVerdict & { constraint: Constraint };
+type VerdictWithConstraint = ConstraintVerdict & {
+  constraint: Constraint;
+  changes: (VerdictChange & { changedBy: { name: string } | null })[];
+};
+
+const verdictDetails = {
+  constraint: true,
+  changes: {
+    orderBy: { seq: 'asc' },
+    include: { changedBy: { select: { name: true } } }
+  }
+} as const;
+
+/** The verdict in force: what the TA decided, else the automatic one. */
+function verdictInForce(v: {
+  verdict: ReviewVerdict;
+  decision: ReviewDecision | null;
+}): ReviewVerdict {
+  if (v.decision === ReviewDecision.OVERRIDDEN_PASS) return ReviewVerdict.PASS;
+  if (v.decision === ReviewDecision.OVERRIDDEN_VIOLATION) return ReviewVerdict.VIOLATION;
+  return v.verdict;
+}
 
 /** Contract B.6: computed, never stored. */
 export function requiresReview(v: ConstraintVerdict): boolean {
@@ -36,7 +59,15 @@ export function toVerdict(v: VerdictWithConstraint) {
     isSampled: v.isSampled,
     isReviewed: v.isReviewed,
     decision: v.decision,
-    reviewNote: v.reviewNote
+    reviewNote: v.reviewNote,
+    changes: v.changes.map((c) => ({
+      id: c.id,
+      from: c.oldVerdict,
+      to: c.newVerdict,
+      note: c.note,
+      createdAt: c.createdAt.toISOString(),
+      changedBy: c.changedBy?.name ?? null
+    }))
   };
 }
 
@@ -60,7 +91,7 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
         orderBy: { createdAt: 'desc' },
         include: {
           student: { select: { name: true } },
-          verdicts: { include: { constraint: true } }
+          verdicts: { include: verdictDetails }
         }
       }),
       prisma.constraintVerdict.count({ where: pendingReviewWhere(counted) }),
@@ -121,6 +152,7 @@ export async function reviewVerdict(
   const found = await prisma.constraintVerdict.findUnique({
     where: { id: verdictId },
     select: {
+      verdict: true,
       submission: { select: { code: true, lab: { select: { classId: true } } } }
     }
   });
@@ -131,6 +163,18 @@ export async function reviewVerdict(
   const access = await getClassAccess(user, found.submission.lab.classId);
   if (!access.isStaff) {
     throw new ApiError('FORBIDDEN', 'Only a TA of this class or an admin can review.');
+  }
+
+  // FAQ-09: an UNSURE is not a proposal, so there is nothing to confirm. The TA says which.
+  if (found.verdict === ReviewVerdict.UNSURE && input.decision === 'CONFIRMED') {
+    throw new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
+      errors: [
+        {
+          pointer: '/decision',
+          detail: 'An UNSURE verdict needs OVERRIDDEN_PASS or OVERRIDDEN_VIOLATION.'
+        }
+      ]
+    });
   }
 
   if (input.evidence && input.evidence.length > 0) {
@@ -149,28 +193,59 @@ export async function reviewVerdict(
     }
   }
 
-  // Compare-and-set (AGENTS.md): the write happens only while the lab is still DRAFT,
-  // in the same statement, so a review can never land after publish.
-  const { count } = await prisma.constraintVerdict.updateMany({
-    where: { id: verdictId, submission: { lab: { status: LabStatus.DRAFT } } },
-    data: {
-      isReviewed: true,
-      decision: input.decision,
-      reviewNote: input.note,
-      reviewedById: user.id,
-      reviewedAt: now,
-      ...(input.evidence !== undefined
-        ? { evidence: input.evidence as unknown as Prisma.InputJsonValue }
-        : {})
+  return prisma.$transaction(async (tx) => {
+    // Hold the row, so of two reviews at once the second replaces what the first decided.
+    const [before] = await tx.$queryRaw<
+      { verdict: ReviewVerdict; decision: ReviewDecision | null }[]
+    >`
+      SELECT verdict::text AS verdict, decision::text AS decision
+      FROM constraint_verdicts WHERE id = ${verdictId} FOR UPDATE`;
+    if (!before) {
+      throw new ApiError('VERDICT_NOT_FOUND', `Verdict ${verdictId} was not found.`);
     }
-  });
-  if (count === 0) {
-    throw new ApiError('LAB_PUBLISHED', 'The lab is published; its reviews are final.');
-  }
 
-  const updated = await prisma.constraintVerdict.findUniqueOrThrow({
-    where: { id: verdictId },
-    include: { constraint: true }
+    // Compare-and-set (AGENTS.md): the write happens only while the lab is still DRAFT,
+    // in the same statement, so a review can never land after publish.
+    const { count } = await tx.constraintVerdict.updateMany({
+      where: { id: verdictId, submission: { lab: { status: LabStatus.DRAFT } } },
+      data: {
+        isReviewed: true,
+        decision: input.decision,
+        reviewNote: input.note,
+        reviewedById: user.id,
+        reviewedAt: now,
+        ...(input.evidence !== undefined
+          ? { evidence: input.evidence as unknown as Prisma.InputJsonValue }
+          : {})
+      }
+    });
+    if (count === 0) {
+      throw new ApiError('LAB_PUBLISHED', 'The lab is published; its reviews are final.');
+    }
+
+    // FAQ-10: who changed it, when, from what, to what. Keeping a verdict changes nothing.
+    const oldVerdict = verdictInForce(before);
+    const newVerdict = verdictInForce({
+      verdict: before.verdict,
+      decision: input.decision
+    });
+    if (oldVerdict !== newVerdict) {
+      await tx.verdictChange.create({
+        data: {
+          verdictId,
+          oldVerdict,
+          newVerdict,
+          note: input.note,
+          changedById: user.id,
+          createdAt: now
+        }
+      });
+    }
+
+    const updated = await tx.constraintVerdict.findUniqueOrThrow({
+      where: { id: verdictId },
+      include: verdictDetails
+    });
+    return toVerdict(updated);
   });
-  return toVerdict(updated);
 }

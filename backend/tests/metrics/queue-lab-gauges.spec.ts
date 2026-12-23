@@ -68,7 +68,8 @@ describe('Queue and lab spend OTel gauges (PA#5, 7.3)', () => {
     const byName = new Map(collected.map((m) => [m.descriptor.name, m]));
 
     const depth = byName.get('leetkob.queue.depth');
-    expect(depth?.descriptor.unit).toBe('1');
+    // '1' would become leetkob_queue_depth_ratio in Prometheus, unknown to the dashboard.
+    expect(depth?.descriptor.unit).toBe('{submission}');
     expect(depth?.dataPointType).toBe(DataPointType.GAUGE);
     expect(depth?.dataPoints).toEqual([expect.objectContaining({ value: 3 })]);
 

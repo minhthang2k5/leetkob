@@ -5,7 +5,7 @@ import {
   parseJsonResponseText,
   SYSTEM_PROMPT
 } from './prompt';
-import { activeSpanIds, emitOtlpLog } from './otlp-log';
+import { activeSpanIds, emitOtlpLog, logContext } from './otlp-log';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -138,6 +138,7 @@ export class GeminiJudge implements SemanticJudge {
           msg: 'model.http_error',
           provider: 'gemini',
           status: res.status,
+          ...logContext(),
           ...(traceId ? { traceId } : {})
         };
         console.error(JSON.stringify(record));
@@ -161,6 +162,7 @@ export class GeminiJudge implements SemanticJudge {
         waitSec: Math.round(waitMs / 1000),
         attempt: attempt + 1,
         maxRetries: this.maxRetries,
+        ...logContext(),
         ...(traceId ? { traceId } : {})
       };
       console.error(JSON.stringify(record));

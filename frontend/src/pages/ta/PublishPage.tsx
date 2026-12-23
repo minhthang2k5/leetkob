@@ -218,7 +218,7 @@ function ConstraintTable({ rows }: { rows: PublishSummary['perConstraint'] }) {
                 <span className="code-chip">{c.code}</span>
               </td>
               <td>{c.text}</td>
-              <td className="num-col num">−{c.deduction ?? 0}</td>
+              <td className="num-col num">−{c.deduction}</td>
               <td className="num-col num">
                 <strong>{students}</strong>
               </td>

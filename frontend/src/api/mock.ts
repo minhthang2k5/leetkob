@@ -3,6 +3,7 @@
 // the review gate before publish — so the screens can be built before N2's API exists.
 // It is NOT the checker: the "verdicts" below are a crude imitation for demo data only.
 
+import { verdictInForce } from '../lib/format';
 import { ApiError } from './problem';
 import { APPEAL_TEXT_MAX, APPEAL_WINDOW_MS, FULL_MARKS } from './types';
 import { validReviewEvidence } from '../lib/review-evidence';
@@ -246,7 +247,7 @@ export function createMockApi(getToken: () => string | null): Api {
   const changes: StoredChange[] = [];
   const reviews = new Map<
     string,
-    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote'> & {
+    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote' | 'changes'> & {
       evidence?: EvidenceLine[];
     }
   >();
@@ -262,7 +263,7 @@ export function createMockApi(getToken: () => string | null): Api {
         id: uid(),
         code: c.code,
         text: c.text,
-        deduction: c.deduction ?? 0, // always set on a stored lab
+        deduction: c.deduction,
         kind: kindOf(c.text)
       })),
       status: 'DRAFT',
@@ -456,7 +457,7 @@ export function createMockApi(getToken: () => string | null): Api {
         constraintId: c.id,
         constraintCode: c.code,
         constraintText: c.text,
-        deduction: c.deduction ?? 0, // always set on a stored lab
+        deduction: c.deduction,
         verdict,
         source,
         evidence: stored?.evidence ?? evidence,
@@ -465,7 +466,8 @@ export function createMockApi(getToken: () => string | null): Api {
         isSampled,
         isReviewed: stored?.isReviewed ?? false,
         decision: stored?.decision ?? null,
-        reviewNote: stored?.reviewNote ?? null
+        reviewNote: stored?.reviewNote ?? null,
+        changes: stored?.changes ?? []
       };
     });
   }
@@ -563,9 +565,9 @@ export function createMockApi(getToken: () => string | null): Api {
         constraintId: c.id,
         code: c.code,
         text: c.text,
-        deduction: c.deduction ?? 0,
+        deduction: c.deduction,
         outcome,
-        deducted: outcome === 'VIOLATION' ? (c.deduction ?? 0) : 0,
+        deducted: outcome === 'VIOLATION' ? c.deduction : 0,
         evidence: violation ? v.evidence : [],
         note: violation ? v.reviewNote : null,
         reason: violation ? (v.reviewNote ?? v.reason) : null,
@@ -739,16 +741,8 @@ export function createMockApi(getToken: () => string | null): Api {
       const instance = `/v1/labs/${labId}`;
       const u = currentUser(instance);
       const lab = labFor(labId, u, instance);
-      // Same as the server (contract B.4): no hidden tests and no deductions for a student.
-      return delay(
-        u.role === 'STUDENT'
-          ? {
-              ...lab,
-              tests: [],
-              constraints: lab.constraints.map(({ deduction: _hidden, ...c }) => c)
-            }
-          : lab
-      );
+      // Same as the server (contract B.4): no hidden tests for a student.
+      return delay(u.role === 'STUDENT' ? { ...lab, tests: [] } : lab);
     },
 
     async submit(labId, code) {
@@ -841,7 +835,31 @@ export function createMockApi(getToken: () => string | null): Api {
       }
       const original = verdictsFor(s, lab).find((x) => x.id === verdictId);
       if (!original) fail(404, 'LAB_NOT_FOUND', 'No such verdict.', instance);
+      if (original.verdict === 'UNSURE' && decision === 'CONFIRMED') {
+        fail(
+          400,
+          'INVALID_REQUEST',
+          'An UNSURE verdict needs pass or violation.',
+          instance
+        );
+      }
+      const from = verdictInForce(original);
+      const to = verdictInForce({ verdict: original.verdict, decision });
       reviews.set(verdictId, {
+        changes:
+          from === to
+            ? original.changes
+            : [
+                ...original.changes,
+                {
+                  id: uid(),
+                  from,
+                  to,
+                  note: note?.trim() || null,
+                  createdAt: new Date().toISOString(),
+                  changedBy: u.name
+                }
+              ],
         isReviewed: true,
         decision,
         reviewNote: note?.trim() || null,

@@ -8,6 +8,7 @@ import { ErrorNote, Loading } from '../../components/Feedback';
 import { SubmissionState } from '../../components/Badges';
 import { countedId } from '../../lib/deadline';
 import { formatTime } from '../../lib/format';
+import { testOutcomes } from '../../lib/testOutcomes';
 
 const MAX_BYTES = 64 * 1024;
 
@@ -87,10 +88,20 @@ export function StudentSubmit({
               />
             </label>
             <p className="hint">
-              Bài nộp cuối cùng trước hạn là bài tính điểm, dù kết quả là gì. Bài Accepted
-              được kiểm tra các ràng buộc của lab; phần code gửi đi kiểm tra đã bỏ chú
-              thích và không kèm tên hay mã số sinh viên của bạn.
+              Bài nộp cuối cùng trước hạn là bài tính điểm, dù kết quả là gì.
             </p>
+            {/* What FAQ-06 asks students to be told before they submit. */}
+            <div className="note review-notice">
+              <strong>Bài của bạn được soát thế nào</strong>
+              <ul>
+                <li>Bài Accepted được soát ràng buộc bằng luật cứng và mô hình AI.</li>
+                <li>
+                  AI chỉ nhận đề, ràng buộc và code đã bỏ chú thích, tên và mã số sinh
+                  viên.
+                </li>
+                <li>AI không quyết điểm. Trợ giảng duyệt trước khi công bố.</li>
+              </ul>
+            </div>
             {size > MAX_BYTES && (
               <p className="note note-error">Bài nộp vượt quá 64 KB.</p>
             )}
@@ -137,10 +148,12 @@ export function StudentSubmit({
 }
 
 function SubmissionRow({ s, tag }: { s: Submission; tag: string | null }) {
+  const failed = testOutcomes(s).find((t) => t.state === 'FAILED');
   return (
     <li>
       <span className="num">{formatTime(s.createdAt)}</span>
       <SubmissionState s={s} />
+      {failed && <span className="sub-failed">dừng ở test {failed.number}</span>}
       {tag && <span className="counted-tag">{tag}</span>}
       <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
         Xem code

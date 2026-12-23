@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SemanticRequest } from '@leetkob/shared';
 import { GeminiJudge } from '../src/gemini-judge';
+import { OpenAiCompatJudge } from '../src/openai-compat-judge';
+import { withLogContext } from '../src/otlp-log';
 
 const CANARY_KEY = 'PA4_OFFLINE_KEY_CANARY_9f8a7b6c';
 const PROMPT_MARKER = 'PA4_PROMPT_MARKER_3d4e5f6a';
@@ -68,6 +70,39 @@ describe('GeminiJudge production logging hygiene (N1-04)', () => {
       expect(captured.some((line) => line.includes(PROMPT_MARKER))).toBe(false);
     }
   );
+
+  it('puts the submission id on every model line, and never in what is sent (7.4)', async () => {
+    const sent: string[] = [];
+    const fetchFn = async (_url: unknown, init?: RequestInit) => {
+      sent.push(String(init?.body));
+      return new Response('{}', { status: 429, headers: { 'Retry-After': '0' } });
+    };
+    const options = { apiKey: CANARY_KEY, maxRetries: 1, retryDelayMs: 1, fetchFn };
+    const judges = [new GeminiJudge(options), new OpenAiCompatJudge(options)];
+
+    // Two jobs at once: neither may borrow the other's id.
+    await Promise.all(
+      judges.map((judge, i) =>
+        withLogContext({ submissionId: `sub-${i}` }, () =>
+          judge.judge(SAMPLE_REQ, { timeoutMs: 5000 })
+        )
+      )
+    );
+
+    const lines = captured.map((line) => JSON.parse(line));
+    expect(lines).toHaveLength(4);
+    for (const [i, provider] of ['gemini', 'fitai'].entries())
+      expect(
+        lines
+          .filter((l) => l.provider === provider)
+          .map((l) => [l.msg, l.submissionId])
+          .sort()
+      ).toEqual([
+        ['model.http_error', `sub-${i}`],
+        ['model.rate_limit_retry', `sub-${i}`]
+      ]);
+    expect(sent.join()).not.toContain('sub-');
+  });
 
   it('HTTP 429 retry then 200 success never leaks key or prompt markers to logs', async () => {
     let calls = 0;

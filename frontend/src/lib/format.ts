@@ -59,15 +59,23 @@ export function formatTime(iso: string | null): string {
   return iso ? dateFmt.format(new Date(iso)) : '';
 }
 
+/** The verdict in force: what the TA decided, else the automatic one. */
+export function verdictInForce(v: {
+  verdict: VerdictValue;
+  decision: ReviewDecision | null;
+}): VerdictValue {
+  if (v.decision === 'OVERRIDDEN_PASS') return 'PASS';
+  if (v.decision === 'OVERRIDDEN_VIOLATION') return 'VIOLATION';
+  return v.verdict;
+}
+
 /** The deduction a verdict leads to after review. Only the TA's decision counts. */
 export function effectiveDeduction(v: {
   verdict: VerdictValue;
   decision: ReviewDecision | null;
   deduction: number;
 }): number {
-  if (v.decision === 'OVERRIDDEN_PASS') return 0;
-  if (v.decision === 'OVERRIDDEN_VIOLATION') return v.deduction;
-  return v.verdict === 'VIOLATION' ? v.deduction : 0;
+  return verdictInForce(v) === 'VIOLATION' ? v.deduction : 0;
 }
 
 const relFmt = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });

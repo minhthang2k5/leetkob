@@ -110,6 +110,18 @@ assert.ok(
   item.verdicts.some((v) => v.verdict === "UNSURE" && v.reason === "model off"),
 );
 const publishPath = `/v1/labs/${lab}/publish`;
+// Publish waits for the deadline (pa5-interfaces.md section 11); this lab has none.
+problem(
+  await request("POST", publishPath, ta),
+  409,
+  "LAB_OPEN",
+  "lab-open",
+  "Lab still takes submissions",
+  publishPath,
+);
+const closed = await request("POST", `/v1/labs/${lab}/close`, ta);
+assert.equal(closed.status, 200);
+assert.equal(closed.body.isOpen, false);
 problem(
   await request("POST", publishPath, ta),
   409,

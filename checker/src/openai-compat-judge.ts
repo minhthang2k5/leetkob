@@ -5,7 +5,7 @@ import {
   parseJsonResponseText,
   SYSTEM_PROMPT
 } from './prompt';
-import { activeSpanIds, emitOtlpLog } from './otlp-log';
+import { activeSpanIds, emitOtlpLog, logContext } from './otlp-log';
 
 export const DEFAULT_FITAI_BASE_URL = 'https://api-fit.hcmus.edu.vn/v1';
 export const DEFAULT_FITAI_MODEL = 'Qwen-27B';
@@ -159,6 +159,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
           msg: 'model.http_error',
           provider: this.providerName,
           status: res.status,
+          ...logContext(),
           ...(traceId ? { traceId } : {})
         };
         console.error(JSON.stringify(record));
@@ -182,6 +183,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
         waitSec: Math.round(waitMs / 1000),
         attempt: attempt + 1,
         maxRetries: this.maxRetries,
+        ...logContext(),
         ...(traceId ? { traceId } : {})
       };
       console.error(JSON.stringify(record));

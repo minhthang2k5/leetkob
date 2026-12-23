@@ -29,7 +29,7 @@ export function finalOutcome(
   if (v.decision === ReviewDecision.OVERRIDDEN_VIOLATION) return 'VIOLATION';
   const needsReview = v.verdict !== ReviewVerdict.PASS || v.isSampled;
   if (needsReview && !v.isReviewed) return 'PENDING_REVIEW';
-  // A confirmed UNSURE has no proof of a violation, so it deducts nothing.
+  // An UNSURE confirmed before FAQ-09 was enforced has no proof, so it deducts nothing.
   return v.verdict === ReviewVerdict.VIOLATION ? 'VIOLATION' : 'PASS';
 }
 

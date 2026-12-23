@@ -19,13 +19,25 @@ import type { ClaimedJob } from './store';
 const tracer = trace.getTracer('leetkob-worker');
 const meter = metrics.getMeter('leetkob-worker');
 
+// Seconds. The SDK's defaults (0, 5, 10, 25, ...) suit milliseconds: they put every judge time
+// in one bucket. 60 is a boundary because the SLO is read there (section 7.3).
+export const SUBMISSION_LATENCY_BUCKETS = [
+  1, 2.5, 5, 7.5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 450, 600,
+  900
+];
+export const JUDGE_DURATION_BUCKETS = [
+  0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10, 15, 20, 30, 60
+];
+
 const submissionLatency = meter.createHistogram('leetkob.submission.latency', {
   description: 'From submit to the final result of a submission',
-  unit: 's'
+  unit: 's',
+  advice: { explicitBucketBoundaries: SUBMISSION_LATENCY_BUCKETS }
 });
 const judgeDuration = meter.createHistogram('leetkob.judge.duration', {
   description: 'Compile and tests in the sandbox',
-  unit: 's'
+  unit: 's',
+  advice: { explicitBucketBoundaries: JUDGE_DURATION_BUCKETS }
 });
 const verdictCount = meter.createCounter('leetkob.verdicts', {
   description: 'Verdicts stored, by value and source'

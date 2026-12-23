@@ -197,12 +197,28 @@ function parseRetryAfterMs(headers) {
   return 2000;
 }
 
-async function submitWithRetry(fetchFn, sleepFn, config, labId, student, index) {
+/** The last request leaves this long before the window ends: "within 10 seconds" with timer drift. */
+const WINDOW_MARGIN_MS = 250;
+
+export function staggerMsFor(index, studentCount, windowSeconds) {
+  const spanMs = Math.max(0, windowSeconds * 1000 - WINDOW_MARGIN_MS);
+  return studentCount > 1 ? Math.floor((index / (studentCount - 1)) * spanMs) : 0;
+}
+
+/**
+ * Submissions created more than once. Each student sends one, so any further row of the same
+ * student is a duplicate, also when another student's submission failed and the total still
+ * adds up. Without names, a row nobody was told about is one.
+ */
+export function countDuplicates(rows, acknowledgedIds) {
+  const names = rows.map((r) => r.studentName).filter(Boolean);
+  if (rows.length > 0 && names.length === rows.length) return rows.length - new Set(names).size;
+  return rows.filter((r) => !acknowledgedIds.has(r.id)).length;
+}
+
+async function submitWithRetry(fetchFn, sleepFn, config, labId, student, index, sentAtMs) {
   const idempotencyKey = `load-${config.runId}-${String(index + 1).padStart(3, '0')}`;
-  const staggerMs =
-    config.studentCount > 1 && config.windowSeconds > 0
-      ? Math.floor((index / (config.studentCount - 1)) * config.windowSeconds * 1000)
-      : 0;
+  const staggerMs = staggerMsFor(index, config.studentCount, config.windowSeconds);
 
   if (staggerMs > 0) await sleepFn(staggerMs);
 
@@ -210,6 +226,7 @@ async function submitWithRetry(fetchFn, sleepFn, config, labId, student, index) 
   let http5xx = 0;
   let replayed = false;
   const startedAt = Date.now();
+  sentAtMs.push(startedAt);
 
   for (let attempt = 0; attempt <= config.maxRetries429; attempt += 1) {
     const res = await apiJson(fetchFn, `${config.baseUrl}/v1/labs/${labId}/submissions`, {
@@ -317,12 +334,17 @@ export async function runLoadTest(config, deps = {}) {
   const labId = await createLab(fetchFn, config.baseUrl, taToken, classId, config.runId);
 
   const burstStartMs = Date.now();
+  const sentAtMs = [];
   const submitResults = await Promise.all(
     students.map((student, idx) =>
-      submitWithRetry(fetchFn, sleepFn, config, labId, student, idx)
+      submitWithRetry(fetchFn, sleepFn, config, labId, student, idx, sentAtMs)
     )
   );
   const submitWindowSec = Number(((Date.now() - burstStartMs) / 1000).toFixed(3));
+  // First request sent to last request sent; submitWindowSec also waits for the last answer.
+  const sendWindowSec = Number(
+    ((Math.max(...sentAtMs) - Math.min(...sentAtMs)) / 1000).toFixed(3)
+  );
 
   const acceptedSubmissions = submitResults.filter((r) => r.ok);
   const { rows, poll5xx, timedOut } = await pollUntilSettled(
@@ -337,7 +359,9 @@ export async function runLoadTest(config, deps = {}) {
   const totalElapsedSec = Number(((Date.now() - burstStartMs) / 1000).toFixed(3));
 
   const uniqueSubmissionIds = new Set(rows.map((r) => r.id));
-  const duplicates = Math.max(0, rows.length - config.studentCount);
+  const acknowledgedIds = new Set(acceptedSubmissions.map((r) => r.submissionId));
+  const duplicates = countDuplicates(rows, acknowledgedIds);
+  const lost = [...acknowledgedIds].filter((id) => !uniqueSubmissionIds.has(id)).length;
   const judged = rows.filter((r) => r.status === 'JUDGED').length;
   const accepted = rows.filter((r) => r.result === 'ACCEPTED').length;
   const failed = rows.filter((r) => r.status === 'FAILED').length;
@@ -410,6 +434,7 @@ export async function runLoadTest(config, deps = {}) {
     uniqueSubmissionIds.size === config.studentCount &&
     judged === config.studentCount &&
     duplicates === 0 &&
+    lost === 0 &&
     http5xx === 0 &&
     totalElapsedSec <= config.maxWaitSeconds;
 
@@ -422,6 +447,7 @@ export async function runLoadTest(config, deps = {}) {
     failedSubmitByStatus,
     uniqueSubmissions: uniqueSubmissionIds.size,
     duplicates,
+    lost,
     judged,
     accepted,
     byResult,
@@ -430,6 +456,7 @@ export async function runLoadTest(config, deps = {}) {
     http429Retries,
     http5xx,
     replayedResponses,
+    sendWindowSec,
     submitWindowSec,
     queueDrainSec: totalElapsedSec,
     totalElapsedSec,

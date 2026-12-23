@@ -864,3 +864,81 @@ Changed: khi chạy thử, tiêu đề từng khoản có khoảng trống thừ
 Rejected: ba tab Chờ xử lý / Chấp nhận / Bác, vì tách các khoản của cùng một bài ra nhiều nơi; bắt review xong mới cho đóng nhận bài sớm, vì bài nộp lại sẽ làm TA review mãi không hết.
 
 Verified: frontend 62/62, `lint`, build đạt. Trên trình duyệt với backend local: bài 58 dòng cuộn riêng trong khung, bấm mã ràng buộc thì nhảy tới dòng; bác một khoản và chấp nhận một khoản, điểm 3 → 7.
+
+## 2026-12-23 — N0: Sinh viên thấy mức trừ và cách bài được soát (FAQ-06)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: rà lại các chỗ còn lệch FAQ mà người chấm gặp trong 6 bước walkthrough, rồi làm FAQ-06.
+
+Kept: `GET /v1/labs/{labId}` trả `deduction` của từng ràng buộc cho cả sinh viên; trang nộp bài ghi rõ bài được soát bằng luật cứng và mô hình, mô hình nhận những gì, và trợ giảng là người quyết định. Test ẩn vẫn không gửi cho sinh viên.
+
+Changed: trợ lý từng ghi trong `PA5.md` rằng không chỗ lệch FAQ nào nằm trên đường đi của walkthrough. Rà lại thì FAQ-06 hiện ngay ở bước 2, nên câu đó sai và đã sửa.
+
+Rejected: làm luôn FAQ-07, FAQ-09 trước hạn nộp, vì đụng luồng review và phải kiểm lại nhiều hơn phần lợi.
+
+Verified: backend 177/177 (LB-13 đổi theo contract mới), frontend 62/62, `lint`, `typecheck`, `format:check`, build đạt; xem trang lab bằng tài khoản sinh viên ở local.
+
+## 2026-12-23 — N0: Mục "chưa chắc" phải được quyết định rõ (FAQ-09)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm FAQ-09, việc mà mục FAQ-06 ở trên còn để lại; chụp ảnh giao diện để tự kiểm.
+
+Kept: `CONFIRMED` trên một verdict `UNSURE` bị từ chối `400` tại `/decision`; trang review chỉ còn hai nút Đạt và Vi phạm, không nút nào được chọn sẵn, Vi phạm bị khoá cho tới khi chỉ ra dòng code. Verdict cũ đã xác nhận trước đó vẫn được hiểu là không trừ điểm.
+
+Changed: rà các script gọi API thì thấy `deploy/smoke.mjs` sẽ hỏng từ lúc có hạn nộp, vì nó công bố khi lab còn mở. Trợ lý đã bỏ sót lúc làm hạn nộp; nay script kiểm `409 LAB_OPEN` rồi đóng lab trước khi công bố. Khi chụp ảnh thấy số đếm ở menu không giảm sau khi review; đã sửa.
+
+Rejected: chỉ ẩn nút trên giao diện mà không chặn ở server.
+
+Verified: backend 178/178, worker 79/79, frontend 63/63, `lint`, `typecheck`, `format:check`, build đạt; thử trên trình duyệt với backend local. Chưa chạy `deploy/smoke.mjs` trên VM.
+
+## 2026-12-23 — N0: Đổi kết quả ngoài hàng chờ và lịch sử đổi (FAQ-10)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: vẽ giao diện FAQ-10 trước, rồi code, giữ code bên cạnh các mục như trang hiện tại; chụp ảnh từng bước.
+
+Kept: mục đạt ngoài mẫu 10% có nút Đổi kết quả, không bắt buộc và không chặn công bố; bảng `verdict_changes` chỉ thêm dòng, ghi verdict cũ, verdict mới, ai, lúc nào, ghi chú. Hai trợ giảng đổi cùng lúc thì khoá dòng để verdict cũ luôn là verdict vừa bị thay.
+
+Changed: xem ảnh chụp thấy nhãn C2 ở danh sách bên trái vẫn xanh sau khi đổi thành vi phạm; đã cho theo kết quả đang có hiệu lực.
+
+Rejected: bố cục code ở trên, các mục ở dưới mà trợ lý vẽ; ghi cả những lần review giữ nguyên vào lịch sử, vì không có gì đổi.
+
+Verified: backend 180/180, worker 79/79, frontend 64/64, `lint`, `typecheck`, `format:check`, build đạt; migration khớp schema. Trên trình duyệt với backend local: đổi qua lại ba lần, công bố thì khoá, sinh viên chỉ thấy quyết định cuối và API của sinh viên không có lịch sử.
+
+## 2026-12-23 — N0: Nộp không giới hạn số lần và kết quả từng test (FAQ-02)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm nốt FAQ-02: bỏ giới hạn 5 lần trong 10 phút, cho sinh viên thấy kết quả từng test.
+
+Kept: hai lần nộp của một sinh viên trong một lab cách nhau ít nhất 10 giây, sớm hơn thì `429` kèm số giây phải đợi. Trang bài nộp liệt kê từng test, suy ra từ `testsPassed`, `testsTotal` và `result`, vì sandbox chạy lần lượt và dừng ở test đầu tiên không đạt.
+
+Changed: đề xuất đầu của trợ lý là 3 giây; đối chiếu với tốc độ chấm trong load test lượt 3 (80 bài trong 104 giây) thì một người nộp liên tục chiếm gần nửa công suất, nên đổi thành 10 giây. Trợ lý cũng từng nói hiện từng test thì bắt buộc sửa sandbox; đọc lại code thì chỉ kết quả của các test sau chỗ sai mới cần. Khi chụp ảnh thấy ô nhập code không dùng phông chữ code; đã sửa.
+
+Rejected: cho sandbox chạy hết mọi test, vì script deploy yêu cầu triển khai sandbox riêng và phải đo tải lại.
+
+Verified: backend 181/181, worker 79/79, frontend 67/67, load script 3/3, `lint`, `typecheck`, `format:check`, build đạt. Trên trình duyệt với backend local: nộp lần thứ 7 và 8 vẫn được, nộp lại ngay thì báo số giây phải đợi.
+
+## 2026-12-23 — N0: Sửa số đo sai trên dashboard và trong load script
+
+Tool: Claude Code (Anthropic Claude); lỗi do một agent khác soát bài nêu ra, rồi được kiểm lại từng điểm.
+Asked for: kiểm xem các điểm trừ của agent kia có đúng không, rồi sửa.
+
+Kept: khoảng đo (bucket) riêng cho ba histogram tính bằng giây; đơn vị `{submission}` cho độ sâu hàng đợi; `submissionId` trên mọi dòng log của checker qua ngữ cảnh log; load script đếm bài trùng theo từng sinh viên, báo bài mất, và gửi xong trong 9,75 giây.
+
+Changed: số liệu của ba lượt tải bị đọc sai mà cả nhóm lẫn trợ lý không nhận ra: thời gian chấm p95 luôn là 4,75 giây vì khoảng đầu tiên là 0–5 giây, và độ sâu hàng đợi không hiện trong ảnh. Trợ lý đã đề nghị tự chấm trọn điểm tiêu chí 3 và 4 mà không soi các ảnh này. `RESULT.md` và post-mortem nay ghi rõ số nào không dùng được.
+
+Rejected: điểm trừ "email cảnh báo không có ảnh", vì ảnh đã có từ PR #52; sửa lại số cũ trong ảnh hoặc bảng, vì dữ liệu đã gom vào khoảng thô không khôi phục được; đưa mã bài nộp vào tham số của checker, vì checker không được nhận danh tính.
+
+Verified: backend 181/181, checker 100/100, worker 82/82, load script 5/5, `lint`, `typecheck`, `format:check`. Test mới dựng 80 lần chấm khoảng 2 giây và p95 ra dưới 2,6 giây. Chưa kiểm trên Grafana: cần deploy, import lại dashboard và chạy lại load test.
+
+## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: viết `PA5.md` và `SELF_ASSESSMENT_REPORT.md` cho PA#5, thêm `pa5` vào danh sách tag chạy CI.
+
+Kept: số liệu lấy từ `load/RESULT.md`, log CI, contract và code. Phần lệch FAQ được liệt kê đủ kèm quyết định của nhóm.
+
+Changed: bản nháp của trợ lý ghi 26 test khiếu nại, đếm lại trong file là 27. Trạng thái `eval` từng PR lấy từ log CI, không theo câu "8/8 required checks" ở các mục trước: `eval` đỏ ở #41, #43, #45, #46.
+
+Rejected: chấm trọn điểm ngay từ bản nháp. Bản đầu tự chấm 95 và ghi lý do từng chỗ trừ; chỉ nâng lên sau khi các chỗ đó được làm xong (hạn nộp và bài cuối cùng theo FAQ, load test lượt 3 không lỗi, alert lỗi model). Điểm cuối do cả nhóm duyệt.
+
+Verified: mọi link tương đối trong hai file trỏ tới file có thật; `format:check` đạt. Chưa tự kiểm chứng: đăng nhập Grafana bằng tài khoản chỉ đọc, và walkthrough trên bản deploy.

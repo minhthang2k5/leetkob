@@ -220,7 +220,7 @@ describe('Results contract (B.7)', () => {
     ]);
     // The model's own verdict, source and reason never reach the student.
     expect(JSON.stringify(res.body)).not.toMatch(
-      /UNSURE|GUARDRAIL|HARD_RULE|timeout"|std::sort called/
+      /UNSURE|GUARDRAIL|HARD_RULE|timeout"|std::sort called|"changes"/
     );
   });
 
@@ -360,7 +360,7 @@ describe('Lab card data (B.4 stats / mine)', () => {
     expect(before).not.toHaveProperty('stats');
 
     await review(s.v.C1, 'CONFIRMED');
-    await review(s.v.C2, 'CONFIRMED');
+    await review(s.v.C2, 'OVERRIDDEN_PASS');
     await publish(s.labId);
 
     expect((await card(TEST_TOKENS.STUDENT)).mine.score).toBe(7);
