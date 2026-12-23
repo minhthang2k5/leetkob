@@ -391,7 +391,13 @@ Verdict = {
   "isSampled": false,
   "isReviewed": false,
   "decision": null | "CONFIRMED" | "OVERRIDDEN_PASS" | "OVERRIDDEN_VIOLATION",
-  "reviewNote": null
+  "reviewNote": null,
+  "changes": [VerdictChange]   // oldest first (added 2026-12-23)
+}
+
+VerdictChange = {
+  "id", "from": "PASS", "to": "VIOLATION",   // the verdict in force before and after
+  "note": null | "TA's review note", "createdAt", "changedBy": null | "TA A"
 }
 
 // POST /v1/verdicts/{verdictId}/review
@@ -416,6 +422,11 @@ Verdict = {
   [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-09) says. `CONFIRMED` on it is
   `400 invalid-request` with the pointer `/decision`, after the `404` and `403` checks (changed 2026-12-23; it was
   accepted and deducted nothing).
+- A TA may review **any** verdict of the lab, also one with `requiresReview: false`, as
+  [FAQ-10](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-10) says; that never blocks publish.
+- `changes` records every time the verdict in force changed: the automatic one, then whatever the TA last decided. A
+  review that keeps it adds nothing. Rows are only added. Two reviews at once are serialised, so `from` is always the
+  verdict being replaced. Never sent to a student.
 - A review may be changed again until the lab is published; after that `409 LAB_PUBLISHED`.
 - The PA#2 table `submission_reviews` is replaced by these verdicts: publish now counts pending verdicts of the lab's
   submissions. Behaviour of `publish.md` is unchanged.

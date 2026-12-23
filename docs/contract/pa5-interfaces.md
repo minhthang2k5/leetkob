@@ -214,7 +214,7 @@ class name, as today). A test checks this for the model spans.
 
 ## 8. Database
 
-Migrations `20261217000000_pa5_foundation` and `20261223000000_lab_deadline` only add tables, types, nullable columns
+Migrations `20261217000000_pa5_foundation`, `20261223000000_lab_deadline` and `20261223100000_verdict_changes` only add tables, types, nullable columns
 and indexes. The release before them
 keeps working on the migrated database, so the application can be rolled back without touching data.
 
@@ -224,6 +224,7 @@ keeps working on the migrated database, so the application can be rolled back wi
 | `mark_changes`                | Append-only record of marks after publish. `seq` gives their order.                                                  |
 | `spend_reservations`          | Section 6. One per (submission, attempt); open while `settledAt` is null.                                            |
 | `labs.dueAt`, `labs.closedAt` | Section 11.                                                                                                          |
+| `verdict_changes`             | Append-only record of verdicts a TA changed (`pa3-interfaces.md` B.6, FAQ-10). `seq` gives their order.              |
 | `submissions.traceparent`     | Section 7.2.                                                                                                         |
 | `submissions.idempotencyKey`  | Section 5. Unique with (student, lab); rows without a key do not conflict.                                           |
 
