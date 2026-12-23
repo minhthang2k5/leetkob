@@ -35,12 +35,13 @@ docker run --rm \
 
 ### Known errors in the measurements of Runs 1–3
 
-Found on 2026-12-23 when we checked the screenshots against the code. The marks of the runs come from the script's own output and do not change.
+Found on 2026-12-23 when we checked the screenshots against the code. Whether a run passed comes from the script's own output and does not change.
 
 | What | Why | Since fixed |
 | --- | --- | --- |
 | Panel 3 shows the age of the oldest job but **no queue depth** | The gauge had the unit `1`, which Prometheus most likely stored as `leetkob_queue_depth_ratio`; the panel asked for `leetkob_queue_depth` | Unit `{submission}`, and the panel reads both names |
 | Panel 4 shows a **sandbox judge p95 of 4.75 s in every run** | The histogram kept the SDK's default buckets, the first being 0–5 s. Every value fell into it, and 95% of 5 s is 4.75 s. It is not a measurement | Buckets from 0.25 s, with a test |
+| Panel 5 shows a **model p95 of about 5 s** in Run 3 (`4.88–5.21 s`) | Same cause, for the model's histogram. In Run 4, with finer buckets, it is `715 ms` over all 80 calls | Buckets below 1 s |
 | Panel 4 shows a submission p95 of 7.75 min in Run 1; the script measured 348.4 s (5.8 min) | Same cause: one bucket from 250 s to 500 s. **Use the script's number** | Finer buckets, one boundary at the SLO's 60 s |
 | The last request left about 10.0 s after the first, not clearly within 10 s | The script spread 80 requests over the full 10 s | The last one now leaves at 9.75 s; the report has `sendWindowSec` |
 | `duplicates` was rows minus 80, so one failed and one double submission gave 0 | It compared totals | Counted per student. In these runs `submittedOk` and `uniqueSubmissions` are both 80, so there was no duplicate |
@@ -368,5 +369,6 @@ Raising `WORKER_CONCURRENCY` shifted the next bottleneck upstream to **Gemini AP
 
 ### Difference Between Run 3 and Run 4 & Final Capacity Summary
 
-- **Why Run 4 was ~12 s slower than Run 3 (`116.15 s` vs `104.05 s`, E2E `p50` `64.0 s` vs `51.5 s`, `p95` `100.5 s` vs `87.9 s`):** Two factors explain the ~11% difference: (1) upstream `Qwen-27B` peak latency rose slightly during late-afternoon school traffic (Panel 5 `Model latency p95` peaked at `9.12 s` early in the burst vs `5.21 s` in Run 3), and (2) `e9c32e9` started executing on slightly higher CPU contention (`load avg 2.34` vs `2.07`) right after container recreation. Both runs drained cleanly in under **2 minutes** (well below the 15-minute grading limit).
+- **Run 4 was about 12 s slower than Run 3** (drain `116.15 s` vs `104.05 s`, E2E `p50` `64.0 s` vs `51.5 s`, `p95` `100.5 s` vs `87.9 s`). **We cannot say for certain why.** What Run 4 shows is a slow start: in the first minute only about 7 model calls had finished, with a p95 of `9.12 s`; over all 80 calls the p95 was `715 ms`. The containers had been recreated shortly before, and the host load was a little higher (`2.34` vs `2.07`). We cannot compare model or judge time with Run 3, because its values came from the coarse buckets (section 1): its model p95 of `4.88–5.21 s` is not a measurement. Both runs drained in under **2 minutes**, far below the 15-minute limit.
+- **Panel 4 and the script differ a little in Run 4** (submission p95 `1.92 min` = `115 s` against `100.5 s`): Prometheus estimates a percentile inside a bucket, here `90–120 s`. **The script's number is the exact one.**
 - **Observability fixes verified live in Run 4:** Panel 3 now displays **`Queue Depth (QUEUED)`** peaking at **`71`** alongside `Oldest QUEUED Age` (`1.17 mins`), Panel 4 displays real **`Sandbox judge duration p95`** (`5.83 s`, max `11.3 s` — no longer the `4.75 s` default-bucket artifact), and the hardened load script verified `sendWindowSec = 9.752 s` (`< 10 s`), `lost = 0`, `duplicates = 0`, `networkErrors = 0`, **`80/80` `Qwen-27B` `OK`, `0` `UNSURE`**, and total lab cost **`$0.022435`** (`0.75%` of the `$3.00` lab cap) with all sandbox security minimums active.
