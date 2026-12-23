@@ -130,6 +130,9 @@ describe('mock API keeps the server rules the UI relies on', () => {
     const { lab } = await firstLabOf('ta.a');
     const queue = await api.getReviewQueue(lab.id);
     expect(queue.pendingCount).toBeGreaterThan(0);
+    // The deadline comes first (pa5-interfaces.md section 11): close the lab, then review.
+    await expect(api.publish(lab.id)).rejects.toMatchObject({ code: 'LAB_OPEN' });
+    expect(await api.closeLab(lab.id)).toMatchObject({ isOpen: false });
     await expect(api.publish(lab.id)).rejects.toMatchObject({
       status: 409,
       code: 'REVIEWS_PENDING'
@@ -143,6 +146,24 @@ describe('mock API keeps the server rules the UI relies on', () => {
     expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(0);
     const receipt = await api.publish(lab.id);
     expect(receipt.status).toBe('PUBLISHED');
+  });
+
+  it('counts the last judged submission, and refuses one after the lab is closed', async () => {
+    const { lab } = await firstLabOf('sv.binh');
+    await api.submit(lab.id, 'while (1) {} int main() {}'); // TIME_LIMIT after an Accepted one
+    vi.advanceTimersByTime(4000);
+    await as('ta.a');
+    const row = (await api.getResults(lab.id)).items.find((i) =>
+      /Bình/.test(i.studentName)
+    )!;
+    expect(row).toMatchObject({ status: 'NO_ACCEPTED_SUBMISSION', score: 0 });
+    expect(row.submissionId).not.toBeNull();
+
+    await api.closeLab(lab.id);
+    await as('sv.binh');
+    await expect(api.submit(lab.id, 'int main() {}')).rejects.toMatchObject({
+      code: 'LAB_CLOSED'
+    });
   });
 
   it('gives staff card stats whose pending count matches the review queue', async () => {
@@ -169,6 +190,7 @@ describe('mock API keeps the server rules the UI relies on', () => {
       .filter((x) => x.requiresReview)) {
       await api.review(v.id, 'CONFIRMED');
     }
+    await api.closeLab(lab.id);
     await api.publish(lab.id);
 
     await as('sv.an');
@@ -230,6 +252,7 @@ describe(
         .filter((x) => x.requiresReview)) {
         await api.review(v.id, 'CONFIRMED');
       }
+      await api.closeLab(lab.id);
       await api.publish(lab.id);
       return lab;
     }

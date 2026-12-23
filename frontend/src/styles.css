@@ -569,6 +569,11 @@ pre {
   color: var(--primary-ink);
 }
 
+.badge-closed {
+  background: var(--line);
+  color: var(--ink-2);
+}
+
 .badge-published {
   background: var(--published-soft);
   color: var(--published);
@@ -786,6 +791,22 @@ pre {
 .row-meta {
   color: var(--muted);
   font-size: var(--t-sm);
+}
+
+.review-open {
+  display: grid;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.review-open h2 {
+  font-size: var(--t-lg);
+}
+
+.row-open {
+  color: var(--review);
+  font-size: var(--t-sm);
+  font-weight: 700;
 }
 
 .row-ready {
@@ -1137,6 +1158,7 @@ fieldset.panel {
   gap: 6px;
 }
 
+.field > label:first-child,
 .field > span {
   font-weight: 700;
   font-size: var(--t-sm);
@@ -1660,6 +1682,18 @@ kbd {
   overflow-x: auto;
 }
 
+/* A long line of code wraps inside the card instead of pushing it off the page. */
+.verdicts,
+.verdict-card,
+.evidence {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.evidence-line code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .evidence-line:hover {
   border-color: var(--primary);
 }
@@ -1772,6 +1806,68 @@ kbd {
 
 .publish-blocked {
   font-weight: 700;
+}
+
+.close-body {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.due-line {
+  margin-bottom: 18px;
+}
+
+.due-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+}
+
+.due-fields .field {
+  width: 170px;
+}
+
+.date-field {
+  position: relative;
+}
+
+.date-field input[type='text'] {
+  padding-right: 44px;
+}
+
+.date-field button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* Only its calendar is used; it sits under the button so the calendar opens there. */
+.date-field .date-picker {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.due-fields p {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .publish-actions {
@@ -2441,17 +2537,48 @@ kbd {
 
 .appeal-card {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
 
-.appeal-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+/* The appeals stay near the code: long submissions scroll in their own box. */
+.appeal-sheet .listing-paper {
+  max-height: 50vh;
+}
+
+.appeal-count {
+  font-size: var(--t-md);
+}
+
+.appeal-gained {
+  color: var(--published);
+  font-weight: 700;
+}
+
+.appeal-meta-label {
+  color: var(--muted);
+}
+
+.appeal-show {
+  cursor: pointer;
+  color: var(--primary-ink);
+}
+
+.appeal-show:hover {
+  border-color: var(--primary);
+}
+
+.queue-done {
+  font-size: var(--t-xs);
+  color: var(--published);
+  font-weight: 700;
+  text-align: right;
 }
 
 .appeal-card-title {
+  margin: 0;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -2463,15 +2590,6 @@ kbd {
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--t-base);
-}
-
-.appeal-quote {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface-sunk);
-  color: var(--ink-2);
 }
 
 .appeal-decide {

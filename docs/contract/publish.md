@@ -6,7 +6,8 @@ This file is the specification. Tests check an implementation against it.
 If the code and this file disagree, the code is wrong. If this file is wrong,
 change it in a separate commit that says why — never quietly.
 
-PA#5 adds one refusal, `409 submissions-pending`: see [`pa5-interfaces.md`](pa5-interfaces.md) section 4.
+PA#5 adds two refusals: `409 submissions-pending`, see [`pa5-interfaces.md`](pa5-interfaces.md) section 4, and
+`409 lab-open` before the deadline, see section 11 there.
 
 ---
 

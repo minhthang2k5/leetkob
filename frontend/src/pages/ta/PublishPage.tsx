@@ -2,8 +2,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, FULL_MARKS } from '../../api';
 import type { Constraint, StudentResult } from '../../api';
+import { CloseLab } from '../../components/CloseLab';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { Empty, Icon, PageHead } from '../../components/ui';
+import { formatDue, pollWhileOpen, timeLeft } from '../../lib/deadline';
 import { formatTime } from '../../lib/format';
 import { publishSummary } from '../../lib/publishSummary';
 import type { PublishSummary } from '../../lib/publishSummary';
@@ -16,7 +18,11 @@ import { useAllLabs } from '../../lib/useAllLabs';
 export function PublishPage() {
   const { labId = '' } = useParams();
   const queryClient = useQueryClient();
-  const lab = useQuery({ queryKey: ['lab', labId], queryFn: () => api.getLab(labId) });
+  const lab = useQuery({
+    queryKey: ['lab', labId],
+    queryFn: () => api.getLab(labId),
+    refetchInterval: (q) => pollWhileOpen(q.state.data)
+  });
   // Polled: a late submission can add a review, or a mark, while the TA is reading.
   const results = useQuery({
     queryKey: ['results', labId],
@@ -82,6 +88,7 @@ export function PublishPage() {
   const summary = publishSummary(items, lab.data.constraints);
   const pending = queue.data.pendingCount;
   const stats = listed?.stats;
+  const { isOpen, dueAt } = lab.data;
 
   return (
     <div className="publish-page">
@@ -98,7 +105,9 @@ export function PublishPage() {
         />
         <Stat
           value={summary.average === null ? '–' : summary.average.toFixed(1)}
-          label={`điểm trung bình, thang ${FULL_MARKS}`}
+          label={
+            isOpen ? 'điểm trung bình tạm tính' : `điểm trung bình, thang ${FULL_MARKS}`
+          }
         />
         <Stat value={String(summary.deducted)} label="sinh viên bị trừ điểm" />
         <Stat
@@ -120,17 +129,34 @@ export function PublishPage() {
       </section>
 
       <section className="publish-section publish-end">
-        <h2>Khi bạn công bố</h2>
-        <ul>
-          <li>Sinh viên thấy điểm và lý do trừ điểm ngay, và có 7 ngày để khiếu nại.</li>
-          <li>
-            Lab ngừng nhận bài. Sinh viên chưa có bài Accepted nhận 0 điểm và không nộp
-            được nữa.
-          </li>
-          <li>
-            Không thu hồi được. Sau đó chỉ đổi điểm qua khiếu nại hoặc sửa điểm có lý do.
-          </li>
-        </ul>
+        {isOpen ? (
+          <>
+            <h2>Lab còn nhận bài</h2>
+            <p>
+              <strong className="publish-warn">
+                {dueAt
+                  ? `Hạn nộp ${formatDue(dueAt)}, còn ${timeLeft(dueAt)}.`
+                  : 'Lab chưa đặt hạn nộp.'}
+              </strong>{' '}
+              Bạn công bố được sau khi {dueAt ? 'hết hạn' : 'đóng nhận bài'}. Điểm ở trên
+              là tạm tính vì sinh viên còn nộp lại được.
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>Khi bạn công bố</h2>
+            <ul>
+              <li>
+                Sinh viên thấy điểm và lý do trừ điểm ngay, và có 7 ngày để khiếu nại.
+              </li>
+              <li>Sinh viên không nộp, hoặc có bài cuối không Accepted, nhận 0 điểm.</li>
+              <li>
+                Không thu hồi được. Sau đó chỉ đổi điểm qua khiếu nại hoặc sửa điểm có lý
+                do.
+              </li>
+            </ul>
+          </>
+        )}
         {pending > 0 && (
           <p className="publish-blocked">
             Còn {pending} verdict cần review nên chưa công bố được.
@@ -140,16 +166,19 @@ export function PublishPage() {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={pending > 0 || publish.isPending}
+            disabled={isOpen || pending > 0 || publish.isPending}
             onClick={() => publish.mutate()}
           >
             {publish.isPending
               ? 'Đang công bố…'
               : `Công bố điểm cho ${items.length} sinh viên`}
           </button>
-          <Link className="btn btn-secondary" to={`/labs/${labId}/review`}>
-            Quay lại review
-          </Link>
+          {isOpen && (
+            <CloseLab
+              lab={lab.data}
+              notSubmitted={stats && stats.students - stats.studentsSubmitted}
+            />
+          )}
         </div>
         <ErrorNote error={publish.error} title="Chưa công bố được" />
       </section>
@@ -236,7 +265,10 @@ function MarksPreview({
                 {r.submittedAt ? (
                   formatTime(r.submittedAt)
                 ) : (
-                  <span className="publish-warn">Chưa có bài Accepted</span>
+                  <span className="publish-warn">Chưa nộp bài</span>
+                )}
+                {r.submittedAt && r.status !== 'SCORED' && (
+                  <span className="publish-warn">, không Accepted</span>
                 )}
               </td>
               {constraints.map((c) => {

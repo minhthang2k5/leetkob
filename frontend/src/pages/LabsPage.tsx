@@ -4,7 +4,8 @@ import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Empty, Icon, PageHead, Progress, StateBadge } from '../components/ui';
 import type { LabState } from '../lib/labState';
-import { labState, pendingReviews, stateLabel } from '../lib/labState';
+import { dueReviews, labState, stateLabel } from '../lib/labState';
+import { formatDue } from '../lib/deadline';
 import { relativeTime } from '../lib/format';
 import type { LabWithClass } from '../lib/useAllLabs';
 import { useAllLabs } from '../lib/useAllLabs';
@@ -23,8 +24,8 @@ export function LabsPage() {
   const [classId, setClassId] = useState<string>(routeClass ?? 'ALL');
 
   const filters: Filter[] = staff
-    ? ['ALL', 'REVIEW', 'OPEN', 'PUBLISHED']
-    : ['ALL', 'OPEN', 'PUBLISHED'];
+    ? ['ALL', 'REVIEW', 'OPEN', 'CLOSED', 'PUBLISHED']
+    : ['ALL', 'OPEN', 'CLOSED', 'PUBLISHED'];
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('vi');
@@ -158,7 +159,7 @@ function CardTop({ lab, state }: { lab: LabWithClass; state: LabState }) {
 function StaffCard({ lab }: { lab: LabWithClass }) {
   const state = labState(lab);
   const s = lab.stats;
-  const pending = pendingReviews(lab);
+  const pending = dueReviews(lab);
 
   return (
     <article className="lab-card" aria-labelledby={`lab-${lab.id}`}>
@@ -173,7 +174,11 @@ function StaffCard({ lab }: { lab: LabWithClass }) {
           <span>
             {state === 'PUBLISHED'
               ? `Công bố ${relativeTime(lab.publishedAt)}`
-              : `Tạo ${relativeTime(lab.createdAt)}`}
+              : lab.closedAt
+                ? `Đóng nhận bài ${relativeTime(lab.closedAt)}`
+                : lab.dueAt
+                  ? `Hạn ${formatDue(lab.dueAt)}`
+                  : `Tạo ${relativeTime(lab.createdAt)}`}
           </span>
         </p>
       )}
@@ -205,6 +210,11 @@ function StaffCard({ lab }: { lab: LabWithClass }) {
             Xem bài nộp<span className="sr-only">: {lab.title}</span>
           </Link>
         )}
+        {state === 'CLOSED' && (
+          <Link className="btn btn-secondary" to={`/labs/${lab.id}/publish`}>
+            Xem và công bố<span className="sr-only">: {lab.title}</span>
+          </Link>
+        )}
         {state === 'PUBLISHED' && (
           <Link className="btn btn-secondary" to={`/labs/${lab.id}/results`}>
             Xem bảng điểm<span className="sr-only">: {lab.title}</span>
@@ -230,6 +240,7 @@ function StudentCard({ lab }: { lab: LabWithClass }) {
         <p className="card-meta">
           <span>{m.constraints} ràng buộc</span>
           <span>{m.submissions === 0 ? 'Chưa nộp' : `Đã nộp ${m.submissions} lần`}</span>
+          {state === 'OPEN' && lab.dueAt && <span>Hạn {formatDue(lab.dueAt)}</span>}
         </p>
       )}
       {state === 'PUBLISHED' && m && (
@@ -241,7 +252,7 @@ function StudentCard({ lab }: { lab: LabWithClass }) {
       <div className="card-actions">
         {/* Same page as the title link: the lab, with the score panel once published. */}
         <Link className="btn btn-secondary" to={`/labs/${lab.id}`}>
-          {state === 'PUBLISHED' ? 'Xem chi tiết' : 'Mở lab và nộp bài'}
+          {state === 'OPEN' ? 'Mở lab và nộp bài' : 'Xem chi tiết'}
           <span className="sr-only">: {lab.title}</span>
         </Link>
       </div>

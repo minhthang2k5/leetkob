@@ -217,7 +217,6 @@ export class SubmissionStore {
           data: automatic
         });
       }
-      await refreshPassSample(tx, labId, seed);
       for (const call of checks.calls) {
         // Provider ids identify a response already recorded, not an instruction to call again.
         const recorded = call.requestId
@@ -252,6 +251,8 @@ export class SubmissionStore {
           lastError: null
         }
       });
+      // After the status: this submission may now be its student's counted one.
+      await refreshPassSample(tx, labId, seed);
       return true;
     });
   }
@@ -272,8 +273,9 @@ export class SubmissionStore {
 }
 
 /**
- * Redraw the PASS audit sample of a lab (src/sampling.ts): ceil(10%) of its PASS verdicts,
- * ranked by the server seed. Runs inside the transaction that writes a submission's verdicts,
+ * Redraw the PASS audit sample of a lab (src/sampling.ts): ceil(10%) of the PASS verdicts of
+ * its counted submissions (each student's last judged one, FAQ-02; same rule as
+ * backend/src/services/counted.service.ts), ranked by the server seed. Runs inside the transaction that writes a submission's verdicts,
  * with the lab row locked, so two workers finishing submissions of the same lab cannot draw
  * from different snapshots. Reviewed sampled verdicts are never unsampled.
  */
@@ -283,8 +285,12 @@ export async function refreshPassSample(
   seed: string
 ): Promise<void> {
   await tx.$queryRaw`SELECT id FROM labs WHERE id = ${labId} FOR UPDATE`;
+  const counted = await tx.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT ON ("studentId") id FROM submissions
+    WHERE "labId" = ${labId} AND status = 'JUDGED'
+    ORDER BY "studentId", "createdAt" DESC, id DESC`;
   const passes = await tx.constraintVerdict.findMany({
-    where: { verdict: 'PASS', submission: { labId } },
+    where: { verdict: 'PASS', submissionId: { in: counted.map((c) => c.id) } },
     select: {
       id: true,
       submissionId: true,

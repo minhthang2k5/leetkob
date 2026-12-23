@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../types/auth';
 import { publishLab, PublishError } from '../services/lab.service';
 import {
   sendForbidden,
+  sendLabOpen,
   sendNotFound,
   sendReviewsPending,
   sendSubmissionsPending,
@@ -37,6 +38,9 @@ export async function publishLabHandler(
           return;
         case 'LAB_NOT_FOUND':
           sendNotFound(res, instance, error.message);
+          return;
+        case 'LAB_OPEN':
+          sendLabOpen(res, instance, error.message);
           return;
         case 'SUBMISSIONS_PENDING':
           sendSubmissionsPending(res, instance, error.message);

@@ -60,11 +60,16 @@ export async function graph(db: PrismaClient) {
 export async function submission(
   db: PrismaClient,
   fixture: Awaited<ReturnType<typeof graph>>,
-  code = 'student code as submitted'
+  code = 'student code as submitted',
+  studentId = fixture.student.id
 ) {
-  return db.submission.create({
-    data: { labId: fixture.lab.id, studentId: fixture.student.id, code }
-  });
+  return db.submission.create({ data: { labId: fixture.lab.id, studentId, code } });
+}
+
+/** Another student: only one submission per student counts (FAQ-02). */
+export async function anotherStudent(db: PrismaClient) {
+  const token = `fixture-student-${randomUUID()}`;
+  return db.user.create({ data: { name: 'Another student', role: 'STUDENT', token } });
 }
 
 export async function expire(db: PrismaClient, id: string) {

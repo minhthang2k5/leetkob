@@ -142,6 +142,18 @@ export const PROBLEM_TYPES = {
     code: 'IDEMPOTENCY_KEY_REUSED',
     title: 'Idempotency key reused'
   },
+  LAB_CLOSED: {
+    slug: 'lab-closed',
+    status: 409,
+    code: 'LAB_CLOSED',
+    title: 'Lab takes no more submissions'
+  },
+  LAB_OPEN: {
+    slug: 'lab-open',
+    status: 409,
+    code: 'LAB_OPEN',
+    title: 'Lab still takes submissions'
+  },
   INTERNAL: {
     slug: 'internal',
     status: 500,

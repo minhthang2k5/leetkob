@@ -124,6 +124,22 @@ export function sendReviewsPending(
   });
 }
 
+export function sendLabOpen(
+  res: Response,
+  instance: string,
+  detail = 'The lab still takes submissions.'
+): Response {
+  const meta = PROBLEM_TYPES.LAB_OPEN;
+  return sendProblem(res, {
+    type: `${PROBLEM_BASE_URI}${meta.slug}`,
+    title: meta.title,
+    status: meta.status,
+    detail,
+    instance,
+    code: meta.code
+  });
+}
+
 export function sendSubmissionsPending(
   res: Response,
   instance: string,

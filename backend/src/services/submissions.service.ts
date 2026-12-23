@@ -4,6 +4,7 @@ import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
 import { currentTraceparent } from '../utils/trace-context';
 import { getClassAccess, requireLabAccess } from './access.service';
+import { isPastDeadline } from './counted.service';
 
 /** Contract B.5: at most 5 submissions per student per lab in a sliding 10 minutes. */
 export const SUBMISSION_LIMIT = 5;
@@ -85,8 +86,11 @@ export async function submitWithIdempotency(
     return await prisma.$transaction(async (tx) => {
       // Share-lock the lab row before checking status so publish waits for any in-flight
       // submit to commit or roll back before counting queued/running submissions.
-      const labRows = await tx.$queryRaw<Array<{ status: string }>>`
-        SELECT status::text AS status FROM labs WHERE id = ${labId} FOR SHARE
+      const labRows = await tx.$queryRaw<
+        Array<{ status: string; dueAt: Date | null; closedAt: Date | null }>
+      >`
+        SELECT status::text AS status, "dueAt", "closedAt"
+        FROM labs WHERE id = ${labId} FOR SHARE
       `;
       if (labRows.length === 0) {
         throw new ApiError('NOT_FOUND', `Lab with ID ${labId} was not found.`);
@@ -108,6 +112,13 @@ export async function submitWithIdempotency(
         throw new ApiError(
           'LAB_PUBLISHED',
           'This lab is published and takes no more submissions.'
+        );
+      }
+      // `now` is when the request arrived, so waiting for a lock never makes it late.
+      if (isPastDeadline(labRows[0], now)) {
+        throw new ApiError(
+          'LAB_CLOSED',
+          'The deadline has passed; this lab takes no more submissions.'
         );
       }
 

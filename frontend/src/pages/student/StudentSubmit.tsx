@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '../../api';
 import type { Lab, Submission } from '../../api';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { SubmissionState } from '../../components/Badges';
+import { countedId } from '../../lib/deadline';
 import { formatTime } from '../../lib/format';
 
 const MAX_BYTES = 64 * 1024;
@@ -24,16 +25,9 @@ export function StudentSubmit({
   const [code, setCode] = useState('');
   const queryClient = useQueryClient();
   const size = new Blob([code]).size;
-  const closed = lab.status === 'PUBLISHED';
-  // After publish, tag the submission that counted for marks.
-  // Same query key as the lab page's result panel, so this costs no extra request.
-  const results = useQuery({
-    queryKey: ['results', lab.id],
-    queryFn: () => api.getResults(lab.id),
-    enabled: closed
-  });
-  const mine = results.data?.items[0];
-  const countedId = mine?.submissionId ?? null;
+  const published = lab.status === 'PUBLISHED';
+  const closed = !lab.isOpen;
+  const counted = countedId(subs);
 
   const submit = useMutation({
     mutationFn: () => api.submit(lab.id, code),
@@ -43,6 +37,11 @@ export function StudentSubmit({
         ...(old ?? [])
       ]);
       queryClient.invalidateQueries({ queryKey: ['submissions', lab.id] });
+    },
+    onError: (err) => {
+      // Closed while the student was writing: show that instead of the form.
+      if (err instanceof ApiError && err.code === 'LAB_CLOSED')
+        queryClient.invalidateQueries({ queryKey: ['lab', lab.id] });
     }
   });
 
@@ -68,7 +67,11 @@ export function StudentSubmit({
       <form className="panel" onSubmit={onSubmit} aria-labelledby="submit-h">
         <h2 id="submit-h">Nộp bài</h2>
         {closed ? (
-          <p className="hint">Lab đã công bố điểm nên không nhận bài nữa.</p>
+          <p className="hint">
+            {published
+              ? 'Lab đã công bố điểm nên không nhận bài nữa.'
+              : 'Lab không nhận bài nữa. Điểm sẽ hiện ở đây khi trợ giảng công bố.'}
+          </p>
         ) : (
           <>
             <label className="field">
@@ -84,8 +87,9 @@ export function StudentSubmit({
               />
             </label>
             <p className="hint">
-              Bài Accepted sẽ được kiểm tra các ràng buộc của lab. Phần code gửi đi kiểm
-              tra đã bỏ chú thích và không kèm tên hay mã số sinh viên của bạn.
+              Bài nộp cuối cùng trước hạn là bài tính điểm, dù kết quả là gì. Bài Accepted
+              được kiểm tra các ràng buộc của lab; phần code gửi đi kiểm tra đã bỏ chú
+              thích và không kèm tên hay mã số sinh viên của bạn.
             </p>
             {size > MAX_BYTES && (
               <p className="note note-error">Bài nộp vượt quá 64 KB.</p>
@@ -117,27 +121,27 @@ export function StudentSubmit({
         {subs && subs.length > 0 && (
           <ol className="sub-list">
             {subs.map((s) => (
-              <SubmissionRow key={s.id} s={s} counted={s.id === countedId} />
+              <SubmissionRow
+                key={s.id}
+                s={s}
+                tag={
+                  s.id !== counted ? null : closed ? 'Bài tính điểm' : 'Bài sẽ tính điểm'
+                }
+              />
             ))}
           </ol>
-        )}
-        {!closed && (
-          <p className="hint">
-            Điểm tính trên bài Accepted mới nhất của bạn và chỉ hiện khi trợ giảng công
-            bố.
-          </p>
         )}
       </section>
     </>
   );
 }
 
-function SubmissionRow({ s, counted }: { s: Submission; counted: boolean }) {
+function SubmissionRow({ s, tag }: { s: Submission; tag: string | null }) {
   return (
     <li>
       <span className="num">{formatTime(s.createdAt)}</span>
       <SubmissionState s={s} />
-      {counted && <span className="counted-tag">Bài tính điểm</span>}
+      {tag && <span className="counted-tag">{tag}</span>}
       <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
         Xem code
         <span className="sr-only"> của bài nộp lúc {formatTime(s.createdAt)}</span>

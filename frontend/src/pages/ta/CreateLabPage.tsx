@@ -6,7 +6,15 @@ import { api } from '../../api';
 import type { NewLab } from '../../api';
 import { useMe } from '../../auth/AuthContext';
 import { ErrorNote } from '../../components/Feedback';
+import { DateField } from '../../components/DateField';
 import { Icon, PageHead } from '../../components/ui';
+import {
+  defaultDue,
+  formatDue,
+  fromInputs,
+  timeLeft,
+  toInputs
+} from '../../lib/deadline';
 
 interface DraftConstraint {
   text: string;
@@ -31,6 +39,9 @@ export function CreateLabPage() {
   const [constraints, setConstraints] = useState<DraftConstraint[]>([
     { text: '', deduction: '' }
   ]);
+  const [due, setDue] = useState(() => toInputs(defaultDue()));
+  const dueAt = fromInputs(due.date, due.time);
+  const dueIsPast = dueAt !== null && new Date(dueAt).getTime() <= Date.now();
   const [touched, setTouched] = useState(false);
 
   const create = useMutation({
@@ -44,6 +55,8 @@ export function CreateLabPage() {
   const problems: string[] = [];
   if (!title.trim()) problems.push('Nhập tên lab.');
   if (!statement.trim()) problems.push('Nhập đề bài.');
+  if (!dueAt) problems.push('Hạn nộp cần ngày dạng 30/12/2026 và giờ dạng 23:59.');
+  else if (dueIsPast) problems.push('Hạn nộp phải ở sau thời điểm hiện tại.');
   if (!tests.some((t) => t.expectedOutput.trim()))
     problems.push('Cần ít nhất một test có output.');
   constraints.forEach((c, i) => {
@@ -67,7 +80,8 @@ export function CreateLabPage() {
         code: `C${i + 1}`,
         text: c.text.trim(),
         deduction: Number(c.deduction)
-      }))
+      })),
+      dueAt
     });
   }
 
@@ -81,7 +95,7 @@ export function CreateLabPage() {
           </Link>
         }
         title="Tạo lab"
-        sub="Lab mở cho sinh viên nộp ngay sau khi tạo. Bạn review rồi mới công bố điểm."
+        sub="Lab mở cho sinh viên nộp ngay sau khi tạo, tới hạn nộp."
       />
 
       <fieldset className="panel">
@@ -115,6 +129,42 @@ export function CreateLabPage() {
             placeholder="Đọc n rồi n số nguyên, in ra dãy đã sắp xếp tăng dần…"
           />
         </label>
+      </fieldset>
+
+      <fieldset className="panel">
+        <legend>Hạn nộp</legend>
+        <div className="due-fields">
+          <DateField
+            label="Ngày"
+            value={due.date}
+            onChange={(date) => setDue({ ...due, date })}
+          />
+          <label className="field">
+            <span>Giờ (24 giờ)</span>
+            <input
+              type="text"
+              autoComplete="off"
+              placeholder="23:59"
+              value={due.time}
+              onChange={(e) => setDue({ ...due, time: e.target.value })}
+            />
+          </label>
+          <p
+            className={!dueAt || dueIsPast ? 'publish-warn' : undefined}
+            aria-live="polite"
+          >
+            {!dueAt
+              ? 'Ngày hoặc giờ chưa đúng'
+              : dueIsPast
+                ? 'Thời điểm này đã qua'
+                : `${formatDue(dueAt)}, còn ${timeLeft(dueAt)}`}
+          </p>
+        </div>
+        <p className="hint">
+          Hết hạn thì lab ngừng nhận bài và bạn mới công bố điểm được. Bài nộp cuối cùng
+          trước hạn là bài tính điểm. Hạn không sửa được sau khi tạo, nhưng bạn có thể
+          đóng sớm.
+        </p>
       </fieldset>
 
       <fieldset className="panel">

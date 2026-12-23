@@ -85,6 +85,8 @@ function fail(status: number, code: string, detail: string, instance: string): n
     FORBIDDEN: 'forbidden',
     LAB_NOT_FOUND: 'not-found',
     REVIEWS_PENDING: 'reviews-pending',
+    LAB_OPEN: 'lab-open',
+    LAB_CLOSED: 'lab-closed',
     INVALID_REQUEST: 'invalid-request',
     ROUTE_NOT_FOUND: 'route-not-found',
     APPEAL_WINDOW_CLOSED: 'appeal-window-closed',
@@ -265,7 +267,10 @@ export function createMockApi(getToken: () => string | null): Api {
       })),
       status: 'DRAFT',
       publishedAt: null,
-      createdAt: new Date(createdAt).toISOString()
+      createdAt: new Date(createdAt).toISOString(),
+      dueAt: input.dueAt ?? null,
+      closedAt: null,
+      isOpen: true
     };
     labs.push(lab);
     return lab;
@@ -288,7 +293,8 @@ export function createMockApi(getToken: () => string | null): Api {
           deduction: 3
         },
         { code: 'C2', text: 'The sort must be a recursive merge sort.', deduction: 5 }
-      ]
+      ],
+      dueAt: new Date(Date.now() + 7 * 86_400_000).toISOString()
     },
     Date.now() - 86_400_000
   );
@@ -325,6 +331,15 @@ export function createMockApi(getToken: () => string | null): Api {
     return user;
   }
 
+  /** Same rule as the server (pa5-interfaces.md section 11), brought up to date on each read. */
+  function refreshOpen(lab: Lab): Lab {
+    lab.isOpen =
+      lab.status !== 'PUBLISHED' &&
+      !lab.closedAt &&
+      (!lab.dueAt || Date.now() < new Date(lab.dueAt).getTime());
+    return lab;
+  }
+
   function labFor(labId: string, user: StoredUser, instance: string): Lab {
     const lab = labs.find((l) => l.id === labId);
     if (!lab) fail(404, 'LAB_NOT_FOUND', `Lab ${labId} does not exist.`, instance);
@@ -336,7 +351,7 @@ export function createMockApi(getToken: () => string | null): Api {
         instance
       );
     }
-    return lab;
+    return refreshOpen(lab);
   }
 
   function requireStaff(user: StoredUser, instance: string): void {
@@ -457,13 +472,12 @@ export function createMockApi(getToken: () => string | null): Api {
 
   function queueFor(lab: Lab) {
     const items = submissions
-      .filter((s) => s.labId === lab.id)
+      .filter((s) => s.labId === lab.id && countedOf(lab, s.studentId)?.id === s.id)
       .map((s) => ({ s, view: view(s, true) }))
-      .filter(({ view: v }) => v.status === 'JUDGED' && v.result === 'ACCEPTED')
       .map(({ s, view: v }) => ({
         submission: v,
         code: s.code,
-        verdicts: verdictsFor(s, lab)
+        verdicts: v.result === 'ACCEPTED' ? verdictsFor(s, lab) : []
       }));
     const pendingCount = items
       .flatMap((i) => i.verdicts)
@@ -479,15 +493,12 @@ export function createMockApi(getToken: () => string | null): Api {
     return v.verdict === 'VIOLATION' ? 'VIOLATION' : 'PASS';
   }
 
-  /** The latest Accepted submission of a student (contract B.7, "counted submission"). */
+  /** The last judged submission of a student (contract B.7, "counted submission"). */
   function countedOf(lab: Lab, studentId: string): StoredSubmission | undefined {
     return submissions
       .filter((x) => x.labId === lab.id && x.studentId === studentId)
       .sort((a, b) => b.createdAt - a.createdAt)
-      .find((x) => {
-        const v = view(x, true);
-        return v.status === 'JUDGED' && v.result === 'ACCEPTED';
-      });
+      .find((x) => view(x, true).status === 'JUDGED');
   }
 
   const nameOf = (userId: string | null) =>
@@ -525,13 +536,13 @@ export function createMockApi(getToken: () => string | null): Api {
 
   function resultFor(lab: Lab, student: StoredUser, forStaff = false): StudentResult {
     const counted = countedOf(lab, student.id);
-    if (!counted) {
+    if (!counted || view(counted, true).result !== 'ACCEPTED') {
       return {
         studentId: student.id,
         studentName: student.name,
         status: 'NO_ACCEPTED_SUBMISSION',
-        submissionId: null,
-        submittedAt: null,
+        submissionId: counted?.id ?? null,
+        submittedAt: counted ? new Date(counted.createdAt).toISOString() : null,
         score: 0,
         totalDeduction: 0,
         constraints: [],
@@ -683,6 +694,7 @@ export function createMockApi(getToken: () => string | null): Api {
         labs
           .filter((l) => l.classId === classId)
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map(refreshOpen)
           .map((l) => {
             const base = {
               id: l.id,
@@ -690,7 +702,10 @@ export function createMockApi(getToken: () => string | null): Api {
               title: l.title,
               status: l.status,
               publishedAt: l.publishedAt,
-              createdAt: l.createdAt
+              createdAt: l.createdAt,
+              dueAt: l.dueAt,
+              closedAt: l.closedAt,
+              isOpen: l.isOpen
             };
             if (u.role !== 'STUDENT') return { ...base, stats: statsFor(l) };
             return {
@@ -749,6 +764,7 @@ export function createMockApi(getToken: () => string | null): Api {
           instance
         );
       }
+      if (!lab.isOpen) fail(409, 'LAB_CLOSED', 'The deadline has passed.', instance);
       if (!code.trim()) fail(400, 'INVALID_REQUEST', 'The code is empty.', instance);
       const s: StoredSubmission = {
         id: uid(),
@@ -836,6 +852,15 @@ export function createMockApi(getToken: () => string | null): Api {
       return delay(v);
     },
 
+    async closeLab(labId) {
+      const instance = `/v1/labs/${labId}/close`;
+      const u = currentUser(instance);
+      requireStaff(u, instance);
+      const lab = labFor(labId, u, instance);
+      if (lab.isOpen) lab.closedAt = new Date().toISOString();
+      return delay(refreshOpen(lab));
+    },
+
     async publish(labId) {
       const instance = `/v1/labs/${labId}/publish`;
       const u = currentUser(instance);
@@ -848,6 +873,7 @@ export function createMockApi(getToken: () => string | null): Api {
           publishedAt: lab.publishedAt!
         });
       }
+      if (lab.isOpen) fail(409, 'LAB_OPEN', 'The lab still takes submissions.', instance);
       const { pendingCount } = queueFor(lab);
       if (pendingCount > 0) {
         fail(
@@ -859,6 +885,7 @@ export function createMockApi(getToken: () => string | null): Api {
       }
       lab.status = 'PUBLISHED';
       lab.publishedAt = new Date().toISOString();
+      lab.isOpen = false;
       return delay({ labId, status: 'PUBLISHED' as const, publishedAt: lab.publishedAt });
     },
 

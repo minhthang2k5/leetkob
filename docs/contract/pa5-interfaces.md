@@ -27,6 +27,8 @@ New problem types, RFC 9457 as before:
 | `appeal-decided`           | 409  | `APPEAL_DECIDED`           | Appeal already decided            | A second decision on an appeal.                                                     |
 | `submission-not-counted`   | 409  | `SUBMISSION_NOT_COUNTED`   | Submission does not count         | Adjusting the mark of a submission that is not the student's counted one.           |
 | `idempotency-key-reused`   | 409  | `IDEMPOTENCY_KEY_REUSED`   | Idempotency key reused            | The same `Idempotency-Key` with a different `code` (section 5).                     |
+| `lab-closed`               | 409  | `LAB_CLOSED`               | Lab takes no more submissions     | A submission received after the deadline (section 11).                               |
+| `lab-open`                 | 409  | `LAB_OPEN`                 | Lab still takes submissions       | Publish before the deadline (section 11).                                           |
 
 Existing types used below keep their meaning: `results-not-published`, `submission-not-found`, `forbidden`,
 `invalid-request`.
@@ -212,7 +214,8 @@ class name, as today). A test checks this for the model spans.
 
 ## 8. Database
 
-Migration `20261217000000_pa5_foundation` only adds tables, types, nullable columns and indexes. The release before it
+Migrations `20261217000000_pa5_foundation` and `20261223000000_lab_deadline` only add tables, types, nullable columns
+and indexes. The release before them
 keeps working on the migrated database, so the application can be rolled back without touching data.
 
 | Object                        | Purpose                                                                                                              |
@@ -220,6 +223,7 @@ keeps working on the migrated database, so the application can be rolled back wi
 | `appeals`                     | One per deduction: `verdictId` is unique. Status, explanation, who decided, when and why.                            |
 | `mark_changes`                | Append-only record of marks after publish. `seq` gives their order.                                                  |
 | `spend_reservations`          | Section 6. One per (submission, attempt); open while `settledAt` is null.                                            |
+| `labs.dueAt`, `labs.closedAt` | Section 11.                                                                                                          |
 | `submissions.traceparent`     | Section 7.2.                                                                                                         |
 | `submissions.idempotencyKey`  | Section 5. Unique with (student, lab); rows without a key do not conflict.                                           |
 
@@ -253,6 +257,30 @@ Extends `GET /v1/labs/{labId}/review-queue` (TA of the class or admin only, `pa3
 - Never exposed to students (the review-queue route already refuses students with `403 FORBIDDEN`).
 - Never includes prompts, API keys, provider request ids, or student identities.
 
+## 11. Deadline and counted submission (FAQ-02, FAQ-03, FAQ-12)
+
+`POST /v1/classes/{classId}/labs` accepts an optional `dueAt`: an ISO 8601 date-time with an offset, later than now;
+anything else is `400` with the pointer `/dueAt`. Without it, or with `null`, the lab stays open until a TA closes it.
+The deadline cannot be changed afterwards. Every `LabSummary` and `Lab` carries:
+
+| Field      | Meaning                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| `dueAt`    | The announced deadline, or `null`                                                                    |
+| `closedAt` | When a TA closed the lab before its deadline, or `null`                                              |
+| `isOpen`   | Whether a submission would be taken now, by the server's clock: not published, not closed, not due   |
+
+- **Submitting.** `409 LAB_CLOSED` when the server received the request at or after `dueAt` or `closedAt`. The time the
+  request arrived counts, not the time it is judged: a submission in the queue at the deadline stays valid. The check
+  comes after the replay of section 5 and after `409 LAB_PUBLISHED`, before the submission limit.
+- **Closing early.** `POST /v1/labs/{labId}/close`, no body, TA of the class or admin, answers `200 LabSummary` with
+  `closedAt` set. Order: `400` → `404` → `403`. On a lab that is no longer open it changes nothing and answers the same,
+  so repeating it is safe. A closed lab is not reopened. The FAQ has no such action: it is a team decision, so that a TA
+  who has every submission does not wait for the deadline.
+- **Publishing.** After the replay check and before section 4, publish answers `409 LAB_OPEN` while `isOpen` is true.
+- **Counted submission** (B.7): each student's last judged submission. The marks, the review queue, `stats`, appeals,
+  mark adjustments and the 10% sample all use it. The rule holds for every lab, also those created before this section.
+  Only a counted submission with result `ACCEPTED` can be appealed or have its mark adjusted.
+
 ---
 
 ## Changelog
@@ -261,6 +289,7 @@ Extends `GET /v1/labs/{labId}/review-queue` (TA of the class or admin only, `pa3
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------- |
 | 2026-12-17 | v1      | First version: appeals, marks after publish, publish waits for the queue, idempotent submit, parallel judging with reservations, telemetry names. |
 | 2026-12-22 | v1.1    | Add additive staff-only `modelUsage` aggregate to `GET /v1/labs/{labId}/review-queue` for PA#5 rubric criterion 4 load-test reporting. |
+| 2026-12-23 | v1.2    | Section 11: a lab has a deadline and can be closed early, publish waits for it, and the counted submission is the last judged one (FAQ-02, FAQ-03, FAQ-12). |
 
 ## Decisions and sources
 

@@ -19,6 +19,7 @@ export interface NewLab {
   statement: string;
   tests: { input: string; expectedOutput: string }[];
   constraints: { code: string; text: string; deduction: number }[];
+  dueAt: Date | null;
 }
 
 type Result<T> = { ok: true; value: T } | { ok: false; errors: ProblemErrorDetail[] };
@@ -74,7 +75,26 @@ function list(
   return value.slice(0, max);
 }
 
-export function validateNewLab(body: unknown): Result<NewLab> {
+// ISO 8601 with an offset: a time without one would mean a different moment per machine.
+const DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function deadline(errors: ProblemErrorDetail[], value: unknown, now: Date): Date | null {
+  if (value === undefined || value === null) return null;
+  const at =
+    typeof value === 'string' && DATE_TIME.test(value) ? new Date(value) : new Date(NaN);
+  if (Number.isNaN(at.getTime())) {
+    errors.push({
+      pointer: '/dueAt',
+      detail: 'Must be an ISO 8601 date-time with an offset.'
+    });
+  } else if (at <= now) {
+    errors.push({ pointer: '/dueAt', detail: 'Must be in the future.' });
+  }
+  return at;
+}
+
+export function validateNewLab(body: unknown, now: Date = new Date()): Result<NewLab> {
   if (!isObject(body)) {
     return {
       ok: false,
@@ -132,9 +152,11 @@ export function validateNewLab(body: unknown): Result<NewLab> {
     }
   );
 
+  const dueAt = deadline(errors, body.dueAt, now);
+
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, value: { title, statement, tests, constraints } };
+    : { ok: true, value: { title, statement, tests, constraints, dueAt } };
 }
 
 export function validateNewSubmission(body: unknown): Result<{ code: string }> {

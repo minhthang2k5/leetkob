@@ -20,7 +20,7 @@ interface Setup {
   labId: string;
   c: Record<'C1' | 'C2', string>;
   peerId: string;
-  /** the fixture student's counted submission (latest ACCEPTED) */
+  /** the fixture student's counted submission (the last judged one) */
   counted: string;
   v: Record<'C1' | 'C2', string>;
 }
@@ -28,7 +28,8 @@ interface Setup {
 /**
  * Class A lab with C1 (deduct 3) and C2 (deduct 5). The fixture student has an old
  * ACCEPTED submission, a newer ACCEPTED one (counted: C1 VIOLATION, C2 UNSURE) and a
- * newest WRONG_ANSWER one. The peer is enrolled and never submits.
+ * newest FAILED one, which never counts. The peer is enrolled and never submits. The lab
+ * is past its deadline.
  */
 async function setup(): Promise<Setup> {
   const peer = await prisma.user.create({
@@ -46,6 +47,7 @@ async function setup(): Promise<Setup> {
       classId: classes.classA.id,
       title: 'Results lab',
       statement: 'Sort numbers.',
+      dueAt: at(5),
       constraints: {
         create: [
           { code: 'C1', text: 'Do not use `std::sort`.', deduction: 3, kind: 'BAN_LIST' },
@@ -56,7 +58,7 @@ async function setup(): Promise<Setup> {
     include: { constraints: true }
   });
   const c = Object.fromEntries(lab.constraints.map((x) => [x.code, x.id])) as Setup['c'];
-  const judged = (result: 'ACCEPTED' | 'WRONG_ANSWER', minute: number) => ({
+  const judged = (result: 'ACCEPTED', minute: number) => ({
     labId: lab.id,
     studentId: users.student.id,
     code: CODE,
@@ -93,7 +95,9 @@ async function setup(): Promise<Setup> {
       reason: 'timeout'
     }
   });
-  await prisma.submission.create({ data: judged('WRONG_ANSWER', 3) });
+  await prisma.submission.create({
+    data: { ...judged('ACCEPTED', 3), status: 'FAILED', result: null }
+  });
 
   return {
     labId: lab.id,
@@ -220,13 +224,40 @@ describe('Results contract (B.7)', () => {
     );
   });
 
-  it('RS-04: the counted submission is the latest ACCEPTED one, not the newest', async () => {
+  it('RS-04: the counted submission is the last judged one; a FAILED one is skipped', async () => {
     const res = await results(s.labId);
     const mine = res.body.items.find(
       (i: { studentId: string }) => i.studentId === users.student.id
     );
     expect(mine.submissionId).toBe(s.counted);
     expect(mine.submittedAt).toBe(at(2).toISOString());
+  });
+
+  it('RS-04b: a later WRONG_ANSWER counts instead of an earlier ACCEPTED one (FAQ-02)', async () => {
+    const wrong = await prisma.submission.create({
+      data: {
+        labId: s.labId,
+        studentId: users.student.id,
+        code: CODE,
+        status: 'JUDGED',
+        result: 'WRONG_ANSWER',
+        createdAt: at(4),
+        judgedAt: at(4)
+      }
+    });
+    // Its predecessor's unreviewed verdicts no longer matter, so publish goes through.
+    expect((await publish(s.labId)).status).toBe(200);
+
+    const [me] = (await results(s.labId, TEST_TOKENS.STUDENT)).body.items;
+    expect(me).toMatchObject({
+      status: 'NO_ACCEPTED_SUBMISSION',
+      submissionId: wrong.id,
+      submittedAt: at(4).toISOString(),
+      score: 0,
+      totalDeduction: 0,
+      constraints: [],
+      markChanges: []
+    });
   });
 
   it('RS-05: a student with no ACCEPTED submission scores 0 (FAQ-04)', async () => {

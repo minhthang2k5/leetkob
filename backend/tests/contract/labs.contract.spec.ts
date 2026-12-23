@@ -182,7 +182,18 @@ describe('Labs contract (B.4)', () => {
         // or `mine` for a student, never both. Still no tests, statement or deductions.
         const extra = token === TEST_TOKENS.STUDENT ? 'mine' : 'stats';
         expect(Object.keys(res.body[0]).sort()).toEqual(
-          ['classId', 'createdAt', 'id', 'publishedAt', 'status', 'title', extra].sort()
+          [
+            'classId',
+            'closedAt',
+            'createdAt',
+            'dueAt',
+            'id',
+            'isOpen',
+            'publishedAt',
+            'status',
+            'title',
+            extra
+          ].sort()
         );
       }
     });

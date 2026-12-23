@@ -10,6 +10,7 @@ import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
 import { Decision, ReviewEvidenceLine } from '../validation/lab.validation';
 import { getClassAccess, requireLabAccess } from './access.service';
+import { countedSubmissionIds } from './counted.service';
 import { pendingReviewWhere } from './lab.service';
 import { toSubmission } from './submissions.service';
 
@@ -51,17 +52,18 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
     );
   }
 
+  const counted = await countedSubmissionIds(prisma, labId);
   const [submissions, pendingCount, modelCallGroups, reachedModelRows] =
     await Promise.all([
       prisma.submission.findMany({
-        where: { labId },
+        where: { id: { in: counted } },
         orderBy: { createdAt: 'desc' },
         include: {
           student: { select: { name: true } },
           verdicts: { include: { constraint: true } }
         }
       }),
-      prisma.constraintVerdict.count({ where: pendingReviewWhere(labId) }),
+      prisma.constraintVerdict.count({ where: pendingReviewWhere(counted) }),
       prisma.modelCall.groupBy({
         by: ['status'],
         where: { submission: { labId } },

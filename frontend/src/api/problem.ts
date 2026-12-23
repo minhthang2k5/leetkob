@@ -85,6 +85,12 @@ export function describeProblem(err: unknown): string {
     }
     case 'ROUTE_NOT_FOUND':
       return 'Máy chủ chưa có chức năng này. Kiểm tra backend đã cập nhật chưa.';
+    case 'LAB_CLOSED':
+      return 'Lab đã hết hạn nộp nên không nhận bài nữa.';
+    case 'LAB_OPEN':
+      return 'Lab còn nhận bài. Chờ hết hạn hoặc đóng nhận bài rồi mới công bố điểm được.';
+    case 'SUBMISSIONS_PENDING':
+      return 'Còn bài đang chấm. Đợi chấm xong rồi công bố điểm.';
     case 'REVIEWS_PENDING':
       return 'Còn verdict chưa được review. Review hết rồi mới công bố điểm được.';
     case 'INVALID_REQUEST': {

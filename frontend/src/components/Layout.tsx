@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth, useMe } from '../auth/AuthContext';
 import { isMock } from '../api';
 import { initials, roleLabel } from '../lib/format';
-import { pendingReviews, readyToPublish } from '../lib/labState';
+import { dueReviews, readyToPublish } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
 import { useAppealCounts } from '../lib/useAppealCounts';
 import { Icon } from './ui';
@@ -13,7 +13,7 @@ export function Layout() {
   const { signOut } = useAuth();
   const staff = me.user.role !== 'STUDENT';
   const { labs } = useAllLabs();
-  const waiting = labs.reduce((sum, l) => sum + pendingReviews(l), 0);
+  const waiting = labs.reduce((sum, l) => sum + dueReviews(l), 0);
   const ready = labs.filter(readyToPublish).length;
   const appeals = useAppealCounts();
 

@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import type { CheckResult, JudgeOutcome } from '@leetkob/shared';
 import { createWorker, SubmissionStore, rankedPassSample } from '../src';
 import {
+  anotherStudent,
   accepted,
   deferred,
   expire,
@@ -196,8 +197,10 @@ describe('worker orchestration and persistence', () => {
   it('samples exactly ceil(10%) of the PASS verdicts of a lab, ranked by the seed', async () => {
     const fixture = await graph(db);
     const rows = [];
-    for (let i = 0; i < 23; i++)
-      rows.push(await submission(db, fixture, `int main() { /* ${i} */ }`));
+    for (let i = 0; i < 23; i++) {
+      const student = await anotherStudent(db);
+      rows.push(await submission(db, fixture, `int main() { /* ${i} */ }`, student.id));
+    }
     const worker = createWorker(
       store,
       { judge: async () => accepted, checkSubmission: fakeChecker },
@@ -214,6 +217,44 @@ describe('worker orchestration and persistence', () => {
     expect(new Set(sampled)).toEqual(
       rankedPassSample(options.seed, fixture.lab.id, verdicts)
     );
+  });
+  it('draws the sample from counted submissions only, also when a later one is not Accepted', async () => {
+    const fixture = await graph(db);
+    const second = await anotherStudent(db);
+    const outcomes = [accepted, accepted, accepted];
+    const worker = createWorker(
+      store,
+      { judge: async () => outcomes.shift()!, checkSubmission: fakeChecker },
+      options
+    );
+    const pending = async () => {
+      const last = await db.submission.findMany({
+        where: { labId: fixture.lab.id, status: 'JUDGED' },
+        orderBy: [{ studentId: 'asc' }, { createdAt: 'desc' }],
+        distinct: ['studentId'],
+        include: { verdicts: true }
+      });
+      return last.flatMap((s) => s.verdicts).filter((v) => v.isSampled).length;
+    };
+    const judge = async (studentId: string, code: string) => {
+      await submission(db, fixture, code, studentId);
+      expect((await worker.runOnce()).kind).toBe('judged');
+    };
+
+    await judge(fixture.student.id, 'first');
+    expect(await pending()).toBe(1);
+    // A resubmission takes over: the one sampled PASS is on it, not on the replaced one.
+    await judge(fixture.student.id, 'second');
+    expect(await pending()).toBe(1);
+    await judge(second.id, 'peer');
+    expect(await pending()).toBe(1);
+    // Whoever holds the sample, a wrong answer from both leaves nothing to sample.
+    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    await judge(fixture.student.id, 'third');
+    expect(await pending()).toBe(1);
+    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    await judge(second.id, 'peer again');
+    expect(await pending()).toBe(0);
   });
   it.each([
     'WRONG_ANSWER',

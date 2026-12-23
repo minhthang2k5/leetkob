@@ -9,6 +9,7 @@ import { ErrorNote, Loading } from '../../components/Feedback';
 import { VerdictMark } from '../../components/Badges';
 import { reviewEvidenceFromLines } from '../../lib/review-evidence';
 import { Icon, PageHead } from '../../components/ui';
+import { formatDue } from '../../lib/deadline';
 import {
   decisionLabel,
   effectiveDeduction,
@@ -78,6 +79,17 @@ export function ReviewQueuePage() {
         actions={<ReviewStatus queue={q} published={published} />}
       />
 
+      {lab.data.isOpen && (
+        <p className="note due-line">
+          <span>
+            <strong>
+              Lab còn nhận bài{lab.data.dueAt && ` tới ${formatDue(lab.data.dueAt)}`}.
+            </strong>{' '}
+            Sinh viên nộp lại thì bạn phải review bài mới.
+          </span>
+        </p>
+      )}
+
       <div className="review-grid">
         <nav className="queue" aria-label="Bài nộp cần review">
           <div className="queue-filter" role="radiogroup" aria-label="Lọc">
@@ -97,7 +109,7 @@ export function ReviewQueuePage() {
           {items.length === 0 ? (
             <p className="hint queue-empty">
               {q.items.length === 0
-                ? 'Chưa có bài Accepted nào được kiểm tra ràng buộc.'
+                ? 'Chưa có bài nào chấm xong.'
                 : 'Bạn đã review hết. Chuyển sang “Tất cả” để xem lại.'}
             </p>
           ) : (
