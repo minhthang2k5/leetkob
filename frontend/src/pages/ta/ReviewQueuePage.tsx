@@ -1,15 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { UseMutationResult } from '@tanstack/react-query';
 import { api, FULL_MARKS } from '../../api';
-import type {
-  PublishReceipt,
-  ReviewDecision,
-  ReviewItem,
-  ReviewQueue,
-  Verdict
-} from '../../api';
+import type { ReviewDecision, ReviewItem, ReviewQueue, Verdict } from '../../api';
 import { CodeListing } from '../../components/CodeListing';
 import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
@@ -29,7 +22,6 @@ const needsReview = (v: Verdict) => v.requiresReview && !v.isReviewed;
 
 export function ReviewQueuePage() {
   const { labId = '' } = useParams();
-  const queryClient = useQueryClient();
   const lab = useQuery({ queryKey: ['lab', labId], queryFn: () => api.getLab(labId) });
   const queue = useQuery({
     queryKey: ['review-queue', labId],
@@ -65,15 +57,6 @@ export function ReviewQueuePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [items, selected]);
 
-  const publish = useMutation({
-    mutationFn: () => api.publish(labId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['review-queue', labId] });
-      queryClient.invalidateQueries({ queryKey: ['lab', labId] });
-      queryClient.invalidateQueries({ queryKey: ['labs'] });
-    }
-  });
-
   if (queue.isPending || lab.isPending) return <Loading what="hàng đợi review" />;
   if (queue.error)
     return <ErrorNote error={queue.error} title="Không mở được hàng đợi review" />;
@@ -92,7 +75,7 @@ export function ReviewQueuePage() {
           </Link>
         }
         title="Hàng đợi review"
-        actions={<PublishBox queue={q} published={published} publish={publish} />}
+        actions={<ReviewStatus queue={q} published={published} />}
       />
 
       <div className="review-grid">
@@ -152,16 +135,8 @@ export function ReviewQueuePage() {
   );
 }
 
-function PublishBox({
-  queue,
-  published,
-  publish
-}: {
-  queue: ReviewQueue;
-  published: boolean;
-  publish: UseMutationResult<PublishReceipt, Error, void>;
-}) {
-  const [confirming, setConfirming] = useState(false);
+/** Where the review stands. Publishing lives on its own page (PublishPage). */
+function ReviewStatus({ queue, published }: { queue: ReviewQueue; published: boolean }) {
   if (published)
     return (
       <p className="publish-done">
@@ -169,68 +144,13 @@ function PublishBox({
         <Link to={`/labs/${queue.labId}/results`}>Xem bảng điểm</Link>
       </p>
     );
-
-  const pending = queue.pendingCount;
-  return (
-    <div className="publish">
-      {pending > 0 ? (
-        <p className="publish-status">
-          Còn <strong>{pending}</strong> verdict cần review trước khi công bố
-        </p>
-      ) : (
-        <p className="publish-status">Đã review đủ. Có thể công bố điểm.</p>
-      )}
-      {!confirming ? (
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={pending > 0}
-          onClick={() => setConfirming(true)}
-        >
-          Công bố điểm
-        </button>
-      ) : (
-        <div
-          className="confirm"
-          role="alertdialog"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-body"
-          onKeyDown={(e) => e.key === 'Escape' && setConfirming(false)}
-        >
-          <h2 id="confirm-title" className="confirm-title">
-            Công bố điểm lab này?
-          </h2>
-          {/* What really happens (contract B.5, B.6): there is no "reopen". */}
-          <ul id="confirm-body" className="confirm-body">
-            <li>Sinh viên thấy điểm và lý do trừ điểm ngay.</li>
-            <li>Lab ngừng nhận bài; quyết định review không sửa được nữa.</li>
-          </ul>
-          <div className="confirm-actions">
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={publish.isPending}
-              onClick={() =>
-                publish.mutate(undefined, { onSettled: () => setConfirming(false) })
-              }
-            >
-              {publish.isPending ? 'Đang công bố…' : 'Công bố điểm'}
-            </button>
-            {/* Focus still starts on the safe choice, wherever it sits. */}
-            <button
-              type="button"
-              className="btn btn-secondary"
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              Huỷ
-            </button>
-          </div>
-        </div>
-      )}
-      <ErrorNote error={publish.error} />
-    </div>
-  );
+  if (queue.pendingCount > 0)
+    return (
+      <p className="publish-status">
+        Còn <strong>{queue.pendingCount}</strong> verdict cần review trước khi công bố
+      </p>
+    );
+  return <p className="publish-done">Đã review đủ.</p>;
 }
 
 function QueueRow({

@@ -17,6 +17,7 @@ import { LabPage } from './pages/LabPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { SubmissionPage } from './pages/SubmissionPage';
 import { CreateLabPage } from './pages/ta/CreateLabPage';
+import { PublishPage } from './pages/ta/PublishPage';
 import { ReviewQueuePage } from './pages/ta/ReviewQueuePage';
 import { AppealsPage } from './pages/ta/AppealsPage';
 
@@ -59,6 +60,7 @@ export function App() {
         <Route path="classes/:classId/labs/new" element={staffOnly(<CreateLabPage />)} />
         <Route path="labs/:labId" element={<LabPage />} />
         <Route path="labs/:labId/review" element={staffOnly(<ReviewQueuePage />)} />
+        <Route path="labs/:labId/publish" element={staffOnly(<PublishPage />)} />
         <Route path="labs/:labId/results" element={<ResultsPage />} />
         <Route path="labs/:labId/appeals" element={staffOnly(<AppealsPage />)} />
         <Route path="submissions/:submissionId" element={<SubmissionPage />} />

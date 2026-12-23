@@ -68,7 +68,7 @@ export function ReviewOverviewPage() {
 
 /**
  * Staff: labs whose review is done but whose marks are not out yet. Each links to the
- * lab's own review page, where publishing is confirmed; nothing is published from here.
+ * lab's summary (PublishPage), where publishing happens; nothing is published from here.
  */
 export function PublishOverviewPage() {
   const { labs, isPending, error } = useAllLabs();
@@ -107,7 +107,7 @@ function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
             <div className="row-main">
               <p className="row-kicker">{lab.cls.code}</p>
               <h2 className="row-title">
-                <Link to={`/labs/${lab.id}/review`}>{lab.title}</Link>
+                <Link to={`/labs/${lab.id}/publish`}>{lab.title}</Link>
               </h2>
               <p className="row-meta num">
                 {studentsSubmitted}/{students} sinh viên đã nộp
@@ -119,7 +119,7 @@ function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
               </p>
             </div>
             <div className="row-side">
-              <Link className="btn btn-primary" to={`/labs/${lab.id}/review`}>
+              <Link className="btn btn-primary" to={`/labs/${lab.id}/publish`}>
                 Xem và công bố<span className="sr-only">: {lab.title}</span>
               </Link>
             </div>
