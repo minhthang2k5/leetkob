@@ -10,6 +10,7 @@ import {
 } from './config';
 import type { CheckerConfig } from './config';
 import { GeminiJudge } from './gemini-judge';
+import { OpenAiCompatJudge } from './openai-compat-judge';
 import { checkSubmission } from './index';
 
 interface DatasetConstraint {
@@ -22,7 +23,7 @@ export interface CliOptions {
   datasetDir: string;
   outPath: string;
   callsOutPath?: string;
-  provider?: 'anthropic' | 'gemini';
+  provider?: 'anthropic' | 'gemini' | 'fitai';
   modelOff: boolean;
   resume?: boolean;
   timeoutMs?: number;
@@ -77,8 +78,8 @@ function loadDefaultEnvFiles(): void {
   }
 }
 
-function parseProviderFlag(value: string): 'anthropic' | 'gemini' {
-  if (value !== 'anthropic' && value !== 'gemini') {
+function parseProviderFlag(value: string): 'anthropic' | 'gemini' | 'fitai' {
+  if (value !== 'anthropic' && value !== 'gemini' && value !== 'fitai') {
     throw new Error(`Unsupported provider: ${value}`);
   }
   return value;
@@ -148,11 +149,20 @@ function resolveTimeoutMs(
 function buildJudgeForCli(
   opts: CliOptions,
   cfg: CheckerConfig,
-  useGemini: boolean
+  provider: 'anthropic' | 'gemini' | 'fitai'
 ): SemanticJudge | undefined {
   if (opts.modelOff) return undefined;
   if (opts.judge) return opts.judge;
-  if (useGemini) {
+  if (provider === 'fitai') {
+    return new OpenAiCompatJudge({
+      apiKey: cfg.fitaiApiKey,
+      baseUrl: cfg.fitaiBaseUrl,
+      model: cfg.fitaiModel,
+      maxRetries: cfg.maxRetries,
+      retryDelayMs: cfg.retryDelayMs
+    });
+  }
+  if (provider === 'gemini') {
     return new GeminiJudge({
       maxRetries: cfg.maxRetries,
       retryDelayMs: cfg.retryDelayMs
@@ -165,13 +175,18 @@ function resolveRuntimeJudge(
   opts: CliOptions,
   cfg: CheckerConfig
 ): { judge: SemanticJudge | undefined; delayMs: number; timeoutMs: number } {
-  const resolvedProvider =
-    opts.provider ?? (cfg.provider === 'auto' ? undefined : cfg.provider);
-  const useGemini =
-    resolvedProvider === 'gemini' ||
-    (!resolvedProvider && Boolean(cfg.geminiApiKey) && !cfg.anthropicApiKey);
+  const explicit = opts.provider ?? (cfg.provider === 'auto' ? undefined : cfg.provider);
+  let provider: 'anthropic' | 'gemini' | 'fitai' = 'anthropic';
+  if (explicit) {
+    provider = explicit;
+  } else if (cfg.geminiApiKey && !cfg.anthropicApiKey) {
+    provider = 'gemini';
+  } else if (cfg.fitaiApiKey && !cfg.anthropicApiKey && !cfg.geminiApiKey) {
+    provider = 'fitai';
+  }
 
-  const judge = buildJudgeForCli(opts, cfg, useGemini);
+  const useGemini = provider === 'gemini';
+  const judge = buildJudgeForCli(opts, cfg, provider);
   const defaultDelay = useGemini && !opts.modelOff ? DEFAULT_GEMINI_CLI_DELAY_MS : 0;
   const delayMs = opts.delayMs ?? cfg.delayMs ?? defaultDelay;
   const timeoutMs = resolveTimeoutMs(opts, cfg, useGemini);

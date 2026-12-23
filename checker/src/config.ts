@@ -1,7 +1,7 @@
-export type CheckerProvider = 'anthropic' | 'gemini' | 'auto';
+export type CheckerProvider = 'anthropic' | 'gemini' | 'fitai' | 'auto';
 
 export interface CheckerConfig {
-  /** 'anthropic' | 'gemini' | 'auto' (auto picks based on available API key) */
+  /** 'anthropic' | 'gemini' | 'fitai' | 'auto' (auto picks based on available API key) */
   provider: CheckerProvider;
   /** True when MODEL_OFF=1 (offline mode: hard rules only, semantic -> UNSURE) */
   modelOff: boolean;
@@ -19,12 +19,17 @@ export interface CheckerConfig {
   anthropicModel: string;
   geminiApiKey: string | undefined;
   geminiModel: string;
+  fitaiApiKey: string | undefined;
+  fitaiBaseUrl: string;
+  fitaiModel: string;
 }
 
 export const DEFAULT_LAB_COST_CAP_USD = 3.0;
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-5-20250929';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_FITAI_BASE_URL = 'https://api-fit.hcmus.edu.vn/v1';
+export const DEFAULT_FITAI_MODEL = 'Qwen-27B';
 export const DEFAULT_GEMINI_CLI_DELAY_MS = 6_500;
 export const DEFAULT_GEMINI_CLI_TIMEOUT_MS = 120_000;
 export const DEFAULT_MAX_RETRIES = 3;
@@ -44,7 +49,7 @@ function parseNonNegativeNumber(raw: string | undefined): number | undefined {
 
 function parseProvider(raw: string | undefined): CheckerProvider {
   const val = raw?.trim().toLowerCase();
-  if (val === 'anthropic' || val === 'gemini') return val;
+  if (val === 'anthropic' || val === 'gemini' || val === 'fitai') return val;
   return 'auto';
 }
 
@@ -67,6 +72,9 @@ export function loadCheckerConfig(env: NodeJS.ProcessEnv = process.env): Checker
     anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
     anthropicModel: env.ANTHROPIC_MODEL || DEFAULT_ANTHROPIC_MODEL,
     geminiApiKey: env.GEMINI_API_KEY || undefined,
-    geminiModel: env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL
+    geminiModel: env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    fitaiApiKey: env.FITAI_API_KEY || undefined,
+    fitaiBaseUrl: env.FITAI_BASE_URL || DEFAULT_FITAI_BASE_URL,
+    fitaiModel: env.FITAI_MODEL || DEFAULT_FITAI_MODEL
   };
 }
