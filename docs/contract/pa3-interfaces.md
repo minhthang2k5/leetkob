@@ -412,6 +412,10 @@ Verdict = {
   characters; `evidence` is optional in general, and **required (at least 1 `{ line, text }` item with `line` within
   the submission's line count)** when `decision` is `OVERRIDDEN_VIOLATION` (FAQ-09). Anything else is `400 invalid-request`
   with pointers `/decision`, `/note`, `/evidence`. The review records who and when (FAQ-10).
+- An `UNSURE` has nothing to confirm: the TA decides `OVERRIDDEN_PASS` or `OVERRIDDEN_VIOLATION`, as
+  [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-09) says. `CONFIRMED` on it is
+  `400 invalid-request` with the pointer `/decision`, after the `404` and `403` checks (changed 2026-12-23; it was
+  accepted and deducted nothing).
 - A review may be changed again until the lab is published; after that `409 LAB_PUBLISHED`.
 - The PA#2 table `submission_reviews` is replaced by these verdicts: publish now counts pending verdicts of the lab's
   submissions. Behaviour of `publish.md` is unchanged.
@@ -456,7 +460,7 @@ StudentResult = {
   [FAQ-04](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-04) says (changed 2026-12-23; it was
   `null`). `status` still tells it from an Accepted submission that lost every mark.
 - **Outcome** is the final one, after review: `OVERRIDDEN_PASS` → PASS, `OVERRIDDEN_VIOLATION` → VIOLATION; otherwise
-  the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` the TA confirmed counts as PASS
+  the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` confirmed before 2026-12-23 counts as PASS
   (no proof, no deduction). `PENDING_REVIEW` appears only in a staff preview, for a verdict still needing review; it
   deducts nothing. The model's own verdict, source and reason are never in this response.
 - A student gets `409 RESULTS_NOT_PUBLISHED` before publish. Order of answers: `400` → `404` → `403` → `409`, as in B.4.
