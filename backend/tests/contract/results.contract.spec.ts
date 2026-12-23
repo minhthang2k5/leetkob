@@ -360,7 +360,7 @@ describe('Lab card data (B.4 stats / mine)', () => {
     expect(before).not.toHaveProperty('stats');
 
     await review(s.v.C1, 'CONFIRMED');
-    await review(s.v.C2, 'CONFIRMED');
+    await review(s.v.C2, 'OVERRIDDEN_PASS');
     await publish(s.labId);
 
     expect((await card(TEST_TOKENS.STUDENT)).mine.score).toBe(7);

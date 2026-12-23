@@ -878,6 +878,19 @@ Rejected: làm luôn FAQ-07, FAQ-09 trước hạn nộp, vì đụng luồng re
 
 Verified: backend 177/177 (LB-13 đổi theo contract mới), frontend 62/62, `lint`, `typecheck`, `format:check`, build đạt; xem trang lab bằng tài khoản sinh viên ở local.
 
+## 2026-12-23 — N0: Mục "chưa chắc" phải được quyết định rõ (FAQ-09)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: làm FAQ-09, việc mà mục FAQ-06 ở trên còn để lại; chụp ảnh giao diện để tự kiểm.
+
+Kept: `CONFIRMED` trên một verdict `UNSURE` bị từ chối `400` tại `/decision`; trang review chỉ còn hai nút Đạt và Vi phạm, không nút nào được chọn sẵn, Vi phạm bị khoá cho tới khi chỉ ra dòng code. Verdict cũ đã xác nhận trước đó vẫn được hiểu là không trừ điểm.
+
+Changed: rà các script gọi API thì thấy `deploy/smoke.mjs` sẽ hỏng từ lúc có hạn nộp, vì nó công bố khi lab còn mở. Trợ lý đã bỏ sót lúc làm hạn nộp; nay script kiểm `409 LAB_OPEN` rồi đóng lab trước khi công bố. Khi chụp ảnh thấy số đếm ở menu không giảm sau khi review; đã sửa.
+
+Rejected: chỉ ẩn nút trên giao diện mà không chặn ở server.
+
+Verified: backend 178/178, worker 79/79, frontend 63/63, `lint`, `typecheck`, `format:check`, build đạt; thử trên trình duyệt với backend local. Chưa chạy `deploy/smoke.mjs` trên VM.
+
 ## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
 
 Tool: Claude Code (Anthropic Claude).

@@ -29,7 +29,7 @@ async function firstLabOf(username: string) {
 }
 
 describe('mock API keeps the server rules the UI relies on', () => {
-  it('requires evidence for override violation and persists TA evidence through a later confirmation', async () => {
+  it('requires evidence for override violation and persists TA evidence through a later decision', async () => {
     const { lab } = await firstLabOf('ta.a');
     const queue = await api.getReviewQueue(lab.id);
     const item = queue.items.find((i) =>
@@ -61,8 +61,9 @@ describe('mock API keeps the server rules the UI relies on', () => {
     });
     expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(queue.pendingCount - 1);
     evidence[0].text = 'caller mutation must not overwrite stored evidence';
-    const confirmed = await api.review(verdict.id, 'CONFIRMED');
-    expect(confirmed.evidence).toEqual([{ line, text: item.code.split('\n')[line - 1] }]);
+    // An UNSURE is decided again, never confirmed (FAQ-09); the TA's lines stay on record.
+    const later = await api.review(verdict.id, 'OVERRIDDEN_PASS');
+    expect(later.evidence).toEqual([{ line, text: item.code.split('\n')[line - 1] }]);
   });
 
   it.each(
@@ -141,11 +142,22 @@ describe('mock API keeps the server rules the UI relies on', () => {
     for (const v of queue.items
       .flatMap((i) => i.verdicts)
       .filter((x) => x.requiresReview)) {
-      await api.review(v.id, 'CONFIRMED');
+      await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
     }
     expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(0);
     const receipt = await api.publish(lab.id);
     expect(receipt.status).toBe('PUBLISHED');
+  });
+
+  it('refuses to confirm an UNSURE: the TA picks pass or violation (FAQ-09)', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const unsure = (await api.getReviewQueue(lab.id)).items
+      .flatMap((i) => i.verdicts)
+      .find((v) => v.verdict === 'UNSURE')!;
+    await expect(api.review(unsure.id, 'CONFIRMED')).rejects.toMatchObject({
+      code: 'INVALID_REQUEST'
+    });
+    expect((await api.review(unsure.id, 'OVERRIDDEN_PASS')).isReviewed).toBe(true);
   });
 
   it('counts the last judged submission, and refuses one after the lab is closed', async () => {
@@ -188,7 +200,7 @@ describe('mock API keeps the server rules the UI relies on', () => {
     for (const v of queue.items
       .flatMap((i) => i.verdicts)
       .filter((x) => x.requiresReview)) {
-      await api.review(v.id, 'CONFIRMED');
+      await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
     }
     await api.closeLab(lab.id);
     await api.publish(lab.id);
@@ -250,7 +262,7 @@ describe(
       for (const v of queue.items
         .flatMap((i) => i.verdicts)
         .filter((x) => x.requiresReview)) {
-        await api.review(v.id, 'CONFIRMED');
+        await api.review(v.id, v.verdict === 'UNSURE' ? 'OVERRIDDEN_PASS' : 'CONFIRMED');
       }
       await api.closeLab(lab.id);
       await api.publish(lab.id);

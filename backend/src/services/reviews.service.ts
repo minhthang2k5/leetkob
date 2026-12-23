@@ -121,6 +121,7 @@ export async function reviewVerdict(
   const found = await prisma.constraintVerdict.findUnique({
     where: { id: verdictId },
     select: {
+      verdict: true,
       submission: { select: { code: true, lab: { select: { classId: true } } } }
     }
   });
@@ -131,6 +132,18 @@ export async function reviewVerdict(
   const access = await getClassAccess(user, found.submission.lab.classId);
   if (!access.isStaff) {
     throw new ApiError('FORBIDDEN', 'Only a TA of this class or an admin can review.');
+  }
+
+  // FAQ-09: an UNSURE is not a proposal, so there is nothing to confirm. The TA says which.
+  if (found.verdict === ReviewVerdict.UNSURE && input.decision === 'CONFIRMED') {
+    throw new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
+      errors: [
+        {
+          pointer: '/decision',
+          detail: 'An UNSURE verdict needs OVERRIDDEN_PASS or OVERRIDDEN_VIOLATION.'
+        }
+      ]
+    });
   }
 
   if (input.evidence && input.evidence.length > 0) {

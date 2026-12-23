@@ -334,6 +334,35 @@ describe('Review queue contract (B.6)', () => {
       expect(row.reviewedAt).toBeInstanceOf(Date);
     });
 
+    it('RV-06b: an UNSURE cannot be confirmed; the TA decides pass or violation (FAQ-09)', async () => {
+      const url = `/v1/verdicts/${s.v.s1C10}/review`;
+      const refused = await review(s.v.s1C10, { decision: 'CONFIRMED' });
+      expectProblem(refused, 400, 'invalid-request', 'INVALID_REQUEST', url);
+      expect(pointers(refused)).toEqual(['/decision']);
+      const row = await prisma.constraintVerdict.findUniqueOrThrow({
+        where: { id: s.v.s1C10 }
+      });
+      expect(row).toMatchObject({ isReviewed: false, decision: null });
+      expect((await queue(s.labId)).body.pendingCount).toBe(3);
+
+      // A caller who may not review learns nothing about the verdict.
+      const student = await review(
+        s.v.s1C10,
+        { decision: 'CONFIRMED' },
+        TEST_TOKENS.STUDENT
+      );
+      expect(student.status).toBe(403);
+
+      for (const body of [
+        { decision: 'OVERRIDDEN_PASS' },
+        {
+          decision: 'OVERRIDDEN_VIOLATION',
+          evidence: [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }]
+        }
+      ])
+        expect((await review(s.v.s1C10, body)).status).toBe(200);
+    });
+
     it('RV-07: publish waits for every required review, then reviews are final', async () => {
       const publish = () =>
         request(app).post(`/v1/labs/${s.labId}/publish`).set(as(TEST_TOKENS.TA_CLASS_A));
@@ -359,8 +388,12 @@ describe('Review queue contract (B.6)', () => {
         `/v1/labs/${s.labId}/publish`
       );
 
-      for (const id of [s.v.s1C1, s.v.s1C10, s.v.s2C1]) {
-        expect((await review(id, { decision: 'CONFIRMED' })).status).toBe(200);
+      for (const [id, decision] of [
+        [s.v.s1C1, 'CONFIRMED'],
+        [s.v.s1C10, 'OVERRIDDEN_PASS'], // UNSURE: the TA has to say which (FAQ-09)
+        [s.v.s2C1, 'CONFIRMED']
+      ]) {
+        expect((await review(id, { decision })).status).toBe(200);
       }
       expect((await queue(s.labId)).body.pendingCount).toBe(0);
       expect((await publish()).status).toBe(200);

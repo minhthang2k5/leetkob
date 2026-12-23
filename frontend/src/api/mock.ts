@@ -833,6 +833,14 @@ export function createMockApi(getToken: () => string | null): Api {
       }
       const original = verdictsFor(s, lab).find((x) => x.id === verdictId);
       if (!original) fail(404, 'LAB_NOT_FOUND', 'No such verdict.', instance);
+      if (original.verdict === 'UNSURE' && decision === 'CONFIRMED') {
+        fail(
+          400,
+          'INVALID_REQUEST',
+          'An UNSURE verdict needs pass or violation.',
+          instance
+        );
+      }
       reviews.set(verdictId, {
         isReviewed: true,
         decision,

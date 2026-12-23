@@ -19,6 +19,13 @@ import {
 
 type Filter = 'pending' | 'all';
 
+/** An "unsure" is decided, not changed. CONFIRMED only on reviews older than FAQ-09. */
+const unsureDecisionLabel: Record<ReviewDecision, string> = {
+  CONFIRMED: 'Giữ nguyên, không trừ điểm',
+  OVERRIDDEN_PASS: 'Đạt',
+  OVERRIDDEN_VIOLATION: 'Vi phạm'
+};
+
 const needsReview = (v: Verdict) => v.requiresReview && !v.isReviewed;
 
 export function ReviewQueuePage() {
@@ -302,9 +309,13 @@ function VerdictCard({
     },
     onSuccess: () => {
       setEditing(false);
+      // The counts in the sidebar come from the lab list.
+      queryClient.invalidateQueries({ queryKey: ['labs'] });
       return queryClient.invalidateQueries({ queryKey: ['review-queue', labId] });
     }
   });
+  // FAQ-09: an "unsure" proposes nothing, so there is nothing to keep and no default.
+  const unsure = v.verdict === 'UNSURE';
   const showActions = v.requiresReview && !locked && (!v.isReviewed || editing);
 
   const jump = (line: number) => {
@@ -358,7 +369,7 @@ function VerdictCard({
         <p className="hint">Không thuộc diện phải review.</p>
       ) : v.isReviewed && v.decision ? (
         <p className="reviewed">
-          Đã review: {decisionLabel[v.decision]}
+          Đã review: {(unsure ? unsureDecisionLabel : decisionLabel)[v.decision]}
           {v.reviewNote && <>. Ghi chú: {v.reviewNote}</>}
           {!locked && !editing && (
             <>
@@ -377,15 +388,50 @@ function VerdictCard({
             <span>Ghi chú cho quyết định (sinh viên phúc khảo sẽ dựa vào đây)</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {unsure && (
+            <p className="hint">
+              Hệ thống không kết luận được. Bạn chọn <strong>Đạt</strong>, hoặc chỉ dòng
+              code rồi chọn <strong>Vi phạm</strong>.
+            </p>
+          )}
+          {v.verdict !== 'VIOLATION' && (
+            <>
+              <label className="field">
+                <span>
+                  {unsure
+                    ? 'Dòng code vi phạm, bắt buộc khi chọn Vi phạm (ví dụ: 3, 7)'
+                    : 'Dòng bằng chứng khi đổi thành vi phạm (ví dụ: 3, 7)'}
+                </span>
+                <input
+                  value={evidenceLines}
+                  onChange={(e) => setEvidenceLines(e.target.value)}
+                  disabled={review.isPending}
+                />
+              </label>
+              {selectedEvidence.error ? (
+                evidenceLines.trim() && <p className="hint">{selectedEvidence.error}</p>
+              ) : (
+                <ul className="evidence">
+                  {selectedEvidence.evidence.map((e) => (
+                    <li key={e.line}>
+                      Dòng {e.line}: <code>{e.text}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
           <div className="actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={review.isPending}
-              onClick={() => review.mutate('CONFIRMED')}
-            >
-              Giữ nguyên
-            </button>
+            {!unsure && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={review.isPending}
+                onClick={() => review.mutate('CONFIRMED')}
+              >
+                Giữ nguyên
+              </button>
+            )}
             {v.verdict !== 'PASS' && (
               <button
                 type="button"
@@ -393,39 +439,18 @@ function VerdictCard({
                 disabled={review.isPending}
                 onClick={() => review.mutate('OVERRIDDEN_PASS')}
               >
-                Đổi thành đạt
+                {unsure ? 'Đạt' : 'Đổi thành đạt'}
               </button>
             )}
             {v.verdict !== 'VIOLATION' && (
-              <>
-                <label className="field">
-                  <span>Dòng bằng chứng khi đổi thành vi phạm (ví dụ: 3, 7)</span>
-                  <input
-                    value={evidenceLines}
-                    onChange={(e) => setEvidenceLines(e.target.value)}
-                    disabled={review.isPending}
-                  />
-                </label>
-                {selectedEvidence.error ? (
-                  <p className="hint">{selectedEvidence.error}</p>
-                ) : (
-                  <ul className="evidence">
-                    {selectedEvidence.evidence.map((e) => (
-                      <li key={e.line}>
-                        Dòng {e.line}: <code>{e.text}</code>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={review.isPending || selectedEvidence.error !== null}
-                  onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
-                >
-                  Đổi thành vi phạm
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={review.isPending || selectedEvidence.error !== null}
+                onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
+              >
+                {unsure ? 'Vi phạm' : 'Đổi thành vi phạm'}
+              </button>
             )}
           </div>
           <ErrorNote error={review.error} />
