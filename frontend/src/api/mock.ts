@@ -262,7 +262,7 @@ export function createMockApi(getToken: () => string | null): Api {
         id: uid(),
         code: c.code,
         text: c.text,
-        deduction: c.deduction ?? 0, // always set on a stored lab
+        deduction: c.deduction,
         kind: kindOf(c.text)
       })),
       status: 'DRAFT',
@@ -456,7 +456,7 @@ export function createMockApi(getToken: () => string | null): Api {
         constraintId: c.id,
         constraintCode: c.code,
         constraintText: c.text,
-        deduction: c.deduction ?? 0, // always set on a stored lab
+        deduction: c.deduction,
         verdict,
         source,
         evidence: stored?.evidence ?? evidence,
@@ -563,9 +563,9 @@ export function createMockApi(getToken: () => string | null): Api {
         constraintId: c.id,
         code: c.code,
         text: c.text,
-        deduction: c.deduction ?? 0,
+        deduction: c.deduction,
         outcome,
-        deducted: outcome === 'VIOLATION' ? (c.deduction ?? 0) : 0,
+        deducted: outcome === 'VIOLATION' ? c.deduction : 0,
         evidence: violation ? v.evidence : [],
         note: violation ? v.reviewNote : null,
         reason: violation ? (v.reviewNote ?? v.reason) : null,
@@ -739,16 +739,8 @@ export function createMockApi(getToken: () => string | null): Api {
       const instance = `/v1/labs/${labId}`;
       const u = currentUser(instance);
       const lab = labFor(labId, u, instance);
-      // Same as the server (contract B.4): no hidden tests and no deductions for a student.
-      return delay(
-        u.role === 'STUDENT'
-          ? {
-              ...lab,
-              tests: [],
-              constraints: lab.constraints.map(({ deduction: _hidden, ...c }) => c)
-            }
-          : lab
-      );
+      // Same as the server (contract B.4): no hidden tests for a student.
+      return delay(u.role === 'STUDENT' ? { ...lab, tests: [] } : lab);
     },
 
     async submit(labId, code) {

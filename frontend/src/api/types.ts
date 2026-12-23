@@ -68,8 +68,8 @@ export interface Constraint {
   id: string;
   code: string;
   text: string;
-  /** Staff only: the server leaves it out for a student (contract B.4). */
-  deduction?: number;
+  /** Marks lost when a TA confirms the violation; students see it too (FAQ-06). */
+  deduction: number;
   kind: ConstraintKind;
 }
 

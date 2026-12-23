@@ -132,7 +132,13 @@ export function SubmissionPage() {
                   {lab.data?.constraints.map((c) => (
                     <li key={c.id}>
                       <span className="code-chip">{c.code}</span>
-                      <p>{c.text}</p>
+                      <div>
+                        <p>{c.text}</p>
+                        <p className="constraint-meta">
+                          Trừ <strong className="num">{c.deduction}</strong> điểm nếu vi
+                          phạm
+                        </p>
+                      </div>
                     </li>
                   ))}
                 </ol>

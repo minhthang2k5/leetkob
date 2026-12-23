@@ -178,13 +178,10 @@ function ConstraintsAside({ lab, staff }: { lab: Lab; staff: boolean }) {
               <span className="code-chip">{c.code}</span>
               <div>
                 <p>{c.text}</p>
-                {/* Deductions reach staff only; the server never sends them to a student. */}
-                {staff && (
-                  <p className="constraint-meta">
-                    Trừ <strong className="num">{c.deduction}</strong> điểm nếu vi phạm,{' '}
-                    {c.kind === 'BAN_LIST' ? 'luật cứng kiểm tra' : 'model đánh giá'}
-                  </p>
-                )}
+                <p className="constraint-meta">
+                  Trừ <strong className="num">{c.deduction}</strong> điểm nếu vi phạm,{' '}
+                  {c.kind === 'BAN_LIST' ? 'luật cứng kiểm tra' : 'model đánh giá'}
+                </p>
               </div>
             </li>
           ))}

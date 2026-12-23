@@ -25,7 +25,7 @@ const row = (
       constraintId: c.id,
       code: c.code,
       text: c.text,
-      deduction: c.deduction ?? 0,
+      deduction: c.deduction,
       outcome: lost[i] ? 'VIOLATION' : 'PASS',
       deducted: lost[i] ?? 0,
       evidence: [],

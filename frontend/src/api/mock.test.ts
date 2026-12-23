@@ -370,11 +370,11 @@ describe('describeProblem', () => {
     expect(describeProblem(err)).toBe('Sai tên đăng nhập hoặc mật khẩu.');
   });
 
-  it('hides deductions from a student, like the server', async () => {
+  it('hides the tests from a student but shows each deduction, like the server', async () => {
     const { lab } = await firstLabOf('sv.an');
     const seen = await api.getLab(lab.id);
     expect(seen.tests).toEqual([]);
-    expect(seen.constraints.every((c) => !('deduction' in c))).toBe(true);
+    expect(seen.constraints.every((c) => c.deduction > 0)).toBe(true);
   });
 
   it('turns Retry-After into minutes for a 429', () => {

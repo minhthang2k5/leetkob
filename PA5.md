@@ -87,6 +87,7 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 | 02 | The last submission before the deadline counts, whatever its result. A submission our system failed to judge is skipped. Before the deadline the review queue shows each student's latest one, under **Còn nhận bài** |
 | 03 | A lab has a deadline; a submission is refused by the time the server received it, not the time it was judged |
 | 04 | A student whose counted submission is not Accepted, or who has none, gets 0 |
+| 06 | From the moment a lab is open a student sees every constraint with its deduction. The submit form says how the code is reviewed: hard rules and a model, what the model receives, and that a TA decides, not the model |
 | 08 | Before publish a student sees the judge result only; after it, each deduction with its evidence and reason. Rejected proposals and `unsure` never show |
 | 10 | The review queue holds every violation, every `unsure`, and 10% of the passes, rounded up |
 | 11 | Mark = 10 − deductions, never below 0; one deduction per constraint |
@@ -96,7 +97,7 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 
 **Our own addition.** The FAQ says nothing about stopping a lab before its deadline. We let a TA do it, after a warning, so that a class that has finished does not wait. The announced deadline stays visible to students, and a closed lab is not reopened.
 
-**Where we do not follow the FAQ yet.** Decided by the team: none of these is on the walkthrough's path, so they wait for PA#6.
+**Where we do not follow the FAQ yet.** Decided by the team: the walkthrough does not depend on any of these, so they wait for PA#6. Only 09 can come up in it, when the model answers `unsure`.
 
 | FAQ | Today |
 |---|---|
@@ -104,7 +105,6 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 | 02 | At most 5 submissions per student per lab in 10 minutes. A student sees how many tests passed, not each test |
 | 04 | No manual mark for a submission that was not Accepted (optional in the FAQ) |
 | 05 | Limits are fixed: 2 s CPU, 5 s wall, 256 MB, 64 processes, 64 KB of output per test |
-| 06 | Before publish the student sees the constraints but not the size of each deduction |
 | 07 | Constraints cannot be edited after the lab is created |
 | 09, 10 | A TA may confirm an `unsure`, which then takes no marks off; a verdict outside the queue cannot be changed in the UI |
 

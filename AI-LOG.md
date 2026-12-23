@@ -865,6 +865,19 @@ Rejected: ba tab Chờ xử lý / Chấp nhận / Bác, vì tách các khoản c
 
 Verified: frontend 62/62, `lint`, build đạt. Trên trình duyệt với backend local: bài 58 dòng cuộn riêng trong khung, bấm mã ràng buộc thì nhảy tới dòng; bác một khoản và chấp nhận một khoản, điểm 3 → 7.
 
+## 2026-12-23 — N0: Sinh viên thấy mức trừ và cách bài được soát (FAQ-06)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: rà lại các chỗ còn lệch FAQ mà người chấm gặp trong 6 bước walkthrough, rồi làm FAQ-06.
+
+Kept: `GET /v1/labs/{labId}` trả `deduction` của từng ràng buộc cho cả sinh viên; trang nộp bài ghi rõ bài được soát bằng luật cứng và mô hình, mô hình nhận những gì, và trợ giảng là người quyết định. Test ẩn vẫn không gửi cho sinh viên.
+
+Changed: trợ lý từng ghi trong `PA5.md` rằng không chỗ lệch FAQ nào nằm trên đường đi của walkthrough. Rà lại thì FAQ-06 hiện ngay ở bước 2, nên câu đó sai và đã sửa.
+
+Rejected: làm luôn FAQ-07, FAQ-09 trước hạn nộp, vì đụng luồng review và phải kiểm lại nhiều hơn phần lợi.
+
+Verified: backend 177/177 (LB-13 đổi theo contract mới), frontend 62/62, `lint`, `typecheck`, `format:check`, build đạt; xem trang lab bằng tài khoản sinh viên ở local.
+
 ## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
 
 Tool: Claude Code (Anthropic Claude).
