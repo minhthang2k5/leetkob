@@ -917,6 +917,19 @@ Rejected: cho sandbox chạy hết mọi test, vì script deploy yêu cầu tri�
 
 Verified: backend 181/181, worker 79/79, frontend 67/67, load script 3/3, `lint`, `typecheck`, `format:check`, build đạt. Trên trình duyệt với backend local: nộp lần thứ 7 và 8 vẫn được, nộp lại ngay thì báo số giây phải đợi.
 
+## 2026-12-23 — N0: Đi thử 6 bước trên bản deploy và sửa dấu "≠" báo sai
+
+Tool: Claude Code (Anthropic Claude), điều khiển trình duyệt; người trong nhóm tự đăng nhập ba tài khoản.
+Asked for: đi đủ 6 bước chấm trên URL thật trước khi gắn tag.
+
+Kept: lab "Kiểm tra 6 bước - 23/12" trên server làm bằng chứng. Khiếu nại sớm trả `409 RESULTS_NOT_PUBLISHED`, khiếu nại lại trả `409 APPEAL_EXISTS`, khiếu nại bài người khác trả `404 SUBMISSION_NOT_FOUND`; điểm đổi 3 → 7 sau khi chấp nhận một khiếu nại.
+
+Changed: hàng đợi review gắn "≠" (dòng được trích không khớp với code) vào mọi dòng thụt lề dù trích đúng. Checker trích dòng đã bỏ khoảng trắng đầu dòng, còn giao diện chỉ bỏ khoảng trắng cuối. Lỗi có từ PA#3, trợ lý viết ra và đã nhiều lần chụp trang này mà không nhận thấy.
+
+Rejected: bỏ hẳn dấu "≠", vì nó vẫn cần khi trích sai dòng; test mới giữ trường hợp đó.
+
+Verified: xem bằng mắt trên bản deploy trước khi sửa và trên máy sau khi sửa; test frontend, `lint`, `typecheck`, build.
+
 ## 2026-12-23 — N0: Soát lại Run 4 trước khi gắn tag
 
 Tool: Claude Code (Anthropic Claude).

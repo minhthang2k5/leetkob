@@ -13,7 +13,7 @@ import { CodeListing } from '../../components/CodeListing';
 import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { VerdictMark } from '../../components/Badges';
-import { reviewEvidenceFromLines } from '../../lib/review-evidence';
+import { quoteMatchesLine, reviewEvidenceFromLines } from '../../lib/review-evidence';
 import { Icon, PageHead } from '../../components/ui';
 import { formatDue } from '../../lib/deadline';
 import {
@@ -233,14 +233,13 @@ function SubmissionReview({
   locked: boolean;
 }) {
   const [focus, setFocus] = useState<string | null>(null);
-  const codeLines = item.code.split('\n');
 
   const marks: Mark[] = item.verdicts.flatMap((v) =>
     v.evidence.map((e) => ({
       line: e.line,
       label: v.constraintCode,
       tone: verdictInForce(v),
-      matches: (codeLines[e.line - 1] ?? '').trimEnd() === e.text.trimEnd()
+      matches: quoteMatchesLine(item.code, e)
     }))
   );
   const total = item.verdicts.reduce((sum, v) => sum + effectiveDeduction(v), 0);

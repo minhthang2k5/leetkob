@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { reviewEvidenceFromLines, validReviewEvidence } from './review-evidence';
+import {
+  quoteMatchesLine,
+  reviewEvidenceFromLines,
+  validReviewEvidence
+} from './review-evidence';
 
 const code = [
   '#include <algorithm>',
@@ -61,5 +65,24 @@ describe('TA evidence built from the submitted source (B.6)', () => {
     expect(result.evidence).toHaveLength(20);
     expect(result.evidence.every((e) => e.text.length === 500)).toBe(true);
     expect(validReviewEvidence(result.evidence, 20)).toBe(true);
+  });
+});
+
+describe('a quoted line compared with the submitted source', () => {
+  it('matches the quote of the checker, which has no indentation', () => {
+    expect(quoteMatchesLine(code, { line: 4, text: 'std::sort(a, a + 3);' })).toBe(true);
+    expect(
+      quoteMatchesLine(code.replaceAll('\n', '\r\n'), {
+        line: 4,
+        text: 'std::sort(a, a + 3);'
+      })
+    ).toBe(true);
+  });
+  it('still reports a quote that is not on that line', () => {
+    expect(quoteMatchesLine(code, { line: 3, text: 'std::sort(a, a + 3);' })).toBe(false);
+    expect(quoteMatchesLine(code, { line: 4, text: 'std::sort(b, b + 3);' })).toBe(false);
+    expect(quoteMatchesLine(code, { line: 99, text: 'std::sort(a, a + 3);' })).toBe(
+      false
+    );
   });
 });

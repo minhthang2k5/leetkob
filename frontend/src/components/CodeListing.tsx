@@ -6,7 +6,7 @@ export interface Mark {
   /** Short margin note, e.g. the constraint code. */
   label: string;
   tone: VerdictValue;
-  /** True when the evidence text the checker quoted matches this line exactly. */
+  /** True when the evidence text the checker quoted matches this line, spaces around it aside. */
   matches: boolean;
 }
 
