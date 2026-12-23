@@ -20,6 +20,15 @@ export function pendingReviews(lab: LabSummary): number {
   return lab.stats.requiredReviews - lab.stats.reviewedRequired;
 }
 
+/** Has submissions, nothing left to review, marks not out: only the publish step remains. */
+export function readyToPublish(lab: LabSummary): boolean {
+  return (
+    lab.status !== 'PUBLISHED' &&
+    Boolean(lab.stats && lab.stats.submissions > 0) &&
+    pendingReviews(lab) <= 0
+  );
+}
+
 export const stateLabel: Record<LabState, string> = {
   REVIEW: 'Cần review',
   OPEN: 'Đang mở',

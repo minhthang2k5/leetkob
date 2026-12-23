@@ -10,6 +10,7 @@ import {
   AppealsOverviewPage,
   MarksOverviewPage,
   NotFoundPage,
+  PublishOverviewPage,
   ReviewOverviewPage
 } from './pages/OverviewPages';
 import { LabPage } from './pages/LabPage';
@@ -51,6 +52,7 @@ export function App() {
         <Route index element={<LabsPage />} />
         <Route path="classes/:classId" element={<LabsPage />} />
         <Route path="review" element={staffOnly(<ReviewOverviewPage />)} />
+        <Route path="publish" element={staffOnly(<PublishOverviewPage />)} />
         <Route path="appeals" element={staffOnly(<AppealsOverviewPage />)} />
         <Route path="marks" element={<MarksOverviewPage />} />
         <Route path="labs/new" element={staffOnly(<CreateLabPage />)} />

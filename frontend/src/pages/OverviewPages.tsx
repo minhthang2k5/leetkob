@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom';
 import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Empty, PageHead, Progress, StateBadge } from '../components/ui';
-import { labState, pendingReviews } from '../lib/labState';
+import { labState, pendingReviews, readyToPublish } from '../lib/labState';
 import { relativeTime } from '../lib/format';
 import { useAllLabs } from '../lib/useAllLabs';
+import type { LabWithClass } from '../lib/useAllLabs';
 import { useAppealCounts } from '../lib/useAppealCounts';
 import { FULL_MARKS } from '../api';
 
@@ -62,6 +63,70 @@ export function ReviewOverviewPage() {
         </ul>
       )}
     </>
+  );
+}
+
+/**
+ * Staff: labs whose review is done but whose marks are not out yet. Each links to the
+ * lab's own review page, where publishing is confirmed; nothing is published from here.
+ */
+export function PublishOverviewPage() {
+  const { labs, isPending, error } = useAllLabs();
+  const ready = labs.filter(readyToPublish);
+
+  return (
+    <>
+      <PageHead
+        title="Công bố điểm"
+        sub={
+          ready.length > 0
+            ? `${ready.length} lab đã review đủ, chỉ còn bấm công bố điểm.`
+            : 'Lab review xong mà chưa công bố sẽ hiện ở đây.'
+        }
+      />
+      {isPending && <Loading what="danh sách lab" />}
+      <ErrorNote error={error} />
+      {!isPending && !error && <ReadyLabs labs={ready} />}
+    </>
+  );
+}
+
+function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
+  if (labs.length === 0)
+    return (
+      <Empty title="Chưa có lab nào sẵn sàng công bố">
+        Lab cần có bài nộp và được review đủ các verdict bắt buộc.
+      </Empty>
+    );
+  return (
+    <ul className="row-list">
+      {labs.map((lab) => {
+        const { studentsSubmitted, students, requiredReviews } = lab.stats!;
+        return (
+          <li key={lab.id} className="row">
+            <div className="row-main">
+              <p className="row-kicker">{lab.cls.code}</p>
+              <h2 className="row-title">
+                <Link to={`/labs/${lab.id}/review`}>{lab.title}</Link>
+              </h2>
+              <p className="row-meta num">
+                {studentsSubmitted}/{students} sinh viên đã nộp
+              </p>
+              <p className="row-ready num">
+                {requiredReviews > 0
+                  ? `Đã review đủ ${requiredReviews}/${requiredReviews} verdict bắt buộc`
+                  : 'Không có verdict nào bắt buộc review'}
+              </p>
+            </div>
+            <div className="row-side">
+              <Link className="btn btn-primary" to={`/labs/${lab.id}/review`}>
+                Xem và công bố<span className="sr-only">: {lab.title}</span>
+              </Link>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
