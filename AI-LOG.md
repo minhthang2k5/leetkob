@@ -864,3 +864,16 @@ Changed: khi chạy thử, tiêu đề từng khoản có khoảng trống thừ
 Rejected: ba tab Chờ xử lý / Chấp nhận / Bác, vì tách các khoản của cùng một bài ra nhiều nơi; bắt review xong mới cho đóng nhận bài sớm, vì bài nộp lại sẽ làm TA review mãi không hết.
 
 Verified: frontend 62/62, `lint`, build đạt. Trên trình duyệt với backend local: bài 58 dòng cuộn riêng trong khung, bấm mã ràng buộc thì nhảy tới dòng; bác một khoản và chấp nhận một khoản, điểm 3 → 7.
+
+## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: viết `PA5.md` và `SELF_ASSESSMENT_REPORT.md` cho PA#5, thêm `pa5` vào danh sách tag chạy CI.
+
+Kept: số liệu lấy từ `load/RESULT.md`, log CI, contract và code. Phần lệch FAQ được liệt kê đủ kèm quyết định của nhóm.
+
+Changed: bản nháp của trợ lý ghi 26 test khiếu nại, đếm lại trong file là 27. Trạng thái `eval` từng PR lấy từ log CI, không theo câu "8/8 required checks" ở các mục trước: `eval` đỏ ở #41, #43, #45, #46.
+
+Rejected: chấm trọn điểm ngay từ bản nháp. Bản đầu tự chấm 95 và ghi lý do từng chỗ trừ; chỉ nâng lên sau khi các chỗ đó được làm xong (hạn nộp và bài cuối cùng theo FAQ, load test lượt 3 không lỗi, alert lỗi model). Điểm cuối do cả nhóm duyệt.
+
+Verified: mọi link tương đối trong hai file trỏ tới file có thật; `format:check` đạt. Chưa tự kiểm chứng: đăng nhập Grafana bằng tài khoản chỉ đọc, và walkthrough trên bản deploy.
