@@ -2537,17 +2537,48 @@ kbd {
 
 .appeal-card {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
 
-.appeal-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+/* The appeals stay near the code: long submissions scroll in their own box. */
+.appeal-sheet .listing-paper {
+  max-height: 50vh;
+}
+
+.appeal-count {
+  font-size: var(--t-md);
+}
+
+.appeal-gained {
+  color: var(--published);
+  font-weight: 700;
+}
+
+.appeal-meta-label {
+  color: var(--muted);
+}
+
+.appeal-show {
+  cursor: pointer;
+  color: var(--primary-ink);
+}
+
+.appeal-show:hover {
+  border-color: var(--primary);
+}
+
+.queue-done {
+  font-size: var(--t-xs);
+  color: var(--published);
+  font-weight: 700;
+  text-align: right;
 }
 
 .appeal-card-title {
+  margin: 0;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -2559,15 +2590,6 @@ kbd {
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--t-base);
-}
-
-.appeal-quote {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface-sunk);
-  color: var(--ink-2);
 }
 
 .appeal-decide {

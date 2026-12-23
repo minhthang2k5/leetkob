@@ -125,7 +125,7 @@ export function StudentSubmit({
                 key={s.id}
                 s={s}
                 tag={
-                  s.id !== counted ? null : closed ? 'Bài tính điểm' : 'Đang được tính'
+                  s.id !== counted ? null : closed ? 'Bài tính điểm' : 'Bài sẽ tính điểm'
                 }
               />
             ))}

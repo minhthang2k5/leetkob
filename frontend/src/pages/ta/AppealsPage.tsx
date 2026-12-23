@@ -2,25 +2,26 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, FULL_MARKS } from '../../api';
-import type { Appeal, AppealStatus, StudentResult } from '../../api';
+import type { Appeal, Constraint, StudentResult } from '../../api';
+import { CodeListing } from '../../components/CodeListing';
+import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
 import { Empty, Icon, PageHead } from '../../components/ui';
-import { appealDeadline } from '../../lib/appeals';
+import { appealDeadline, groupByStudent } from '../../lib/appeals';
+import type { AppealGroup } from '../../lib/appeals';
+import { formatDue } from '../../lib/deadline';
 import { formatTime } from '../../lib/format';
 
-// docs/contract/pa5-interfaces.md section 2: the TA reads each appeal and decides once.
+type Tab = 'todo' | 'done';
 
-const tabs: { status: AppealStatus; label: string }[] = [
-  { status: 'PENDING', label: 'Chờ xử lý' },
-  { status: 'ACCEPTED', label: 'Chấp nhận' },
-  { status: 'REJECTED', label: 'Bác' }
-];
-
+/**
+ * Appeals of one lab (pa5-interfaces.md section 2). The TA picks a student, reads the whole
+ * submission, then decides each appeal below it, once.
+ */
 export function AppealsPage() {
   const { labId = '' } = useParams();
-  const [tab, setTab] = useState<AppealStatus>('PENDING');
-  // Cards decided from this page stay in view until the tab changes, with the outcome.
-  const [recent, setRecent] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState<Tab>('todo');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const lab = useQuery({ queryKey: ['lab', labId], queryFn: () => api.getLab(labId) });
   const appeals = useQuery({
     queryKey: ['appeals', labId],
@@ -35,8 +36,14 @@ export function AppealsPage() {
   if (lab.error) return <ErrorNote error={lab.error} title="Không mở được lab" />;
 
   const deadline = appealDeadline(lab.data.publishedAt);
-  const list = appeals.data ?? [];
-  const shown = list.filter((a) => a.status === tab || recent.has(a.id));
+  const groups = groupByStudent(appeals.data ?? []);
+  const inTab = (g: AppealGroup, t: Tab) =>
+    t === 'todo' ? g.pending > 0 : g.pending === 0;
+  // A student just finished stays in the list until the TA moves on, with the outcome.
+  const shown = groups.filter((g) => inTab(g, tab) || g.submissionId === selectedId);
+  const selected = shown.find((g) => g.submissionId === selectedId) ?? shown[0];
+  const waiting = groups.filter((g) => g.pending > 0);
+  const total = waiting.reduce((sum, g) => sum + g.pending, 0);
 
   return (
     <>
@@ -50,76 +57,183 @@ export function AppealsPage() {
         title="Khiếu nại"
         sub={
           deadline
-            ? `Công bố ${formatTime(lab.data.publishedAt)} · nhận khiếu nại tới ${formatTime(deadline.toISOString())}.`
+            ? `${total > 0 ? `${total} khoản của ${waiting.length} sinh viên đang chờ.` : 'Không còn khoản nào đang chờ.'} Nhận khiếu nại tới ${formatDue(deadline.toISOString())}.`
             : 'Chưa công bố nên chưa có khiếu nại.'
-        }
-        actions={
-          <div className="chips" role="group" aria-label="Lọc theo trạng thái">
-            {tabs.map((t) => (
-              <button
-                key={t.status}
-                type="button"
-                className={`chip ${tab === t.status ? 'is-on' : ''}`}
-                aria-pressed={tab === t.status}
-                onClick={() => {
-                  setTab(t.status);
-                  setRecent(new Set());
-                }}
-              >
-                {t.label}
-                <span className="chip-count num">
-                  {list.filter((a) => a.status === t.status).length}
-                </span>
-              </button>
-            ))}
-          </div>
         }
       />
       {appeals.isPending && <Loading what="khiếu nại" />}
       <ErrorNote error={appeals.error} />
-      {appeals.data && shown.length === 0 && (
-        <Empty
-          title={
-            tab === 'PENDING'
-              ? 'Không còn khiếu nại nào chờ xử lý'
-              : 'Chưa có khiếu nại nào'
-          }
-        >
+      {appeals.data && groups.length === 0 && (
+        <Empty title="Chưa có khiếu nại nào">
           {lab.data.status === 'PUBLISHED'
             ? 'Sinh viên khiếu nại được trong 7 ngày sau khi công bố, mỗi khoản trừ một lần.'
             : 'Khiếu nại mở sau khi bạn công bố điểm lab này.'}
         </Empty>
       )}
+      {groups.length > 0 && (
+        <div className="review-grid">
+          <nav className="queue" aria-label="Sinh viên khiếu nại">
+            <div className="queue-filter" role="group" aria-label="Lọc theo trạng thái">
+              {(['todo', 'done'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={tab === t}
+                  className={tab === t ? 'is-on' : ''}
+                  onClick={() => {
+                    setTab(t);
+                    setSelectedId(null);
+                  }}
+                >
+                  {t === 'todo' ? 'Cần xử lý' : 'Đã xong'} (
+                  {groups.filter((g) => inTab(g, t)).length})
+                </button>
+              ))}
+            </div>
+            {shown.length === 0 ? (
+              <p className="hint queue-empty">
+                {tab === 'todo'
+                  ? 'Bạn đã xử lý hết. Chuyển sang “Đã xong” để xem lại.'
+                  : 'Chưa xử lý xong sinh viên nào.'}
+              </p>
+            ) : (
+              <ol>
+                {shown.map((g) => (
+                  <li key={g.submissionId}>
+                    <button
+                      type="button"
+                      className={`queue-row${g === selected ? ' is-active' : ''}`}
+                      aria-current={g === selected}
+                      onClick={() => setSelectedId(g.submissionId)}
+                    >
+                      <span className="queue-name">{g.studentName}</span>
+                      <span className={g.pending > 0 ? 'queue-open' : 'queue-done'}>
+                        {g.pending > 0 ? `${g.pending} đang chờ` : 'Xong'}
+                      </span>
+                      <span className="queue-time num">{g.appeals.length} khoản</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </nav>
+          {selected && (
+            <StudentAppeals
+              key={selected.submissionId}
+              group={selected}
+              labId={labId}
+              constraints={lab.data.constraints}
+              result={results.data?.items.find(
+                (r) => r.submissionId === selected.submissionId
+              )}
+              onDecided={() => setSelectedId(selected.submissionId)}
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function StudentAppeals({
+  group,
+  labId,
+  constraints,
+  result,
+  onDecided
+}: {
+  group: AppealGroup;
+  labId: string;
+  constraints: Constraint[];
+  result?: StudentResult;
+  onDecided: () => void;
+}) {
+  const [focus, setFocus] = useState<string | null>(null);
+  const sub = useQuery({
+    queryKey: ['submission', group.submissionId],
+    queryFn: () => api.getSubmission(group.submissionId)
+  });
+  const marks: Mark[] = (result?.constraints ?? []).flatMap((c) =>
+    c.evidence.map((e) => ({
+      line: e.line,
+      label: c.code,
+      tone: 'VIOLATION',
+      matches: true
+    }))
+  );
+  const atPublish = result?.markChanges[0]?.oldScore;
+  const gained =
+    result && atPublish !== undefined ? Math.max(0, result.score - atPublish) : 0;
+
+  function show(code: string) {
+    setFocus(code);
+    const line = marks.find((m) => m.label === code)?.line;
+    if (line) document.getElementById(`L${line}`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  return (
+    <section className="sheet appeal-sheet" aria-label={`Bài của ${group.studentName}`}>
+      <div className="sheet-head">
+        <div>
+          <h2>{group.studentName}</h2>
+          {sub.data && (
+            <p className="panel-meta">
+              Nộp lúc {formatTime(sub.data.createdAt)}, bài tính điểm
+            </p>
+          )}
+        </div>
+        {result && (
+          <p className="sheet-total">
+            <span className="sheet-score">
+              <strong className="num">{result.score}</strong>
+              <span>/ {FULL_MARKS}</span>
+            </span>
+            {gained > 0 && <span className="appeal-gained num">+{gained}</span>}
+          </p>
+        )}
+      </div>
+      {sub.isPending && <Loading what="bài nộp" />}
+      <ErrorNote error={sub.error} title="Không mở được bài nộp" />
+      {sub.data && <CodeListing code={sub.data.code} marks={marks} focus={focus} />}
+      <h3 className="appeal-count">{group.appeals.length} khoản khiếu nại</h3>
       <div className="appeal-list">
-        {shown.map((a) => (
+        {group.appeals.map((a) => (
           <AppealCard
             key={a.id}
             appeal={a}
             labId={labId}
-            result={results.data?.items.find((r) => r.submissionId === a.submissionId)}
-            onDecided={() => setRecent((prev) => new Set(prev).add(a.id))}
+            constraint={constraints.find((c) => c.id === a.constraintId)}
+            result={result}
+            onShow={() => show(a.constraintCode)}
+            onDecided={onDecided}
           />
         ))}
       </div>
-    </>
+    </section>
   );
 }
 
 function AppealCard({
   appeal,
   labId,
+  constraint,
   result,
+  onShow,
   onDecided
 }: {
   appeal: Appeal;
   labId: string;
+  constraint?: Constraint;
   result?: StudentResult;
+  /** Points at this deduction's lines in the code above. */
+  onShow: () => void;
   onDecided: () => void;
 }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [raced, setRaced] = useState(false);
   const row = result?.constraints.find((c) => c.constraintId === appeal.constraintId);
+  const deduction = constraint?.deduction ?? row?.deduction ?? '?';
 
   const decide = useMutation({
     mutationFn: (decision: 'ACCEPTED' | 'REJECTED') =>
@@ -153,7 +267,7 @@ function AppealCard({
   const ready = reason.trim().length > 0 && !decide.isPending;
 
   return (
-    <article className="panel appeal-card" aria-labelledby={`appeal-${appeal.id}`}>
+    <article className="appeal-card" aria-labelledby={`appeal-${appeal.id}`}>
       {raced && (
         <p className="note note-warn" role="alert">
           <span>
@@ -162,34 +276,28 @@ function AppealCard({
           </span>
         </p>
       )}
-      <div className="appeal-card-head">
-        <h2 id={`appeal-${appeal.id}`} className="appeal-card-title">
-          <span>{appeal.studentName}</span>
+      <h4 id={`appeal-${appeal.id}`} className="appeal-card-title">
+        {row && row.evidence.length > 0 ? (
+          <button
+            type="button"
+            className="code-chip appeal-show"
+            title="Chỉ dòng code bị trừ"
+            onClick={onShow}
+          >
+            {appeal.constraintCode}
+          </button>
+        ) : (
           <span className="code-chip">{appeal.constraintCode}</span>
-          {row && <span className="appeal-card-text">{row.text}</span>}
-          {row && row.deduction > 0 && (
-            <span className="cell-bad num">−{row.deduction}</span>
-          )}
-        </h2>
-        <p className="panel-meta">
-          Gửi {formatTime(appeal.createdAt)} ·{' '}
-          <Link to={`/submissions/${appeal.submissionId}`}>xem bài nộp</Link>
-        </p>
-      </div>
-      <blockquote className="appeal-quote">“{appeal.explanation}”</blockquote>
-      {row && row.evidence.length > 0 && (
-        <ul className="evidence-list">
-          {row.evidence.map((e) => (
-            <li key={`${e.line}-${e.text}`}>
-              <span className="num">dòng {e.line}</span>
-              <code>{e.text}</code>
-            </li>
-          ))}
-        </ul>
-      )}
+        )}
+        <span className="appeal-card-text">{constraint?.text}</span>
+        <span className="cell-bad num">−{deduction}</span>
+      </h4>
+      <p>
+        <span className="appeal-meta-label">Sinh viên viết:</span> “{appeal.explanation}”
+      </p>
       {row?.reason && (
-        <p className="breakdown-note">
-          <strong>Lý do trừ ban đầu:</strong> {row.reason}
+        <p>
+          <span className="appeal-meta-label">Lý do đã trừ:</span> {row.reason}
         </p>
       )}
 
@@ -212,7 +320,7 @@ function AppealCard({
               disabled={!ready}
               onClick={() => decide.mutate('ACCEPTED')}
             >
-              Chấp nhận, bỏ khoản −{row?.deduction ?? '?'}
+              Chấp nhận, bỏ khoản −{deduction}
             </button>
             <button
               type="button"
@@ -223,9 +331,8 @@ function AppealCard({
               Bác khiếu nại
             </button>
             <span className="hint">
-              {after !== null &&
-                `Điểm hiện tại ${current} → sau khi chấp nhận ${after}. `}
-              Quyết định không sửa lại được.
+              {after !== null && `Chấp nhận thì điểm ${current} → ${after}. `}
+              Không sửa lại được.
             </span>
           </div>
         </form>

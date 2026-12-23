@@ -851,3 +851,16 @@ Changed: 28 test cũ đỏ sau khi đổi quy tắc; sửa dữ liệu test theo
 Rejected: tự công bố khi hết hạn (FAQ-12 để TA bấm); ẩn lab chưa hết hạn khỏi hàng chờ (lệch FAQ-02), thay vào đó để riêng bên dưới và không cộng vào số đếm ở menu; mở lại lab đã đóng.
 
 Verified: backend 177/177, worker 79/79 (sandbox thật), checker 99/99, frontend 59/59, `lint`, `typecheck`, `format:check`, build đạt. Với backend và worker local: đi đủ 6 bước walkthrough; bài đúng rồi nộp lại bài sai thì 0 điểm; trang sinh viên tự khoá khi tới hạn mà không tải lại.
+
+## 2026-12-23 — N0: Trang Khiếu nại đọc trọn bài trước khi quyết định
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: sau khi chạy thử kịch bản demo, gom khiếu nại theo sinh viên, bấm vào thấy toàn bộ code với phần khiếu nại ngay bên dưới; đổi nhãn "Đang được tính" vì dễ hiểu nhầm; ô hạn nộp hiện ngày/tháng/năm.
+
+Kept: danh sách sinh viên bên trái, ai chờ lâu nhất đứng trước; code đầy đủ với dòng bị trừ tô đỏ; các khoản khiếu nại xếp theo mã ràng buộc. Không đổi API. Ô ngày tự viết thay ô ngày của trình duyệt, vì ô có sẵn hiện 12/30/2026 hay 30/12/2026 tuỳ ngôn ngữ của máy.
+
+Changed: khi chạy thử, tiêu đề từng khoản có khoảng trống thừa do lề mặc định của `h4`; đã bỏ.
+
+Rejected: ba tab Chờ xử lý / Chấp nhận / Bác, vì tách các khoản của cùng một bài ra nhiều nơi; bắt review xong mới cho đóng nhận bài sớm, vì bài nộp lại sẽ làm TA review mãi không hết.
+
+Verified: frontend 62/62, `lint`, build đạt. Trên trình duyệt với backend local: bài 58 dòng cuộn riêng trong khung, bấm mã ràng buộc thì nhảy tới dòng; bác một khoản và chấp nhận một khoản, điểm 3 → 7.
