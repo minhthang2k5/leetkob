@@ -10,13 +10,18 @@ import type { LabWithClass } from '../lib/useAllLabs';
 import { useAppealCounts } from '../lib/useAppealCounts';
 import { FULL_MARKS } from '../api';
 
-/** Staff: every lab that still blocks publishing, most work first. */
+/**
+ * Staff: labs past their deadline that still need reviews, most work first; below them, labs
+ * still open, whose list is provisional (FAQ-02) and adds nothing to the sidebar count.
+ */
 export function ReviewOverviewPage() {
   const { labs, isPending, error } = useAllLabs();
   const waiting = labs
     .filter((l) => pendingReviews(l) > 0)
     .sort((a, b) => pendingReviews(b) - pendingReviews(a));
-  const total = waiting.reduce((sum, l) => sum + pendingReviews(l), 0);
+  const due = waiting.filter((l) => !l.isOpen);
+  const open = waiting.filter((l) => l.isOpen);
+  const total = due.reduce((sum, l) => sum + pendingReviews(l), 0);
 
   return (
     <>
@@ -24,46 +29,70 @@ export function ReviewOverviewPage() {
         title="Hàng đợi review"
         sub={
           total > 0
-            ? `${total} verdict ở ${waiting.length} lab đang chờ bạn trước khi công bố điểm.`
+            ? `${total} verdict ở ${due.length} lab đang chờ bạn trước khi công bố điểm.`
             : 'Mọi verdict bắt buộc đã được review.'
         }
       />
       {isPending && <Loading what="hàng đợi" />}
       <ErrorNote error={error} />
-      {!isPending && waiting.length === 0 && (
+      {!isPending && due.length === 0 && (
         <Empty title="Không còn gì cần review">
-          Khi có bài Accepted bị đánh vi phạm, chưa chắc, hoặc rơi vào mẫu 10% bài đạt,
-          bài đó sẽ hiện ở đây.
+          Khi lab hết hạn nộp, kết quả vi phạm, chưa chắc và mẫu 10% kết quả đạt sẽ hiện ở
+          đây.
         </Empty>
       )}
-      {waiting.length > 0 && (
-        <ul className="row-list">
-          {waiting.map((lab) => (
-            <li key={lab.id} className="row">
-              <div className="row-main">
-                <p className="row-kicker">{lab.cls.code}</p>
-                <h2 className="row-title">
-                  <Link to={`/labs/${lab.id}/review`}>{lab.title}</Link>
-                </h2>
-                <Progress
-                  label="Review bắt buộc đã xong"
-                  done={lab.stats!.reviewedRequired}
-                  total={lab.stats!.requiredReviews}
-                  tone="review"
-                />
-              </div>
-              <div className="row-side">
-                <span className="row-figure num">{pendingReviews(lab)}</span>
-                <span className="row-figure-label">đang chờ</span>
-                <Link className="btn btn-secondary" to={`/labs/${lab.id}/review`}>
-                  Mở hàng đợi<span className="sr-only">: {lab.title}</span>
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {due.length > 0 && <WaitingLabs labs={due} />}
+      {open.length > 0 && (
+        <section className="review-open" aria-labelledby="review-open-h">
+          <h2 id="review-open-h">Còn nhận bài</h2>
+          <p className="hint">
+            Chưa cần review ngay. Bạn xem trước được, nhưng sinh viên nộp lại thì bạn phải
+            review bài mới.
+          </p>
+          <WaitingLabs labs={open} />
+        </section>
       )}
     </>
+  );
+}
+
+function WaitingLabs({ labs }: { labs: LabWithClass[] }) {
+  return (
+    <ul className="row-list">
+      {labs.map((lab) => (
+        <li key={lab.id} className="row">
+          <div className="row-main">
+            <p className="row-kicker">{lab.cls.code}</p>
+            <h3 className="row-title">
+              <Link to={`/labs/${lab.id}/review`}>{lab.title}</Link>
+            </h3>
+            {lab.isOpen && (
+              <p className="row-open num">
+                {lab.dueAt
+                  ? `Còn nhận bài tới ${formatDue(lab.dueAt)}`
+                  : 'Còn nhận bài, chưa đặt hạn nộp'}
+              </p>
+            )}
+            <Progress
+              label="Review bắt buộc đã xong"
+              done={lab.stats!.reviewedRequired}
+              total={lab.stats!.requiredReviews}
+              tone="review"
+            />
+          </div>
+          <div className="row-side">
+            <span className="row-figure num">{pendingReviews(lab)}</span>
+            <span className="row-figure-label">
+              {lab.isOpen ? 'tính tới lúc này' : 'đang chờ'}
+            </span>
+            <Link className="btn btn-secondary" to={`/labs/${lab.id}/review`}>
+              {lab.isOpen ? 'Xem trước' : 'Mở hàng đợi'}
+              <span className="sr-only">: {lab.title}</span>
+            </Link>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

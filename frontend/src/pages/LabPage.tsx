@@ -87,7 +87,7 @@ export function LabPage() {
                 </Link>
               )}
               <Link
-                className={`btn ${pending > 0 ? 'btn-primary' : 'btn-secondary'}`}
+                className={`btn ${pending > 0 && !lab.data.isOpen ? 'btn-primary' : 'btn-secondary'}`}
                 to={`/labs/${labId}/review`}
               >
                 Hàng đợi review

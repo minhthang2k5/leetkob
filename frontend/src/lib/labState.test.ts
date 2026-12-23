@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LabStats, LabSummary } from '../api';
-import { readyToPublish } from './labState';
+import { dueReviews, labState, pendingReviews, readyToPublish } from './labState';
 
 const lab = (stats: Partial<LabStats>, status: LabSummary['status'] = 'DRAFT') =>
   ({
@@ -23,6 +23,22 @@ const lab = (stats: Partial<LabStats>, status: LabSummary['status'] = 'DRAFT') =
       ...stats
     }
   }) satisfies LabSummary;
+
+describe('reviews while the lab is open', () => {
+  const waiting = lab({ reviewedRequired: 1 });
+
+  it('are counted but not due, so the lab is not marked as needing review', () => {
+    const open = { ...waiting, isOpen: true };
+    expect(pendingReviews(open)).toBe(3);
+    expect(dueReviews(open)).toBe(0);
+    expect(labState(open)).toBe('OPEN');
+  });
+
+  it('become due once it closes', () => {
+    expect(dueReviews(waiting)).toBe(3);
+    expect(labState(waiting)).toBe('REVIEW');
+  });
+});
 
 describe('readyToPublish', () => {
   it('is ready once every required review is done, or none was required', () => {

@@ -838,3 +838,16 @@ Rejected:
 - Đặt `FITAI_API_KEY` vào `deploy/.env` hoặc `backend/.env` (chỉ đặt trong `deploy/.env.worker` quyền `600` trên VM#2).
 
 Verified: PR #47 xanh 9/9 job CI (gồm `eval`); `@leetkob/checker` 99/99 PASS (gồm `openai-compat-judge.spec.ts` 4/4), `@leetkob/worker` `config.spec.ts` 13/13 PASS, `format:check`, `lint`, `typecheck`, `node scripts/check-eval-data.mjs` PASS; quét 1.741 dòng log production VM#2 (`backend`/`worker`/`web`) đạt `0` leak secret/prompt/tên SV; đối chiếu Grafana Loki (`2026-12-22 05:20–05:40Z`) xác nhận toàn bộ 49 lỗi Run 1 (7) + Run 2 (42) đều là `HTTP 429` (`provider=gemini`); kiểm chứng sống `fitai-smoke` (`2/2 OK`, `$0.0002834`/bài) và **Load Test Run 3 (`run3-fitai`, lab `bdcae915-905b-4ebb-8020-94acb3a80426`, `06:26:26Z–06:28:19Z`)**: `80/80 JUDGED/ACCEPTED` trong **`104.052s` (-72.5% vs Run 1)**, E2E `p50 = 51.49s` / `p95 = 87.94s`, **`80/80` `Qwen-27B` `OK`, `0` lỗi, `0` `UNSURE`**, chi phí thật cả lab 80 SV chỉ **`$0.022669`** (`$0.000283`/bài, `< 0.8%` trần `$3.00`), VM2 `load avg 2.07` (2/2 vCPU); preview Alert `FU-3` trên Grafana Cloud trả `0 (Normal)`.
+
+## 2026-12-23 — N0: Hạn nộp, đóng sớm, tính bài nộp cuối cùng (FAQ-02, FAQ-03, FAQ-12)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: cho lab có hạn nộp, chỉ công bố sau khi hết hạn, và tính điểm theo bài nộp cuối cùng thay cho bài Accepted mới nhất, áp dụng cho mọi lab.
+
+Kept: `labs.dueAt`, `labs.closedAt` (migration chỉ thêm cột cho phép null), `409 LAB_CLOSED` khi nộp muộn, `409 LAB_OPEN` khi công bố sớm, `POST /v1/labs/{labId}/close`. Một quy tắc bài được tính dùng chung cho điểm, hàng chờ, khiếu nại, sửa điểm và mẫu 10%. Bài `FAILED` do lỗi hệ thống được bỏ qua, lấy bài đã chấm trước đó.
+
+Changed: 28 test cũ đỏ sau khi đổi quy tắc; sửa dữ liệu test theo contract mới, không bỏ hay nới phép kiểm nào. Worker rút mẫu 10% trước khi ghi trạng thái `JUDGED`, nên sẽ bỏ sót chính bài vừa chấm; chuyển xuống sau và thêm test nộp lại. Xem trên trình duyệt thấy thẻ lab vẫn ghi hạn cũ sau khi đóng sớm, và dòng code dài đẩy khung kết quả ra ngoài trang review; đã sửa cả hai.
+
+Rejected: tự công bố khi hết hạn (FAQ-12 để TA bấm); ẩn lab chưa hết hạn khỏi hàng chờ (lệch FAQ-02), thay vào đó để riêng bên dưới và không cộng vào số đếm ở menu; mở lại lab đã đóng.
+
+Verified: backend 177/177, worker 79/79 (sandbox thật), checker 99/99, frontend 59/59, `lint`, `typecheck`, `format:check`, build đạt. Với backend và worker local: đi đủ 6 bước walkthrough; bài đúng rồi nộp lại bài sai thì 0 điểm; trang sinh viên tự khoá khi tới hạn mà không tải lại.

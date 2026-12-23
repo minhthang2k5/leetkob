@@ -4,7 +4,7 @@ import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Empty, Icon, PageHead, Progress, StateBadge } from '../components/ui';
 import type { LabState } from '../lib/labState';
-import { labState, pendingReviews, stateLabel } from '../lib/labState';
+import { dueReviews, labState, stateLabel } from '../lib/labState';
 import { formatDue } from '../lib/deadline';
 import { relativeTime } from '../lib/format';
 import type { LabWithClass } from '../lib/useAllLabs';
@@ -159,7 +159,7 @@ function CardTop({ lab, state }: { lab: LabWithClass; state: LabState }) {
 function StaffCard({ lab }: { lab: LabWithClass }) {
   const state = labState(lab);
   const s = lab.stats;
-  const pending = pendingReviews(lab);
+  const pending = dueReviews(lab);
 
   return (
     <article className="lab-card" aria-labelledby={`lab-${lab.id}`}>
