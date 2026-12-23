@@ -242,7 +242,7 @@ RFC 9457 problem details exactly as in `publish.md` section 2. Every slug there 
 | `submission-not-found`  | 404         | `SUBMISSION_NOT_FOUND`  | Submission not found  | `submissionId` is a valid UUID but no submission exists, or it belongs to another student.                                 |
 | `verdict-not-found`     | 404         | `VERDICT_NOT_FOUND`     | Verdict not found     | `verdictId` is a valid UUID but no verdict exists.                                                                         |
 | `lab-published`         | 409         | `LAB_PUBLISHED`         | Lab already published | Submitting to, or reviewing a verdict of, a lab that is already published.                                                 |
-| `rate-limited`          | 429         | `RATE_LIMITED`          | Too many submissions  | A student exceeded the submission limit (B.5). The response has a `Retry-After` header in seconds.                         |
+| `rate-limited`          | 429         | `RATE_LIMITED`          | Too many submissions  | A student submitted again too soon (B.5).     The response has a `Retry-After` header in seconds.                         |
 | `results-not-published` | 409         | `RESULTS_NOT_PUBLISHED` | Results not published | A student asks for the results (B.7) of a lab that is not published yet.                                                   |
 
 `invalid-request` (400) also covers a body that fails validation; `errors[]` lists each `{ pointer, detail }`.
@@ -354,9 +354,14 @@ Submission = {
 - Only a **student enrolled in the lab's class** may submit; a TA or an admin gets `403 FORBIDDEN`. A published lab
   takes no more submissions: `409 LAB_PUBLISHED`; nor does one past its deadline: `409 LAB_CLOSED` (`pa5-interfaces.md`
   section 11). `code` must not be blank and is at most 64 KB (UTF-8); the body at most 256 KB.
-- **Submission limit:** a student may submit at most **5 times per 10 minutes per lab**; above it `429 RATE_LIMITED`.
-  The window slides: `Retry-After` is the number of seconds until the oldest of those 5 leaves the window. Two
-  requests at the same moment cannot both pass the limit. The numbers are N0's decision and may change in a PR to this file.
+- **Submission limit:** before the deadline a student may submit as often as they like, as
+  [FAQ-02](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-02) says, but **at least 10 seconds apart in
+  one lab**; sooner is `429 RATE_LIMITED`, and `Retry-After` is the number of seconds left (changed 2026-12-23; it was 5
+  per 10 minutes). Of two requests at the same moment one passes. The gap is a team decision: it keeps one student from
+  filling the queue.
+- **Per test** (FAQ-02): tests run in order and stop at the first one that fails. So tests 1 to `testsPassed` passed, the
+  next one ended with `result`, and the rest did not run. A client shows each test from these fields; the input and
+  output of a test are never sent to a student.
 - Before the lab is published, a student's `Submission` **never** contains constraint verdicts or deductions.
 - A student asking for another student's submission gets `404 SUBMISSION_NOT_FOUND` (does not reveal that it exists).
 - Only `GET /v1/submissions/{submissionId}` carries `code`: the source exactly as submitted (comments included), for
@@ -512,4 +517,4 @@ StudentResult = {
 | Hard rules parse C++ with `web-tree-sitter` (new dependency, agreed by the team).                                            | Team decision, 23/11 meeting.                                                             | Team notes.                                  |
 | Students see judge status and result only, never verdicts or deductions, before publish.                                     | From the product owners' FAQ.                                                             | [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-08) (2026-10-25). |
 | Login with username + password (`scrypt`), opaque session token.                                                             | Team default.                                                                             | Team notes.                                  |
-| Submission limit 5 per 10 minutes per lab.                                                                                   | Team default (N0).                                                                        | Team notes.                                  |
+| Submissions of one student at least 10 s apart.                                                                              | Team default (N0).                                                                        | Team notes.                                  |
