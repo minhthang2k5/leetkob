@@ -54,3 +54,12 @@ export function reviewEvidenceFromLines(
     };
   return { evidence, error: null };
 }
+
+/**
+ * Whether a quote is really the line it names. The checker quotes a line without its
+ * indentation (contract B.6), so the spaces around it say nothing about a wrong quote.
+ */
+export function quoteMatchesLine(code: string, quote: EvidenceLine): boolean {
+  const line = code.split('\n')[quote.line - 1];
+  return line !== undefined && line.trim() === quote.text.trim();
+}
