@@ -182,7 +182,7 @@ describe('mock API keeps the server rules the UI relies on', () => {
       // Only the final outcome reaches the student, never the model's own verdict.
       expect(JSON.stringify(mine)).not.toMatch(/"verdict"|"source"|UNSURE/);
     } else {
-      expect(mine.score).toBeNull();
+      expect(mine.score).toBe(0);
     }
     const card = (await api.listLabs(lab.classId)).find((l) => l.id === lab.id)!;
     expect(card.stats).toBeUndefined();

@@ -133,7 +133,8 @@ export function studentResult(
       status: 'NO_ACCEPTED_SUBMISSION' as const,
       submissionId: null,
       submittedAt: null,
-      score: null,
+      // FAQ-04: no Accepted submission is worth 0; `status` tells it from a real 0.
+      score: 0,
       totalDeduction: 0,
       constraints: [],
       markChanges: []

@@ -89,23 +89,16 @@ function MarksTable({
   }
   const codes =
     items.find((i) => i.constraints.length)?.constraints.map((c) => c.code) ?? [];
-  const scored = items.filter((i) => i.score !== null);
-  const average =
-    scored.length === 0
-      ? null
-      : scored.reduce((sum, i) => sum + (i.score ?? 0), 0) / scored.length;
+  const accepted = items.filter((i) => i.status === 'SCORED').length;
+  const average = items.reduce((sum, i) => sum + i.score, 0) / items.length;
 
   return (
     <section className="panel">
       <div className="panel-head">
         <h2>{items.length} sinh viên</h2>
         <p className="panel-meta">
-          {scored.length} có bài tính điểm
-          {average !== null && (
-            <>
-              , điểm trung bình <strong className="num">{average.toFixed(1)}</strong>
-            </>
-          )}
+          {accepted} có bài Accepted, điểm trung bình{' '}
+          <strong className="num">{average.toFixed(1)}</strong>
         </p>
       </div>
       <div className="table-wrap">
@@ -147,20 +140,14 @@ function MarksTable({
                     );
                   })}
                   <td className="num-col num">
-                    {r.score === null ? '–' : r.totalDeduction}
+                    {r.status === 'SCORED' ? r.totalDeduction : '–'}
                   </td>
                   <td className="num-col">
-                    {r.score === null ? (
-                      '–'
-                    ) : (
-                      <>
-                        <strong className="score-cell num">{r.score}</strong>
-                        {r.markChanges.at(-1)?.kind === 'MANUAL_ADJUSTMENT' && (
-                          <span className="tag tag-edited" title="Điểm đã sửa tay">
-                            đã sửa
-                          </span>
-                        )}
-                      </>
+                    <strong className="score-cell num">{r.score}</strong>
+                    {r.markChanges.at(-1)?.kind === 'MANUAL_ADJUSTMENT' && (
+                      <span className="tag tag-edited" title="Điểm đã sửa tay">
+                        đã sửa
+                      </span>
                     )}
                   </td>
                   <td>
@@ -186,7 +173,7 @@ function MarksTable({
                     <td colSpan={codes.length + 5}>
                       <div className="mark-detail">
                         <Breakdown constraints={r.constraints} staff />
-                        {published && r.submissionId && r.score !== null && (
+                        {published && r.submissionId && (
                           <div className="mark-side">
                             <MarkEditor
                               labId={labId}
@@ -335,10 +322,17 @@ export function ResultDetail({
   const [appealing, setAppealing] = useState<ResultConstraint | null>(null);
   if (result.status === 'NO_ACCEPTED_SUBMISSION') {
     return (
-      <Empty title="Không có bài để tính điểm">
-        Điểm tính trên bài Accepted mới nhất của bạn, và bạn chưa có bài nào qua hết test
-        của lab này.
-      </Empty>
+      <section className="panel result">
+        <div className="result-score">
+          <p className="result-figure">
+            <span className="score-num num">{result.score}</span>
+            <span className="score-of">/ {FULL_MARKS}</span>
+          </p>
+          <p className="result-caption">
+            Bạn chưa có bài nào qua hết test của lab này nên được {result.score} điểm.
+          </p>
+        </div>
+      </section>
     );
   }
   const deadline = appealDeadline(publishedAt);

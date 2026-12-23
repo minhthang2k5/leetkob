@@ -33,7 +33,7 @@ export interface LabStats {
   reviewedRequired: number;
 }
 
-/** Contract B.4 `mine`: student only. `score` is set once the lab is published. */
+/** Contract B.4 `mine`: student only. `score` is null until the lab is published. */
 export interface LabMine {
   submissions: number;
   constraints: number;
@@ -208,8 +208,8 @@ export interface StudentResult {
   status: 'SCORED' | 'NO_ACCEPTED_SUBMISSION';
   submissionId: string | null;
   submittedAt: string | null;
-  /** The current mark: the latest MarkChange, else the formula. */
-  score: number | null;
+  /** The current mark: the latest MarkChange, else the formula; 0 with no Accepted submission. */
+  score: number;
   totalDeduction: number;
   constraints: ResultConstraint[];
   markChanges: MarkChange[];

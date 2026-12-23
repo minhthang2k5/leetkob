@@ -125,7 +125,7 @@ export function PublishPage() {
           <li>Sinh viên thấy điểm và lý do trừ điểm ngay, và có 7 ngày để khiếu nại.</li>
           <li>
             Lab ngừng nhận bài.
-            <WithoutMark names={summary.withoutMark} />
+            <WithoutAccepted names={summary.withoutAccepted} />
           </li>
           <li>
             Không thu hồi được. Sau đó chỉ đổi điểm qua khiếu nại hoặc sửa điểm có lý do.
@@ -168,7 +168,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 const NAMES_SHOWN = 3;
 
-function WithoutMark({ names }: { names: string[] }) {
+function WithoutAccepted({ names }: { names: string[] }) {
   if (names.length === 0) return null;
   const rest = names.length - NAMES_SHOWN;
   return (
@@ -178,7 +178,7 @@ function WithoutMark({ names }: { names: string[] }) {
         {names.slice(0, NAMES_SHOWN).join(', ')}
         {rest > 0 && ` và ${rest} sinh viên khác`}
       </strong>{' '}
-      chưa có bài Accepted và sẽ không nộp được nữa.
+      chưa có bài Accepted nên nhận 0 điểm, và sẽ không nộp được nữa.
     </>
   );
 }
@@ -265,7 +265,7 @@ function MarksPreview({
                 );
               })}
               <td className="num-col num">
-                <strong>{r.score ?? '–'}</strong>
+                <strong>{r.score}</strong>
               </td>
               <td className="num-col">
                 {r.submissionId && (

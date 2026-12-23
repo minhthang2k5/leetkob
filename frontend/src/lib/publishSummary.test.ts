@@ -7,11 +7,16 @@ const constraints: Constraint[] = [
   { id: 'k2', code: 'C2', text: 'Use recursion.', deduction: 2, kind: 'SEMANTIC' }
 ];
 
-const row = (name: string, score: number | null, lost: number[] = []): StudentResult => ({
+const row = (
+  name: string,
+  score: number,
+  lost: number[] = [],
+  accepted = true
+): StudentResult => ({
   studentId: name,
   studentName: name,
-  status: score === null ? 'NO_ACCEPTED_SUBMISSION' : 'SCORED',
-  submissionId: score === null ? null : `s-${name}`,
+  status: accepted ? 'SCORED' : 'NO_ACCEPTED_SUBMISSION',
+  submissionId: accepted ? `s-${name}` : null,
   submittedAt: null,
   score,
   totalDeduction: lost.reduce((a, b) => a + b, 0),
@@ -33,18 +38,29 @@ const row = (name: string, score: number | null, lost: number[] = []): StudentRe
 });
 
 describe('publishSummary', () => {
-  it('averages marks, counts deductions per constraint and names who has no mark', () => {
+  it('averages every mark, counts deductions and names who has no Accepted submission', () => {
     const s = publishSummary(
-      [row('An', 10), row('Bình', 7, [3, 0]), row('Dung', 5, [3, 2]), row('Khoa', null)],
+      [
+        row('An', 10),
+        row('Bình', 7, [3, 0]),
+        row('Dung', 5, [3, 2]),
+        row('Khoa', 0, [], false)
+      ],
       constraints
     );
-    expect(s.average).toBeCloseTo(22 / 3);
+    expect(s.average).toBe(5.5);
     expect(s.deducted).toBe(2);
-    expect(s.withoutMark).toEqual(['Khoa']);
+    expect(s.withoutAccepted).toEqual(['Khoa']);
     expect(s.perConstraint.map((c) => c.students)).toEqual([2, 1]);
   });
 
-  it('has no average when nobody has a mark', () => {
-    expect(publishSummary([row('Khoa', null)], constraints).average).toBeNull();
+  it('does not list an Accepted submission that lost every mark', () => {
+    expect(publishSummary([row('Dung', 0, [8, 2])], constraints).withoutAccepted).toEqual(
+      []
+    );
+  });
+
+  it('has no average for an empty class', () => {
+    expect(publishSummary([], constraints).average).toBeNull();
   });
 });

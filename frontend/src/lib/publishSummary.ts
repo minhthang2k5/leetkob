@@ -1,12 +1,12 @@
 import type { Constraint, StudentResult } from '../api';
 
 export interface PublishSummary {
-  /** Mean over students with a mark; null when nobody has one. */
+  /** Mean over every student, 0s included; null for an empty class. */
   average: number | null;
   /** Students who lose at least one mark. */
   deducted: number;
-  /** Students with no Accepted submission: they get no mark and cannot submit any more. */
-  withoutMark: string[];
+  /** Students with no Accepted submission: they get 0 and cannot submit any more. */
+  withoutAccepted: string[];
   perConstraint: { constraint: Constraint; students: number }[];
 }
 
@@ -15,12 +15,15 @@ export function publishSummary(
   items: StudentResult[],
   constraints: Constraint[]
 ): PublishSummary {
-  const marks = items.flatMap((i) => (i.score === null ? [] : [i.score]));
   return {
     average:
-      marks.length === 0 ? null : marks.reduce((sum, m) => sum + m, 0) / marks.length,
+      items.length === 0
+        ? null
+        : items.reduce((sum, i) => sum + i.score, 0) / items.length,
     deducted: items.filter((i) => i.totalDeduction > 0).length,
-    withoutMark: items.filter((i) => i.score === null).map((i) => i.studentName),
+    withoutAccepted: items
+      .filter((i) => i.status === 'NO_ACCEPTED_SUBMISSION')
+      .map((i) => i.studentName),
     perConstraint: constraints.map((constraint) => ({
       constraint,
       students: items.filter((i) =>

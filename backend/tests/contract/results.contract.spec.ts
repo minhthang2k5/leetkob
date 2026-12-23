@@ -229,7 +229,7 @@ describe('Results contract (B.7)', () => {
     expect(mine.submittedAt).toBe(at(2).toISOString());
   });
 
-  it('RS-05: a student with no ACCEPTED submission has no score', async () => {
+  it('RS-05: a student with no ACCEPTED submission scores 0 (FAQ-04)', async () => {
     const res = await results(s.labId);
     const peer = res.body.items.find(
       (i: { studentId: string }) => i.studentId === s.peerId
@@ -240,7 +240,7 @@ describe('Results contract (B.7)', () => {
       status: 'NO_ACCEPTED_SUBMISSION',
       submissionId: null,
       submittedAt: null,
-      score: null,
+      score: 0,
       totalDeduction: 0,
       constraints: [],
       markChanges: []

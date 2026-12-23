@@ -703,11 +703,6 @@ pre {
   gap: 6px;
 }
 
-.card-score-none {
-  color: var(--muted);
-  font-size: var(--t-sm);
-}
-
 .score-num {
   font-family: var(--font-display);
   font-weight: 700;
@@ -1000,6 +995,11 @@ fieldset.panel {
   flex-wrap: wrap;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
+}
+
+.result-score:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .result-figure {
