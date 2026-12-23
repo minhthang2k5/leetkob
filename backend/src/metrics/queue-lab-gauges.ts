@@ -44,7 +44,8 @@ export function registerQueueAndLabGauges(
 
   const queueDepth = meter.createObservableGauge('leetkob.queue.depth', {
     description: 'Number of submissions currently waiting in QUEUED status',
-    unit: '1'
+    // Not '1': Prometheus would rename the gauge to leetkob_queue_depth_ratio.
+    unit: '{submission}'
   });
 
   const queueOldestAge = meter.createObservableGauge('leetkob.queue.oldest_age', {

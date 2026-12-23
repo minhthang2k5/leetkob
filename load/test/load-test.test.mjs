@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStudentUsernames, percentile, runLoadTest } from '../src/load-test.mjs';
+import {
+  buildStudentUsernames,
+  countDuplicates,
+  percentile,
+  runLoadTest,
+  staggerMsFor
+} from '../src/load-test.mjs';
 
 test('buildStudentUsernames pads 80 usernames cleanly', () => {
   const names = buildStudentUsernames(80, 'load.sv.');
@@ -14,6 +20,28 @@ test('percentile computes p50/p95/p99 accurately', () => {
   assert.equal(percentile(vals, 50), 5);
   assert.equal(percentile(vals, 95), 10);
   assert.equal(percentile(vals, 99), 10);
+});
+
+test('all 80 submissions leave within the 10 second window, spread over it', () => {
+  const times = Array.from({ length: 80 }, (_, i) => staggerMsFor(i, 80, 10));
+  assert.equal(times[0], 0);
+  assert.ok(times[79] < 10_000 && times[79] > 9_500, String(times[79]));
+  assert.ok(times.every((t, i) => i === 0 || t > times[i - 1]));
+  assert.equal(staggerMsFor(5, 80, 0), 0);
+});
+
+test('a duplicate is counted even when a failed submission keeps the total at the target', () => {
+  // 3 students: one submission failed, another was created twice, so there are 3 rows.
+  const rows = [
+    { id: 'a', studentName: 'Student 1' },
+    { id: 'b', studentName: 'Student 2' },
+    { id: 'b-again', studentName: 'Student 2' }
+  ];
+  assert.equal(countDuplicates(rows, new Set(['a', 'b'])), 1);
+  const unnamed = rows.map(({ id }) => ({ id }));
+  assert.equal(countDuplicates(unnamed, new Set(['a', 'b'])), 1);
+  assert.equal(countDuplicates(rows.slice(0, 2), new Set(['a', 'b'])), 0);
+  assert.equal(countDuplicates([], new Set()), 0);
 });
 
 test('runLoadTest pre-logs in, creates lab, retries 429 with same Idempotency-Key, and reports pass', async () => {
@@ -137,6 +165,7 @@ test('runLoadTest pre-logs in, creates lab, retries 429 with same Idempotency-Ke
   assert.equal(summary.submittedOk, 3);
   assert.equal(summary.uniqueSubmissions, 3);
   assert.equal(summary.duplicates, 0);
+  assert.equal(summary.lost, 0);
   assert.equal(summary.judged, 3);
   assert.equal(summary.accepted, 3);
   assert.deepEqual(summary.byResult, { ACCEPTED: 3 });

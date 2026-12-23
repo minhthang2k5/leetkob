@@ -117,7 +117,7 @@ Grafana Cloud (logs in Loki, traces in Tempo, metrics in Prometheus), fed over O
 | Every log line of a submission | Explore → Loki, search the `submissionId`: backend and worker lines, one JSON object each with `time`, `level`, `service`, `msg` |
 | Its trace | Open the `traceId` of one of those lines: HTTP request → `queue.wait` → `submission.process` → `sandbox.judge` → `checker.hard_rules` → `model.call` (model, tokens, cost) → `verdict.store` |
 | Requests and errors, API latency | Panels 1 and 2 |
-| Queue depth and age of the oldest job | Panel 3 |
+| Queue depth and age of the oldest job | Panel 3 (depth is missing in the screenshots of runs 1 to 3, see [`load/RESULT.md`](load/RESULT.md) section 1) |
 | Submission latency (the SLO) and judge time | Panel 4 |
 | Model calls, latency, errors and timeouts | Panel 5 |
 | Share of `unsure` | Panel 6 |

@@ -1,3 +1,4 @@
+import { withLogContext } from '@leetkob/checker';
 import type { CheckOptions, CheckResult } from '@leetkob/shared';
 import { withSandboxAttempt } from '@leetkob/sandbox';
 import { SubmissionStore, type ClaimedJob, type Lease } from './store';
@@ -198,11 +199,13 @@ export function createWorker(
         if (lost || !(await store.heartbeat(lease))) return done({ kind: 'lost', lease });
         if (controller.signal.aborted) throw new Error('Worker stopping');
         checks = await abortAware(
-          deps.checkSubmission(job.input, {
-            ...checkOptions,
-            labSpentUsd,
-            labCapUsd
-          }),
+          withLogContext({ submissionId: job.submissionId }, () =>
+            deps.checkSubmission(job.input, {
+              ...checkOptions,
+              labSpentUsd,
+              labCapUsd
+            })
+          ),
           controller.signal
         );
         validateChecks(job, checks);

@@ -9,6 +9,7 @@ import {
   type ReadableSpan
 } from '@opentelemetry/sdk-trace-base';
 import { core } from '@opentelemetry/sdk-node';
+import { logContext } from '@leetkob/checker';
 import type { CheckSubmissionFn } from '@leetkob/shared';
 import { createWorker, SubmissionStore } from '../src';
 import { accepted, fakeChecker, graph, reset, submission } from './helpers';
@@ -159,6 +160,28 @@ describe('worker tracing (pa5-interfaces.md 7.2)', () => {
     expect(named(spans, 'verdict.store').spanContext().traceId).toBe(
       process.spanContext().traceId
     );
+  });
+
+  it('gives the checker its submission id for logging only, not as input (7.4)', async () => {
+    const fixture = await graph(db);
+    const row = await submission(db, fixture, CODE);
+    let seen: unknown;
+    const worker = createWorker(
+      store,
+      {
+        judge: async () => accepted,
+        checkSubmission: async (input, opts) => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          seen = logContext();
+          expect(JSON.stringify([input, opts])).not.toContain(row.id);
+          return fakeChecker(input, opts);
+        }
+      },
+      { seed: 'fixture-audit-seed' }
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    expect(seen).toEqual({ submissionId: row.id });
+    expect(logContext()).toEqual({}); // gone once the job is over
   });
 
   it('marks a failed judge by error class only, and a retry continues the same trace', async () => {

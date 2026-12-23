@@ -121,7 +121,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(leetkob_queue_depth)",
+          "expr": "max({__name__=~\"leetkob_queue_depth(_ratio)?\"})",
           "legendFormat": "Queue Depth (QUEUED)"
         },
         {

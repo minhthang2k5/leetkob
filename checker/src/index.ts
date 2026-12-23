@@ -63,7 +63,9 @@ export {
   buildOtlpLogPayload,
   emitOtlpLog,
   flushOtlpLogs,
-  parseOtlpHeaders
+  logContext,
+  parseOtlpHeaders,
+  withLogContext
 } from './otlp-log';
 export type { OtlpLogInput } from './otlp-log';
 export { splitLines, stripCommentsKeepLines } from './preprocess';

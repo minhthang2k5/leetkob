@@ -917,6 +917,19 @@ Rejected: cho sandbox chạy hết mọi test, vì script deploy yêu cầu tri�
 
 Verified: backend 181/181, worker 79/79, frontend 67/67, load script 3/3, `lint`, `typecheck`, `format:check`, build đạt. Trên trình duyệt với backend local: nộp lần thứ 7 và 8 vẫn được, nộp lại ngay thì báo số giây phải đợi.
 
+## 2026-12-23 — N0: Sửa số đo sai trên dashboard và trong load script
+
+Tool: Claude Code (Anthropic Claude); lỗi do một agent khác soát bài nêu ra, rồi được kiểm lại từng điểm.
+Asked for: kiểm xem các điểm trừ của agent kia có đúng không, rồi sửa.
+
+Kept: khoảng đo (bucket) riêng cho ba histogram tính bằng giây; đơn vị `{submission}` cho độ sâu hàng đợi; `submissionId` trên mọi dòng log của checker qua ngữ cảnh log; load script đếm bài trùng theo từng sinh viên, báo bài mất, và gửi xong trong 9,75 giây.
+
+Changed: số liệu của ba lượt tải bị đọc sai mà cả nhóm lẫn trợ lý không nhận ra: thời gian chấm p95 luôn là 4,75 giây vì khoảng đầu tiên là 0–5 giây, và độ sâu hàng đợi không hiện trong ảnh. Trợ lý đã đề nghị tự chấm trọn điểm tiêu chí 3 và 4 mà không soi các ảnh này. `RESULT.md` và post-mortem nay ghi rõ số nào không dùng được.
+
+Rejected: điểm trừ "email cảnh báo không có ảnh", vì ảnh đã có từ PR #52; sửa lại số cũ trong ảnh hoặc bảng, vì dữ liệu đã gom vào khoảng thô không khôi phục được; đưa mã bài nộp vào tham số của checker, vì checker không được nhận danh tính.
+
+Verified: backend 181/181, checker 100/100, worker 82/82, load script 5/5, `lint`, `typecheck`, `format:check`. Test mới dựng 80 lần chấm khoảng 2 giây và p95 ra dưới 2,6 giây. Chưa kiểm trên Grafana: cần deploy, import lại dashboard và chạy lại load test.
+
 ## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
 
 Tool: Claude Code (Anthropic Claude).
