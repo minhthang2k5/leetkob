@@ -18,7 +18,7 @@ CSC13114 · class 2609-AWAD-23/3 · team LeeTKOB
 | Version endpoint | https://ctt5.japaneast.cloudapp.azure.com/version — `commit` is the full hash of the deployed release and must equal `git rev-parse pa5^{commit}` |
 | Health | https://ctt5.japaneast.cloudapp.azure.com/health |
 | Accounts and read-only Grafana login | `ACCESS.md`, in the ZIP only, never in git |
-| Walkthrough video | **TODO-TEAM: stable link, created before the tag** |
+| Walkthrough video | https://drive.google.com/drive/folders/16z596xrzK4Vtnkx8ykY6JBe0X9AzQiAQ?usp=sharing — the folder was created before the tag; the recording is added after it |
 | Load test | [`load/RESULT.md`](load/RESULT.md) — [section 5](#5-load-test) |
 | Post-mortem | [`docs/postmortem/2026-12-22-load-test-queue-saturation.md`](docs/postmortem/2026-12-22-load-test-queue-saturation.md) |
 | API contract of this milestone | [`docs/contract/pa5-interfaces.md`](docs/contract/pa5-interfaces.md) |
