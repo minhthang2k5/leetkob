@@ -117,7 +117,7 @@ Grafana Cloud (logs in Loki, traces in Tempo, metrics in Prometheus), fed over O
 | Every log line of a submission | Explore → Loki, search the `submissionId`: backend and worker lines, one JSON object each with `time`, `level`, `service`, `msg` |
 | Its trace | Open the `traceId` of one of those lines: HTTP request → `queue.wait` → `submission.process` → `sandbox.judge` → `checker.hard_rules` → `model.call` (model, tokens, cost) → `verdict.store` |
 | Requests and errors, API latency | Panels 1 and 2 |
-| Queue depth and age of the oldest job | Panel 3 (depth is missing in the screenshots of runs 1 to 3, see [`load/RESULT.md`](load/RESULT.md) section 1) |
+| Queue depth and age of the oldest job | Panel 3 (depth was missing in Runs 1–3 due to unit `1`; fixed and visible in Run 4 peaking at `71`, see [`load/RESULT.md`](load/RESULT.md)) |
 | Submission latency (the SLO) and judge time | Panel 4 |
 | Model calls, latency, errors and timeouts | Panel 5 |
 | Share of `unsure` | Panel 6 |
@@ -129,7 +129,7 @@ Grafana Cloud (logs in Loki, traces in Tempo, metrics in Prometheus), fed over O
 
 A second alert, `LeeTKOB High Model Error Rate (> 25%)`, fires when more than a quarter of the model calls of the last 15 minutes failed. We added it after the second load run ([post-mortem](docs/postmortem/2026-12-22-load-test-queue-saturation.md), FU-3).
 
-The SLO is for normal traffic. A burst of 80 submissions in 10 seconds breaks it: p95 was 87.9 s in our last load run.
+The SLO is for normal traffic. A burst of 80 submissions in 10 seconds breaks it: p95 was 87.9 s in Run 3 and 100.5 s in Run 4.
 
 No key, prompt, submitted code or student name goes into a log, span or metric (contract section 7.5); a test checks this for the model spans.
 
@@ -150,16 +150,16 @@ docker run --rm \
 
 It prints a JSON report and stops after 15 minutes at most. All options: [`load/README.md`](load/README.md).
 
-The three runs were made before labs had a deadline (added later on 2026-12-23). The script did not change: its lab has none, and it never publishes.
+Runs 1–3 were made before labs had a deadline and before the observability/script fixes of PRs #53–#54; **Run 4 (`run4-final`, commit `e9c32e9`)** ran against the final build with the hardened load script (`sendWindowSec = 9.75 s < 10 s`, `lost = 0`, `networkErrors = 0`) and the fixed Grafana dashboard (Panel 3 `Queue Depth = 71`, Panel 4 real `Sandbox judge duration p95 = 5.83–11.3 s`).
 
-| | Run 1, 22 Dec | Run 2, 22 Dec | Run 3, 23 Dec |
-|---|---|---|---|
-| Model, jobs at a time | `gemini-2.5-flash`, 1 | `gemini-2.5-flash`, 2 | `Qwen-27B`, 2 |
-| Judged / lost / duplicated / 5xx | 80 / 0 / 0 / 0 | 80 / 0 / 0 / 0 | 80 / 0 / 0 / 0 |
-| Submit to result, p50 / p95 | 186.2 s / 348.4 s | 90.0 s / 148.7 s | **51.5 s / 87.9 s** |
-| Queue empty after | 378.8 s | 164.2 s | **104.1 s** |
-| Model calls OK / failed | 73 / 7 | 38 / 42 | **80 / 0** |
-| Model cost | $0.0426 | $0.0228 | $0.0227 |
+| | Run 1, 22 Dec | Run 2, 22 Dec | Run 3, 23 Dec | Run 4, 23 Dec (`e9c32e9`) |
+|---|---|---|---|---|
+| Model, jobs at a time | `gemini-2.5-flash`, 1 | `gemini-2.5-flash`, 2 | `Qwen-27B`, 2 | `Qwen-27B`, 2 |
+| Judged / lost / duplicated / 5xx | 80 / 0 / 0 / 0 | 80 / 0 / 0 / 0 | 80 / 0 / 0 / 0 | **80 / 0 / 0 / 0** |
+| Submit to result, p50 / p95 | 186.2 s / 348.4 s | 90.0 s / 148.7 s | 51.5 s / 87.9 s | **64.0 s / 100.5 s** |
+| Queue empty after | 378.8 s | 164.2 s | 104.1 s | **116.2 s** |
+| Model calls OK / failed | 73 / 7 | 38 / 42 | 80 / 0 | **80 / 0** |
+| Model cost | $0.0426 | $0.0228 | $0.0227 | **$0.0224** |
 
 **What saturated first:** the worker, which judged one submission at a time while the VM was mostly idle. We raised `WORKER_CONCURRENCY` to 2 ([`94f3678`](https://github.com/minhthang2k5/leetkob/commit/94f36787f9bca5fa1eca0e72db22aa7e304891de), PR [#43](https://github.com/minhthang2k5/leetkob/pull/43)). **Then** the model provider: Gemini answered 42 of 80 calls with HTTP 429. Those calls failed at once, which also made run 2 look about 25 s faster than two workers can be. We moved production to Qwen-27B (PR [#47](https://github.com/minhthang2k5/leetkob/pull/47)). A failed call never costs a student marks: it becomes `unsure` and a TA decides.
 
@@ -169,7 +169,7 @@ The three runs were made before labs had a deadline (added later on 2026-12-23).
 |---|---|
 | In production | `Qwen-27B` on the school's FIT-AI endpoint (`CHECKER_PROVIDER=fitai`), since 2026-12-23, PR [#47](https://github.com/minhthang2k5/leetkob/pull/47); `gemini-2.5-flash` before |
 | In the `eval` job of CI | The same model, since PR [#49](https://github.com/minhthang2k5/leetkob/pull/49) |
-| Real cost of one lab of 80 submissions | $0.0227 in Run 3, read from the recorded calls |
+| Real cost of one lab of 80 submissions | $0.0224 in Run 4 ($0.0227 in Run 3), read from the recorded calls |
 | Cost cap | $3 per lab; past it the checker makes no call and the constraint becomes `unsure` |
 
 The `eval` job was red on PRs #41, #43, #45 and #46 while Gemini answered with HTTP 503; each failed call counts as a miss. With Qwen-27B on PR #49 ([run 51241504191](https://github.com/minhthang2k5/leetkob/actions/runs/51241504191)): dev set 37/37 violations caught, our own cases 10/10, 0 wrongful deductions, 0 `unsure`, 50 calls.
