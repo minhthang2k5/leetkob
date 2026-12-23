@@ -5,8 +5,6 @@ export interface PublishSummary {
   average: number | null;
   /** Students who lose at least one mark. */
   deducted: number;
-  /** Students with no Accepted submission: they get 0 and cannot submit any more. */
-  withoutAccepted: string[];
   perConstraint: { constraint: Constraint; students: number }[];
 }
 
@@ -21,9 +19,6 @@ export function publishSummary(
         ? null
         : items.reduce((sum, i) => sum + i.score, 0) / items.length,
     deducted: items.filter((i) => i.totalDeduction > 0).length,
-    withoutAccepted: items
-      .filter((i) => i.status === 'NO_ACCEPTED_SUBMISSION')
-      .map((i) => i.studentName),
     perConstraint: constraints.map((constraint) => ({
       constraint,
       students: items.filter((i) =>

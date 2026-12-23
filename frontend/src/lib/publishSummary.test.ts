@@ -38,7 +38,7 @@ const row = (
 });
 
 describe('publishSummary', () => {
-  it('averages every mark, counts deductions and names who has no Accepted submission', () => {
+  it('averages every mark, 0s included, and counts deductions per constraint', () => {
     const s = publishSummary(
       [
         row('An', 10),
@@ -50,14 +50,7 @@ describe('publishSummary', () => {
     );
     expect(s.average).toBe(5.5);
     expect(s.deducted).toBe(2);
-    expect(s.withoutAccepted).toEqual(['Khoa']);
     expect(s.perConstraint.map((c) => c.students)).toEqual([2, 1]);
-  });
-
-  it('does not list an Accepted submission that lost every mark', () => {
-    expect(publishSummary([row('Dung', 0, [8, 2])], constraints).withoutAccepted).toEqual(
-      []
-    );
   });
 
   it('has no average for an empty class', () => {

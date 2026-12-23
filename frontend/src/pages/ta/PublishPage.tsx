@@ -124,8 +124,8 @@ export function PublishPage() {
         <ul>
           <li>Sinh viên thấy điểm và lý do trừ điểm ngay, và có 7 ngày để khiếu nại.</li>
           <li>
-            Lab ngừng nhận bài.
-            <WithoutAccepted names={summary.withoutAccepted} />
+            Lab ngừng nhận bài. Sinh viên chưa có bài Accepted nhận 0 điểm và không nộp
+            được nữa.
           </li>
           <li>
             Không thu hồi được. Sau đó chỉ đổi điểm qua khiếu nại hoặc sửa điểm có lý do.
@@ -163,23 +163,6 @@ function Stat({ value, label }: { value: string; label: string }) {
       <dt>{label}</dt>
       <dd className="num">{value}</dd>
     </div>
-  );
-}
-
-const NAMES_SHOWN = 3;
-
-function WithoutAccepted({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
-  const rest = names.length - NAMES_SHOWN;
-  return (
-    <>
-      {' '}
-      <strong className="publish-warn">
-        {names.slice(0, NAMES_SHOWN).join(', ')}
-        {rest > 0 && ` và ${rest} sinh viên khác`}
-      </strong>{' '}
-      chưa có bài Accepted nên nhận 0 điểm, và sẽ không nộp được nữa.
-    </>
   );
 }
 
