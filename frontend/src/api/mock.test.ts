@@ -149,6 +149,21 @@ describe('mock API keeps the server rules the UI relies on', () => {
     expect(receipt.status).toBe('PUBLISHED');
   });
 
+  it('lets a TA change a PASS outside the queue and records each change (FAQ-10)', async () => {
+    const { lab } = await firstLabOf('ta.a');
+    const queue = await api.getReviewQueue(lab.id);
+    const pass = queue.items.flatMap((i) => i.verdicts).find((v) => !v.requiresReview)!;
+    expect((await api.review(pass.id, 'CONFIRMED')).changes).toEqual([]);
+    const evidence = [{ line: 1, text: '#include <iostream>' }];
+    await api.review(pass.id, 'OVERRIDDEN_VIOLATION', 'missed', evidence);
+    const back = await api.review(pass.id, 'CONFIRMED');
+    expect(back.changes).toMatchObject([
+      { from: 'PASS', to: 'VIOLATION', note: 'missed', changedBy: 'Nguyễn Thu Hà' },
+      { from: 'VIOLATION', to: 'PASS', note: null }
+    ]);
+    expect((await api.getReviewQueue(lab.id)).pendingCount).toBe(queue.pendingCount);
+  });
+
   it('refuses to confirm an UNSURE: the TA picks pass or violation (FAQ-09)', async () => {
     const { lab } = await firstLabOf('ta.a');
     const unsure = (await api.getReviewQueue(lab.id)).items

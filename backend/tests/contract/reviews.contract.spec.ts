@@ -199,7 +199,8 @@ describe('Review queue contract (B.6)', () => {
         isSampled: false,
         isReviewed: false,
         decision: null,
-        reviewNote: null
+        reviewNote: null,
+        changes: []
       });
     });
 
@@ -410,6 +411,10 @@ describe('Review queue contract (B.6)', () => {
         where: { id: s.v.s1C1 }
       });
       expect(row.decision).toBe('CONFIRMED');
+      // The refused review left no trace in the record either.
+      expect(await prisma.verdictChange.count({ where: { verdictId: s.v.s1C1 } })).toBe(
+        0
+      );
     });
 
     it('RV-08: reviewing a PASS that was not sampled is allowed and changes no count', async () => {
@@ -417,6 +422,66 @@ describe('Review queue contract (B.6)', () => {
       expect(res.status).toBe(200);
       expect(res.body.requiresReview).toBe(false);
       expect((await queue(s.labId)).body.pendingCount).toBe(3);
+    });
+
+    it('RV-08b: a PASS outside the queue can be changed, and each change is recorded (FAQ-10)', async () => {
+      const pending = (await queue(s.labId)).body.pendingCount;
+      const evidence = [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }];
+
+      // Keeping the verdict is a review, not a change.
+      const kept = await review(s.v.s2C2, { decision: 'CONFIRMED' });
+      expect(kept.body.changes).toEqual([]);
+
+      await review(s.v.s2C2, {
+        decision: 'OVERRIDDEN_VIOLATION',
+        note: 'not a merge sort',
+        evidence
+      });
+      await review(s.v.s2C2, { decision: 'OVERRIDDEN_PASS' }, TEST_TOKENS.ADMIN);
+      // From an overridden pass back to the automatic pass: nothing changes.
+      const last = await review(s.v.s2C2, { decision: 'CONFIRMED' });
+
+      expect(last.body).toMatchObject({ verdict: 'PASS', requiresReview: false });
+      expect(last.body.changes).toEqual([
+        {
+          id: expect.any(String),
+          from: 'PASS',
+          to: 'VIOLATION',
+          note: 'not a merge sort',
+          createdAt: expect.any(String),
+          changedBy: users.taClassA.name
+        },
+        {
+          id: expect.any(String),
+          from: 'VIOLATION',
+          to: 'PASS',
+          note: null,
+          createdAt: expect.any(String),
+          changedBy: users.admin.name
+        }
+      ]);
+      const after = (await queue(s.labId)).body;
+      expect(after.pendingCount).toBe(pending);
+      expect(
+        after.items
+          .flatMap((i: { verdicts: { id: string; changes: unknown[] }[] }) => i.verdicts)
+          .find((v: { id: string }) => v.id === s.v.s2C2).changes
+      ).toHaveLength(2);
+    });
+
+    it('RV-08c: two changes at once are serialised: each "from" is the verdict it replaced', async () => {
+      const evidence = [{ line: 3, text: 'int main() { std::sort(a, a + n); }' }];
+      await Promise.all([
+        review(s.v.s1C10, { decision: 'OVERRIDDEN_PASS' }),
+        review(s.v.s1C10, { decision: 'OVERRIDDEN_VIOLATION', evidence })
+      ]);
+      const [first, second] = await prisma.verdictChange.findMany({
+        where: { verdictId: s.v.s1C10 },
+        orderBy: { seq: 'asc' }
+      });
+      expect(first.oldVerdict).toBe('UNSURE');
+      expect(second.oldVerdict).toBe(first.newVerdict);
+      expect(second.newVerdict).not.toBe(first.newVerdict);
     });
 
     it('RV-09: bad decision or note -> 400 with pointers; malformed JSON -> 400', async () => {

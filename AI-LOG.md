@@ -891,6 +891,19 @@ Rejected: chỉ ẩn nút trên giao diện mà không chặn ở server.
 
 Verified: backend 178/178, worker 79/79, frontend 63/63, `lint`, `typecheck`, `format:check`, build đạt; thử trên trình duyệt với backend local. Chưa chạy `deploy/smoke.mjs` trên VM.
 
+## 2026-12-23 — N0: Đổi kết quả ngoài hàng chờ và lịch sử đổi (FAQ-10)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: vẽ giao diện FAQ-10 trước, rồi code, giữ code bên cạnh các mục như trang hiện tại; chụp ảnh từng bước.
+
+Kept: mục đạt ngoài mẫu 10% có nút Đổi kết quả, không bắt buộc và không chặn công bố; bảng `verdict_changes` chỉ thêm dòng, ghi verdict cũ, verdict mới, ai, lúc nào, ghi chú. Hai trợ giảng đổi cùng lúc thì khoá dòng để verdict cũ luôn là verdict vừa bị thay.
+
+Changed: xem ảnh chụp thấy nhãn C2 ở danh sách bên trái vẫn xanh sau khi đổi thành vi phạm; đã cho theo kết quả đang có hiệu lực.
+
+Rejected: bố cục code ở trên, các mục ở dưới mà trợ lý vẽ; ghi cả những lần review giữ nguyên vào lịch sử, vì không có gì đổi.
+
+Verified: backend 180/180, worker 79/79, frontend 64/64, `lint`, `typecheck`, `format:check`, build đạt; migration khớp schema. Trên trình duyệt với backend local: đổi qua lại ba lần, công bố thì khoá, sinh viên chỉ thấy quyết định cuối và API của sinh viên không có lịch sử.
+
 ## 2026-12-23 — N0: A6, `PA5.md`, bản tự đánh giá, CI cho tag `pa5`
 
 Tool: Claude Code (Anthropic Claude).

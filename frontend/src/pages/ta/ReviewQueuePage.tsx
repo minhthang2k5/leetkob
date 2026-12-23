@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, FULL_MARKS } from '../../api';
-import type { ReviewDecision, ReviewItem, ReviewQueue, Verdict } from '../../api';
+import type {
+  ReviewDecision,
+  ReviewItem,
+  ReviewQueue,
+  Verdict,
+  VerdictChange
+} from '../../api';
 import { CodeListing } from '../../components/CodeListing';
 import type { Mark } from '../../components/CodeListing';
 import { ErrorNote, Loading } from '../../components/Feedback';
@@ -14,7 +20,9 @@ import {
   decisionLabel,
   effectiveDeduction,
   formatTime,
-  sourceLabel
+  sourceLabel,
+  verdictInForce,
+  verdictLabel
 } from '../../lib/format';
 
 type Filter = 'pending' | 'all';
@@ -196,14 +204,20 @@ function QueueRow({
           {item.verdicts.map((v) => (
             <span
               key={v.id}
-              className={`tick tone-${v.verdict.toLowerCase()}${v.isReviewed ? ' is-done' : ''}`}
+              className={`tick tone-${verdictInForce(v).toLowerCase()}${v.isReviewed ? ' is-done' : ''}`}
               title={`${v.constraintCode}: ${v.verdict}${v.isReviewed ? ', đã review' : ''}`}
             >
               {v.constraintCode}
             </span>
           ))}
         </span>
-        {open > 0 && <span className="queue-open">{open} cần review</span>}
+        {open > 0 ? (
+          <span className="queue-open">{open} cần review</span>
+        ) : (
+          item.verdicts.some((v) => v.changes.length > 0) && (
+            <span className="queue-changed">Đã đổi</span>
+          )
+        )}
       </button>
     </li>
   );
@@ -225,7 +239,7 @@ function SubmissionReview({
     v.evidence.map((e) => ({
       line: e.line,
       label: v.constraintCode,
-      tone: v.verdict,
+      tone: verdictInForce(v),
       matches: (codeLines[e.line - 1] ?? '').trimEnd() === e.text.trimEnd()
     }))
   );
@@ -316,7 +330,10 @@ function VerdictCard({
   });
   // FAQ-09: an "unsure" proposes nothing, so there is nothing to keep and no default.
   const unsure = v.verdict === 'UNSURE';
-  const showActions = v.requiresReview && !locked && (!v.isReviewed || editing);
+  // FAQ-10: the queue is what a TA must look at, not all a TA may change.
+  const optional = !v.requiresReview && !v.isReviewed;
+  const showActions = !locked && (editing || (v.requiresReview && !v.isReviewed));
+  const current = verdictInForce(v);
 
   const jump = (line: number) => {
     onFocus();
@@ -327,7 +344,7 @@ function VerdictCard({
 
   return (
     <li
-      className={`verdict-card tone-${v.verdict.toLowerCase()}${focused ? ' is-focused' : ''}${v.isReviewed ? ' is-reviewed' : ''}`}
+      className={`verdict-card tone-${current.toLowerCase()}${focused ? ' is-focused' : ''}${v.isReviewed ? ' is-reviewed' : ''}`}
     >
       <div className="verdict-top">
         <button
@@ -339,10 +356,11 @@ function VerdictCard({
           {v.constraintCode}
         </button>
         <p className="verdict-text">{v.constraintText}</p>
-        <VerdictMark v={v.verdict} />
+        <VerdictMark v={current} />
       </div>
       <p className="verdict-meta">
         {sourceLabel[v.source]}
+        {current !== v.verdict && ` đề xuất: ${verdictLabel[v.verdict]}`}
         {v.isSampled && ', mẫu ngẫu nhiên 10%'}, trừ {v.deduction} điểm nếu vi phạm
       </p>
       {v.reason && <p className="verdict-reason">{v.reason}</p>}
@@ -362,12 +380,26 @@ function VerdictCard({
           ))}
         </ul>
       ) : (
-        v.verdict !== 'PASS' && <p className="hint">Không có dòng bằng chứng.</p>
+        current !== 'PASS' && <p className="hint">Không có dòng bằng chứng.</p>
       )}
 
-      {!v.requiresReview ? (
-        <p className="hint">Không thuộc diện phải review.</p>
-      ) : v.isReviewed && v.decision ? (
+      {optional && (
+        <p className="hint">
+          {locked
+            ? 'Ngoài hàng chờ nên không bắt buộc xem.'
+            : 'Ngoài hàng chờ nên không bắt buộc xem. Bạn vẫn đổi được trước khi công bố.'}
+        </p>
+      )}
+      {optional && !locked && !editing && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-small verdict-change"
+          onClick={() => setEditing(true)}
+        >
+          Đổi kết quả<span className="sr-only">: {v.constraintCode}</span>
+        </button>
+      )}
+      {v.isReviewed && v.decision ? (
         <p className="reviewed">
           Đã review: {(unsure ? unsureDecisionLabel : decisionLabel)[v.decision]}
           {v.reviewNote && <>. Ghi chú: {v.reviewNote}</>}
@@ -422,14 +454,16 @@ function VerdictCard({
             </>
           )}
           <div className="actions">
-            {!unsure && (
+            {!unsure && !optional && (
               <button
                 type="button"
                 className="btn btn-primary"
                 disabled={review.isPending}
                 onClick={() => review.mutate('CONFIRMED')}
               >
-                Giữ nguyên
+                {current === v.verdict
+                  ? 'Giữ nguyên'
+                  : `Đổi lại thành ${verdictLabel[v.verdict].toLowerCase()}`}
               </button>
             )}
             {v.verdict !== 'PASS' && (
@@ -449,13 +483,48 @@ function VerdictCard({
                 disabled={review.isPending || selectedEvidence.error !== null}
                 onClick={() => review.mutate('OVERRIDDEN_VIOLATION')}
               >
-                {unsure ? 'Vi phạm' : 'Đổi thành vi phạm'}
+                {unsure ? 'Vi phạm' : `Đổi thành vi phạm, trừ ${v.deduction} điểm`}
+              </button>
+            )}
+            {editing && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={review.isPending}
+                onClick={() => setEditing(false)}
+              >
+                Huỷ
               </button>
             )}
           </div>
           <ErrorNote error={review.error} />
         </div>
       )}
+      {v.changes.length > 0 && <VerdictHistory changes={v.changes} />}
     </li>
+  );
+}
+
+/** Who changed the verdict, when, from what to what (FAQ-10); newest first. */
+function VerdictHistory({ changes }: { changes: VerdictChange[] }) {
+  return (
+    <details className="verdict-history">
+      <summary>Lịch sử ({changes.length} lần đổi)</summary>
+      <ol>
+        {[...changes].reverse().map((c) => (
+          <li key={c.id}>
+            <strong>
+              {verdictLabel[c.from]} → {verdictLabel[c.to]}
+            </strong>
+            <span className="panel-meta">
+              {formatTime(c.createdAt)}
+              {c.changedBy && ` · ${c.changedBy}`}
+            </span>
+            {c.note && <span>“{c.note}”</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="hint">Chỉ trợ giảng thấy phần này.</p>
+    </details>
   );
 }

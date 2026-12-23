@@ -220,7 +220,7 @@ describe('Results contract (B.7)', () => {
     ]);
     // The model's own verdict, source and reason never reach the student.
     expect(JSON.stringify(res.body)).not.toMatch(
-      /UNSURE|GUARDRAIL|HARD_RULE|timeout"|std::sort called/
+      /UNSURE|GUARDRAIL|HARD_RULE|timeout"|std::sort called|"changes"/
     );
   });
 

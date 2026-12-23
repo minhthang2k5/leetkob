@@ -3,6 +3,7 @@
 // the review gate before publish — so the screens can be built before N2's API exists.
 // It is NOT the checker: the "verdicts" below are a crude imitation for demo data only.
 
+import { verdictInForce } from '../lib/format';
 import { ApiError } from './problem';
 import { APPEAL_TEXT_MAX, APPEAL_WINDOW_MS, FULL_MARKS } from './types';
 import { validReviewEvidence } from '../lib/review-evidence';
@@ -246,7 +247,7 @@ export function createMockApi(getToken: () => string | null): Api {
   const changes: StoredChange[] = [];
   const reviews = new Map<
     string,
-    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote'> & {
+    Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote' | 'changes'> & {
       evidence?: EvidenceLine[];
     }
   >();
@@ -465,7 +466,8 @@ export function createMockApi(getToken: () => string | null): Api {
         isSampled,
         isReviewed: stored?.isReviewed ?? false,
         decision: stored?.decision ?? null,
-        reviewNote: stored?.reviewNote ?? null
+        reviewNote: stored?.reviewNote ?? null,
+        changes: stored?.changes ?? []
       };
     });
   }
@@ -841,7 +843,23 @@ export function createMockApi(getToken: () => string | null): Api {
           instance
         );
       }
+      const from = verdictInForce(original);
+      const to = verdictInForce({ verdict: original.verdict, decision });
       reviews.set(verdictId, {
+        changes:
+          from === to
+            ? original.changes
+            : [
+                ...original.changes,
+                {
+                  id: uid(),
+                  from,
+                  to,
+                  note: note?.trim() || null,
+                  createdAt: new Date().toISOString(),
+                  changedBy: u.name
+                }
+              ],
         isReviewed: true,
         decision,
         reviewNote: note?.trim() || null,

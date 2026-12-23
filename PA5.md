@@ -90,7 +90,7 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 | 06 | From the moment a lab is open a student sees every constraint with its deduction. The submit form says how the code is reviewed: hard rules and a model, what the model receives, and that a TA decides, not the model |
 | 08 | Before publish a student sees the judge result only; after it, each deduction with its evidence and reason. Rejected proposals and `unsure` never show |
 | 09 | The TA sees why a verdict is `unsure` and has to decide **Đạt** or **Vi phạm**; there is no default, and the API refuses to confirm it. **Vi phạm** needs at least one line of code |
-| 10 | The review queue holds every violation, every `unsure`, and 10% of the passes, rounded up |
+| 10 | The review queue holds every violation, every `unsure`, and 10% of the passes, rounded up. Outside it a TA can still open any submission (**Tất cả**) and change any verdict before publish. Every change keeps who, when, the old and the new verdict; students never see that record |
 | 11 | Mark = 10 − deductions, never below 0; one deduction per constraint |
 | 12 | A TA publishes a lab once, as a whole, after the deadline and with no review pending; it is never unpublished; later changes are per submission, with a reason |
 | 13 | One appeal per deduction, within 7 days of publish, with an explanation; the TA answers with a reason |
@@ -107,7 +107,6 @@ Read at [`tkob-team/LeeTKOB-FAQ@2b82b90`](https://github.com/tkob-team/LeeTKOB-F
 | 04 | No manual mark for a submission that was not Accepted (optional in the FAQ) |
 | 05 | Limits are fixed: 2 s CPU, 5 s wall, 256 MB, 64 processes, 64 KB of output per test |
 | 07 | Constraints cannot be edited after the lab is created |
-| 10 | A verdict outside the review queue cannot be changed in the UI |
 
 ## 4. Observability
 
