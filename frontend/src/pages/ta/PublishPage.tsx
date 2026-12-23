@@ -179,9 +179,6 @@ export function PublishPage() {
               notSubmitted={stats && stats.students - stats.studentsSubmitted}
             />
           )}
-          <Link className="btn btn-secondary" to={`/labs/${labId}/review`}>
-            Quay lại review
-          </Link>
         </div>
         <ErrorNote error={publish.error} title="Chưa công bố được" />
       </section>
