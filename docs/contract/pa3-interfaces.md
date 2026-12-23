@@ -207,7 +207,7 @@ Rules:
 4. The submit endpoint only inserts a `QUEUED` row and returns `202`. **No judging inside the request handler.**
 5. Judged exactly once: `ConstraintVerdict` has `@@unique([submissionId, constraintId])` and the worker upserts.
 6. The worker samples the `PASS` verdicts of each lab as `isSampled`: exactly `ceil(10% × P)` of the lab's
-   `P` PASS verdicts, at least one when `P ≥ 1` (FAQ-10). The draw ranks every PASS pair by
+   `P` PASS verdicts of counted submissions (B.7), at least one when `P ≥ 1` (FAQ-10). The draw ranks every PASS pair by
    SHA-256 of (seed, lab, submission, constraint) and takes the `k` smallest, so it is random to students
    (the seed is a server secret, `WORKER_SAMPLE_SEED`), reproducible with a fixed seed, and never "the first
    ones" to arrive. Each time a submission's verdicts are written, the worker redraws the sample of the whole
@@ -298,14 +298,15 @@ RFC 9457 problem details exactly as in `publish.md` section 2. Every slug there 
 }
 ```
 
-- `LabSummary = { id, classId, title, status: "DRAFT" | "PUBLISHED", publishedAt, createdAt, stats?, mine? }`
+- `LabSummary = { id, classId, title, status: "DRAFT" | "PUBLISHED", publishedAt, createdAt, dueAt, closedAt,
+isOpen, stats?, mine? }` (`dueAt`, `closedAt`, `isOpen`: `pa5-interfaces.md` section 11)
   (additive, 2026-11-29; clients that ignore them keep working):
   - `stats` (TA of the class and admin only) `= { submissions, studentsSubmitted, students, constraints,
 requiredReviews, reviewedRequired }`: all submissions of the lab, distinct students who submitted, students
-    enrolled in the class, constraints of the lab, verdicts needing review (VIOLATION, UNSURE, sampled PASS) and how
-    many of those are reviewed. `requiredReviews - reviewedRequired` equals the publish `pendingCount`.
+    enrolled in the class, constraints of the lab, verdicts of counted submissions (B.7) needing review (VIOLATION,
+    UNSURE, sampled PASS) and how many of those are reviewed. `requiredReviews - reviewedRequired` equals the publish `pendingCount`.
   - `mine` (student only) `= { submissions, constraints, score }`: their own submission count, the lab's constraint
-    count, and their score from B.7 once the lab is published (`null` before publish; 0 with no Accepted submission).
+    count, and their score from B.7 once the lab is published (`null` before publish; 0 when the counted submission is not Accepted).
 - `Lab = LabSummary & { statement, tests: TestCase[], constraints: Constraint[] }`
 - `Constraint = { id, code, text, deduction, kind: "BAN_LIST" | "SEMANTIC" }`. `kind` is set by the server with
   `classifyConstraint()` (A.2); a client value is ignored.
@@ -349,7 +350,8 @@ Submission = {
 
 - The handler stores the row as `QUEUED` and returns. Judging happens only in the worker (A.4).
 - Only a **student enrolled in the lab's class** may submit; a TA or an admin gets `403 FORBIDDEN`. A published lab
-  takes no more submissions: `409 LAB_PUBLISHED`. `code` must not be blank and is at most 64 KB (UTF-8); the body at most 256 KB.
+  takes no more submissions: `409 LAB_PUBLISHED`; nor does one past its deadline: `409 LAB_CLOSED` (`pa5-interfaces.md`
+  section 11). `code` must not be blank and is at most 64 KB (UTF-8); the body at most 256 KB.
 - **Submission limit:** a student may submit at most **5 times per 10 minutes per lab**; above it `429 RATE_LIMITED`.
   The window slides: `Retry-After` is the number of seconds until the oldest of those 5 leaves the window. Two
   requests at the same moment cannot both pass the limit. The numbers are N0's decision and may change in a PR to this file.
@@ -400,8 +402,9 @@ Verdict = {
 
 - Who: a TA of the lab's class or an admin. A student or a TA of another class gets `403 FORBIDDEN`; the order is
   `400` → `404` (`LAB_NOT_FOUND` / `VERDICT_NOT_FOUND`) → `403`, as in B.4.
-- `items` holds every submission of the lab, newest first, with its verdicts ordered by constraint code. A submission
-  the sandbox did not accept, or not judged yet, has `verdicts: []`.
+- `items` holds the counted submission (B.7) of each student, newest first, with its verdicts ordered by constraint
+  code (changed 2026-12-23, FAQ-02; it was every submission). One the sandbox did not accept has `verdicts: []`. While
+  the lab is open the list is provisional: a newer submission replaces the student's item and needs its own review.
 - `requiresReview` is computed, never stored: `verdict` is `VIOLATION` or `UNSURE`, or `isSampled` is true.
 - Review body: `decision` is required and one of the three values; `note` is optional, a string of at most 1 000
   characters; `evidence` is optional in general, and **required (at least 1 `{ line, text }` item with `line` within
@@ -410,7 +413,7 @@ Verdict = {
 - A review may be changed again until the lab is published; after that `409 LAB_PUBLISHED`.
 - The PA#2 table `submission_reviews` is replaced by these verdicts: publish now counts pending verdicts of the lab's
   submissions. Behaviour of `publish.md` is unchanged.
-- `pendingCount` = verdicts with `requiresReview: true` and `isReviewed: false`. `POST /v1/labs/{labId}/publish`
+- `pendingCount` = verdicts of the counted submissions with `requiresReview: true` and `isReviewed: false`. `POST /v1/labs/{labId}/publish`
   keeps refusing with `409 REVIEWS_PENDING` while it is above 0, as in `publish.md`.
 - The automatic verdict is kept; the TA's decision is stored next to it, so the eval can compare model and human.
 
@@ -428,7 +431,7 @@ LabResults = {
 StudentResult = {
   "studentId", "studentName",
   "status": "SCORED" | "NO_ACCEPTED_SUBMISSION",
-  "submissionId": null | "…",       // the counted submission: the student's latest ACCEPTED one
+  "submissionId": null | "…",       // the counted submission, Accepted or not; null when there is none
   "submittedAt": null | "…",
   "score": 7,                       // max(0, 10 - totalDeduction); 0 when NO_ACCEPTED_SUBMISSION
   "totalDeduction": 3,
@@ -444,8 +447,10 @@ StudentResult = {
 
 - **Scale:** a lab is marked out of 10 and each constraint's `deduction` is taken off that 10 (the dev set's README:
   "the number of points out of 10 that the TA takes off"). `score = max(0, 10 - totalDeduction)`. Team decision.
-- **Counted submission:** the student's latest submission with result `ACCEPTED`; only those reach the checker. A
-  student without one is `NO_ACCEPTED_SUBMISSION` with `score: 0`, as
+- **Counted submission:** the student's last judged submission, whatever its result, as
+  [FAQ-02](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-02) says (changed 2026-12-23; it was the
+  latest `ACCEPTED` one). A `FAILED` submission is skipped: the infrastructure failed, not the student. When the
+  counted submission is not `ACCEPTED`, or there is none, the student is `NO_ACCEPTED_SUBMISSION` with `score: 0`, as
   [FAQ-04](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-04) says (changed 2026-12-23; it was
   `null`). `status` still tells it from an Accepted submission that lost every mark.
 - **Outcome** is the final one, after review: `OVERRIDDEN_PASS` → PASS, `OVERRIDDEN_VIOLATION` → VIOLATION; otherwise
