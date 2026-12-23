@@ -42,11 +42,12 @@ if [[ "$action" == unpack ]]; then
   exit 0
 fi
 if [[ "$action" == help ]]; then
-  echo 'Usage: bash ~/leetkob/deploy/vm2.sh {prepare|repair-source SHA256|start-new|gemini|status}'
+  echo 'Usage: bash ~/leetkob/deploy/vm2.sh {prepare|repair-source SHA256|start-new|gemini|fitai|status}'
   echo 'prepare: install Docker if missing, create private config, build sequentially; no database changes'
   echo 'repair-source SHA256: restore archived application source permissions; preserves .env files and database'
   echo 'start-new: explicitly initialize a NEW database and five demo accounts, then start the app'
   echo 'gemini: enter a key privately, check model-list API and enable Gemini with an explicit model'
+  echo 'fitai: enter a FIT-AI key privately, check /models API and enable OpenAI-compatible provider (e.g. Qwen-27B)'
   exit 0
 fi
 [[ -d "$app/deploy" ]] || fail 'Upload the source first'
@@ -158,6 +159,48 @@ JS
     set_value deploy/.env MODEL_OFF 0
     compose up -d --no-build --force-recreate worker
     echo 'GEMINI_CONFIGURED: metadata check passed. Submit a real demo solution to verify generation and verdicts.'
+    ;;
+  fitai)
+    [[ -f deploy/.env.worker ]] || fail 'Run prepare first'
+    read -r -s -p 'FIT-AI API key (hidden): ' fitai_key
+    printf '\n'
+    [[ -n "$fitai_key" && "$fitai_key" != *[[:space:]]* ]] || fail 'Key must be nonempty with no whitespace'
+    read -r -p 'FIT-AI Base URL [https://api-fit.hcmus.edu.vn/v1]: ' fitai_url
+    fitai_url="${fitai_url:-https://api-fit.hcmus.edu.vn/v1}"
+    [[ "$fitai_url" =~ ^https://[a-zA-Z0-9._:/-]+$ ]] || fail 'A valid https:// Base URL is required'
+    read -r -p 'FIT-AI model ID [Qwen-27B]: ' fitai_model
+    fitai_model="${fitai_model:-Qwen-27B}"
+    [[ "$fitai_model" =~ ^[a-zA-Z0-9._:/-]+$ ]] || fail 'A nonempty model ID is required'
+    set_value deploy/.env.worker FITAI_API_KEY "$fitai_key"
+    set_value deploy/.env.worker FITAI_BASE_URL "$fitai_url"
+    set_value deploy/.env.worker FITAI_MODEL "$fitai_model"
+    unset fitai_key
+    compose run --rm --no-deps --pull never -T worker node --input-type=module - <<'JS'
+const key = process.env.FITAI_API_KEY;
+const base = (process.env.FITAI_BASE_URL || 'https://api-fit.hcmus.edu.vn/v1').replace(/\/+$/, '');
+const model = process.env.FITAI_MODEL || 'Qwen-27B';
+try {
+  const response = await fetch(`${base}/models`, {
+    headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = String(body.error?.message ?? '').replaceAll(key, '[REDACTED]');
+    console.error(JSON.stringify({ httpStatus: response.status, message }));
+    process.exit(1);
+  }
+  const ids = (body.data || []).map((m) => m.id);
+  if (ids.length > 0 && !ids.includes(model)) {
+    console.error('Selected model is not listed. Available models:', ids.join(', '));
+    process.exit(1);
+  }
+  console.log(`FITAI_MODEL_OK: ${model}`);
+} catch (error) { console.error(`Metadata request failed: ${error.name}`); process.exit(1); }
+JS
+    set_value deploy/.env CHECKER_PROVIDER fitai
+    set_value deploy/.env MODEL_OFF 0
+    compose up -d --no-build --force-recreate worker
+    echo 'FITAI_CONFIGURED: metadata check passed and worker restarted with CHECKER_PROVIDER=fitai.'
     ;;
   status)
     compose ps

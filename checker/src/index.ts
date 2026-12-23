@@ -12,6 +12,7 @@ import { loadCheckerConfig } from './config';
 import { costCapUnsureVerdicts, isLabCostCapReached } from './cost-cap';
 import { FakeJudge } from './fake-judge';
 import { GeminiJudge } from './gemini-judge';
+import { OpenAiCompatJudge } from './openai-compat-judge';
 import { applyGuardrails } from './guardrail';
 import { evaluateHardRules } from './hard-rules';
 import { splitLines, stripCommentsKeepLines } from './preprocess';
@@ -35,6 +36,17 @@ export {
   GeminiJudge
 } from './gemini-judge';
 export type { FetchLike, GeminiApiResponse, GeminiJudgeOptions } from './gemini-judge';
+export {
+  calculateFitAiCostUsd,
+  DEFAULT_FITAI_BASE_URL,
+  DEFAULT_FITAI_MODEL,
+  OpenAiCompatJudge
+} from './openai-compat-judge';
+export type {
+  OpenAiCompatApiResponse,
+  OpenAiCompatFetchLike,
+  OpenAiCompatJudgeOptions
+} from './openai-compat-judge';
 export { bannedNames, classifyConstraint } from './classify';
 export {
   DEFAULT_LAB_COST_CAP_USD,
@@ -77,6 +89,7 @@ function modelOffUnsureVerdicts(constraints: CheckConstraint[]): CheckVerdict[] 
 function resolveJudgeProvider(judge: SemanticJudge): string {
   if (judge instanceof FakeJudge) return 'fake';
   if (judge instanceof GeminiJudge) return 'gemini';
+  if (judge instanceof OpenAiCompatJudge) return 'fitai';
   return 'anthropic';
 }
 
