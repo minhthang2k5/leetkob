@@ -161,7 +161,7 @@ The three runs were made before labs had a deadline (added later on 2026-12-23).
 | Model calls OK / failed | 73 / 7 | 38 / 42 | **80 / 0** |
 | Model cost | $0.0426 | $0.0228 | $0.0227 |
 
-**What saturated first:** the worker, which judged one submission at a time while the VM was mostly idle. We raised `WORKER_CONCURRENCY` to 2 ([`94f3678`](https://github.com/minhthang2k5/leetkob/commit/94f36787f9bca5fa1eca0e72db22aa7e304891de), PR [#43](https://github.com/minhthang2k5/leetkob/pull/43)). **Then** the model provider: Gemini answered 42 of 80 calls with HTTP 429. We moved production to Qwen-27B (PR [#47](https://github.com/minhthang2k5/leetkob/pull/47)). A failed call never costs a student marks: it becomes `unsure` and a TA decides.
+**What saturated first:** the worker, which judged one submission at a time while the VM was mostly idle. We raised `WORKER_CONCURRENCY` to 2 ([`94f3678`](https://github.com/minhthang2k5/leetkob/commit/94f36787f9bca5fa1eca0e72db22aa7e304891de), PR [#43](https://github.com/minhthang2k5/leetkob/pull/43)). **Then** the model provider: Gemini answered 42 of 80 calls with HTTP 429. Those calls failed at once, which also made run 2 look about 25 s faster than two workers can be. We moved production to Qwen-27B (PR [#47](https://github.com/minhthang2k5/leetkob/pull/47)). A failed call never costs a student marks: it becomes `unsure` and a TA decides.
 
 ## 6. Model
 
