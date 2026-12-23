@@ -532,7 +532,7 @@ export function createMockApi(getToken: () => string | null): Api {
         status: 'NO_ACCEPTED_SUBMISSION',
         submissionId: null,
         submittedAt: null,
-        score: null,
+        score: 0,
         totalDeduction: 0,
         constraints: [],
         markChanges: []

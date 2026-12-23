@@ -792,3 +792,16 @@ Changed: mở rộng phạm vi phân tích của `docs/postmortem/2026-12-22-loa
 Rejected: dựng một sự cố giả lập không có trong log/commit để viết post-mortem, hoặc bỏ qua tỷ lệ `UNSURE` tăng ở Run 2 để làm đẹp báo cáo.
 
 Verified: đối chiếu khớp 100% số liệu và đường dẫn tương đối tới `load/RESULT.md`, 4 ảnh trong `load/screenshots/`, `deploy/compose.prod.yaml`, `deploy/observability/leetkob-dashboard.json` và các commit/PR trên GitHub; `node scripts/check-eval-data.mjs` PASS (2 SHA-256 dev set không đổi).
+
+## 2026-12-23 — N0: Trang công bố điểm và quy tắc 0 điểm (FAQ-04)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: sau khi đi thử walkthrough ở máy, thêm lối vào rõ ràng để công bố điểm, và cho sinh viên chưa có bài Accepted 0 điểm.
+
+Kept: mục "Công bố điểm" ở thanh bên liệt kê lab đã review đủ mà chưa công bố; trang `/labs/:id/publish` tổng hợp số bài nộp, khoản trừ theo ràng buộc và điểm từng sinh viên, nút công bố nằm cuối trang. `score` là 0 thay vì `null` khi không có bài Accepted, sửa contract B.7 trong commit riêng.
+
+Changed: trợ lý tự code phương án A (tab trong trang review) khi chưa được chọn; đã làm lại theo phương án B. Một lệnh dọn CSS của trợ lý cắt mất quy tắc `.page-actions` cho màn hình nhỏ, phát hiện khi đọc lại diff và đã khôi phục. `tsc` bắt lỗi dữ liệu có thể `undefined` ở trang mới; sửa để một lần tải nền lỗi không xoá nội dung đang xem.
+
+Rejected: nút và link công bố trong Hàng đợi review; nêu tên sinh viên trong câu cảnh báo cuối trang; hộp hỏi lại khi bấm công bố, vì cả trang đã là bước xác nhận.
+
+Verified: backend 164/164, frontend 50/50, `lint`, `typecheck`, `format:check` và build đạt. Với backend local: nộp hai bài vào lab tạm, nút bị khoá khi còn 4 verdict, review xong thì công bố được, điểm 10 và 7 đúng.

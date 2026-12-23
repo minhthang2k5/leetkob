@@ -10,12 +10,14 @@ import {
   AppealsOverviewPage,
   MarksOverviewPage,
   NotFoundPage,
+  PublishOverviewPage,
   ReviewOverviewPage
 } from './pages/OverviewPages';
 import { LabPage } from './pages/LabPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { SubmissionPage } from './pages/SubmissionPage';
 import { CreateLabPage } from './pages/ta/CreateLabPage';
+import { PublishPage } from './pages/ta/PublishPage';
 import { ReviewQueuePage } from './pages/ta/ReviewQueuePage';
 import { AppealsPage } from './pages/ta/AppealsPage';
 
@@ -51,12 +53,14 @@ export function App() {
         <Route index element={<LabsPage />} />
         <Route path="classes/:classId" element={<LabsPage />} />
         <Route path="review" element={staffOnly(<ReviewOverviewPage />)} />
+        <Route path="publish" element={staffOnly(<PublishOverviewPage />)} />
         <Route path="appeals" element={staffOnly(<AppealsOverviewPage />)} />
         <Route path="marks" element={<MarksOverviewPage />} />
         <Route path="labs/new" element={staffOnly(<CreateLabPage />)} />
         <Route path="classes/:classId/labs/new" element={staffOnly(<CreateLabPage />)} />
         <Route path="labs/:labId" element={<LabPage />} />
         <Route path="labs/:labId/review" element={staffOnly(<ReviewQueuePage />)} />
+        <Route path="labs/:labId/publish" element={staffOnly(<PublishPage />)} />
         <Route path="labs/:labId/results" element={<ResultsPage />} />
         <Route path="labs/:labId/appeals" element={staffOnly(<AppealsPage />)} />
         <Route path="submissions/:submissionId" element={<SubmissionPage />} />

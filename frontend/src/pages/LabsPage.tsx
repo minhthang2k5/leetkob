@@ -234,14 +234,8 @@ function StudentCard({ lab }: { lab: LabWithClass }) {
       )}
       {state === 'PUBLISHED' && m && (
         <p className="card-score">
-          {m.score === null ? (
-            <span className="card-score-none">Không có bài Accepted để tính điểm</span>
-          ) : (
-            <>
-              <span className="score-num num">{m.score}</span>
-              <span className="score-of">/ {FULL_MARKS} điểm</span>
-            </>
-          )}
+          <span className="score-num num">{m.score}</span>
+          <span className="score-of">/ {FULL_MARKS} điểm</span>
         </p>
       )}
       <div className="card-actions">

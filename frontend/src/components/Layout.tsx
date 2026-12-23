@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth, useMe } from '../auth/AuthContext';
 import { isMock } from '../api';
 import { initials, roleLabel } from '../lib/format';
-import { pendingReviews } from '../lib/labState';
+import { pendingReviews, readyToPublish } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
 import { useAppealCounts } from '../lib/useAppealCounts';
 import { Icon } from './ui';
@@ -14,6 +14,7 @@ export function Layout() {
   const staff = me.user.role !== 'STUDENT';
   const { labs } = useAllLabs();
   const waiting = labs.reduce((sum, l) => sum + pendingReviews(l), 0);
+  const ready = labs.filter(readyToPublish).length;
   const appeals = useAppealCounts();
 
   return (
@@ -41,6 +42,20 @@ export function Layout() {
               {waiting > 0 && (
                 <span className="nav-count" aria-label={`${waiting} verdict cần review`}>
                   {waiting}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {staff && (
+            <NavLink to="/publish" className="nav-item">
+              <Icon name="publish" />
+              <span>Công bố điểm</span>
+              {ready > 0 && (
+                <span
+                  className="nav-count is-ready"
+                  aria-label={`${ready} lab sẵn sàng công bố`}
+                >
+                  {ready}
                 </span>
               )}
             </NavLink>

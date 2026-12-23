@@ -305,7 +305,7 @@ requiredReviews, reviewedRequired }`: all submissions of the lab, distinct stude
     enrolled in the class, constraints of the lab, verdicts needing review (VIOLATION, UNSURE, sampled PASS) and how
     many of those are reviewed. `requiredReviews - reviewedRequired` equals the publish `pendingCount`.
   - `mine` (student only) `= { submissions, constraints, score }`: their own submission count, the lab's constraint
-    count, and their score from B.7 once the lab is published (`null` before publish or with no Accepted submission).
+    count, and their score from B.7 once the lab is published (`null` before publish; 0 with no Accepted submission).
 - `Lab = LabSummary & { statement, tests: TestCase[], constraints: Constraint[] }`
 - `Constraint = { id, code, text, deduction, kind: "BAN_LIST" | "SEMANTIC" }`. `kind` is set by the server with
   `classifyConstraint()` (A.2); a client value is ignored.
@@ -430,7 +430,7 @@ StudentResult = {
   "status": "SCORED" | "NO_ACCEPTED_SUBMISSION",
   "submissionId": null | "…",       // the counted submission: the student's latest ACCEPTED one
   "submittedAt": null | "…",
-  "score": null | 7,                // max(0, 10 - totalDeduction); null when NO_ACCEPTED_SUBMISSION
+  "score": 7,                       // max(0, 10 - totalDeduction); 0 when NO_ACCEPTED_SUBMISSION
   "totalDeduction": 3,
   "constraints": [{                 // by constraint code; empty when NO_ACCEPTED_SUBMISSION
     "constraintId", "code", "text", "deduction",
@@ -445,7 +445,9 @@ StudentResult = {
 - **Scale:** a lab is marked out of 10 and each constraint's `deduction` is taken off that 10 (the dev set's README:
   "the number of points out of 10 that the TA takes off"). `score = max(0, 10 - totalDeduction)`. Team decision.
 - **Counted submission:** the student's latest submission with result `ACCEPTED`; only those reach the checker. A
-  student without one is `NO_ACCEPTED_SUBMISSION` with `score: null`. Team decision.
+  student without one is `NO_ACCEPTED_SUBMISSION` with `score: 0`, as
+  [FAQ-04](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90/FAQ.md#faq-04) says (changed 2026-12-23; it was
+  `null`). `status` still tells it from an Accepted submission that lost every mark.
 - **Outcome** is the final one, after review: `OVERRIDDEN_PASS` → PASS, `OVERRIDDEN_VIOLATION` → VIOLATION; otherwise
   the automatic verdict, where `VIOLATION` → VIOLATION and `PASS` → PASS. An `UNSURE` the TA confirmed counts as PASS
   (no proof, no deduction). `PENDING_REVIEW` appears only in a staff preview, for a verdict still needing review; it

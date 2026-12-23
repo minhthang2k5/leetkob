@@ -95,7 +95,8 @@ const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   out: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
   back: 'M15 6l-6 6 6 6',
-  appeal: 'M5 5h14v10H9l-4 4zM9 9h6M9 12h4'
+  appeal: 'M5 5h14v10H9l-4 4zM9 9h6M9 12h4',
+  publish: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5'
 };
 
 /** Simple stroke icons; decorative, so hidden from assistive tech. */
