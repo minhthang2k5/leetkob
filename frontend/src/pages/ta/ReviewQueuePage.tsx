@@ -97,7 +97,7 @@ export function ReviewQueuePage() {
           {items.length === 0 ? (
             <p className="hint queue-empty">
               {q.items.length === 0
-                ? 'Chưa có bài Accepted nào được kiểm tra ràng buộc.'
+                ? 'Chưa có bài nào chấm xong.'
                 : 'Bạn đã review hết. Chuyển sang “Tất cả” để xem lại.'}
             </p>
           ) : (

@@ -5,7 +5,9 @@ import type { Lab, Submission } from '../api';
 import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { SubmissionState } from '../components/Badges';
+import { DueLine } from '../components/DueLine';
 import { Icon, PageHead, Progress, StateBadge } from '../components/ui';
+import { pollWhileOpen } from '../lib/deadline';
 import { formatTime } from '../lib/format';
 import { labState, pendingReviews } from '../lib/labState';
 import { useAllLabs } from '../lib/useAllLabs';
@@ -22,7 +24,12 @@ export function LabPage() {
   const summary = labs.find((l) => l.id === labId);
   const appealsWaiting = useAppealCounts().pendingByLab.get(labId) ?? 0;
 
-  const lab = useQuery({ queryKey: ['lab', labId], queryFn: () => api.getLab(labId) });
+  const lab = useQuery({
+    queryKey: ['lab', labId],
+    queryFn: () => api.getLab(labId),
+    // The page must notice the deadline, and a TA closing early, without a reload.
+    refetchInterval: (q) => pollWhileOpen(q.state.data)
+  });
   const subs = useQuery({
     queryKey: ['submissions', labId],
     queryFn: () => api.listSubmissions(labId),
@@ -41,7 +48,8 @@ export function LabPage() {
   if (lab.error) return <ErrorNote error={lab.error} title="Không mở được lab" />;
 
   const cls = me.classes.find((c) => c.id === lab.data.classId);
-  const state = summary ? labState(summary) : published ? 'PUBLISHED' : 'OPEN';
+  // The lab itself is polled, so its own open flag is newer than the list's.
+  const state = labState({ ...lab.data, stats: summary?.stats });
   const pending = summary ? pendingReviews(summary) : 0;
 
   return (
@@ -90,6 +98,8 @@ export function LabPage() {
           // A student's score and its breakdown are already on this page, below the title.
         }
       />
+
+      <DueLine lab={lab.data} />
 
       {staff && summary?.stats && (
         <section className="stat-strip" aria-label="Tiến độ lab">
@@ -182,7 +192,7 @@ function ConstraintsAside({ lab, staff }: { lab: Lab; staff: boolean }) {
         <p className="hint">
           {lab.status === 'PUBLISHED'
             ? 'Điểm đã công bố; lab không nhận thêm bài.'
-            : 'Bài Accepted được kiểm tra các ràng buộc này. Điểm chỉ công bố sau khi trợ giảng review.'}
+            : 'Bài tính điểm phải Accepted thì mới được kiểm tra các ràng buộc này. Điểm chỉ công bố sau khi trợ giảng review.'}
         </p>
         {staff && <p className="hint">{lab.tests.length} test ẩn với sinh viên.</p>}
       </section>

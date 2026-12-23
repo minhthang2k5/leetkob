@@ -97,7 +97,7 @@ function MarksTable({
       <div className="panel-head">
         <h2>{items.length} sinh viên</h2>
         <p className="panel-meta">
-          {accepted} có bài Accepted, điểm trung bình{' '}
+          {accepted} có bài tính điểm Accepted, điểm trung bình{' '}
           <strong className="num">{average.toFixed(1)}</strong>
         </p>
       </div>
@@ -129,7 +129,10 @@ function MarksTable({
                 <tr>
                   <th scope="row">{r.studentName}</th>
                   <td className="num">
-                    {r.submittedAt ? formatTime(r.submittedAt) : 'Chưa có bài Accepted'}
+                    {r.submittedAt ? formatTime(r.submittedAt) : 'Chưa nộp bài'}
+                    {r.submittedAt && r.status !== 'SCORED' && (
+                      <span className="publish-warn">, không Accepted</span>
+                    )}
                   </td>
                   {codes.map((code) => {
                     const c = r.constraints.find((x) => x.code === code);
@@ -329,7 +332,9 @@ export function ResultDetail({
             <span className="score-of">/ {FULL_MARKS}</span>
           </p>
           <p className="result-caption">
-            Bạn chưa có bài nào qua hết test của lab này nên được {result.score} điểm.
+            {result.submittedAt
+              ? `Bài nộp cuối cùng của bạn, lúc ${formatTime(result.submittedAt)}, không qua hết test nên được ${result.score} điểm.`
+              : `Bạn không nộp bài cho lab này nên được ${result.score} điểm.`}
           </p>
         </div>
       </section>
@@ -371,8 +376,8 @@ export function ResultDetail({
             {first &&
               ` Điểm lúc công bố là ${first.oldScore}, đã đổi sau đó: xem lịch sử điểm.`}
             <br />
-            Tính trên bài nộp lúc {formatTime(result.submittedAt)}, bài Accepted mới nhất
-            của bạn.
+            Tính trên bài nộp lúc {formatTime(result.submittedAt)}, bài nộp cuối cùng của
+            bạn.
           </p>
         </div>
         <Breakdown

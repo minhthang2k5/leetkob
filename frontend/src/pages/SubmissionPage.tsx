@@ -119,7 +119,9 @@ export function SubmissionPage() {
               <>
                 <p className="hint">
                   {published
-                    ? `Bài này được tính điểm: ${result.score} / 10.`
+                    ? `Bài này được tính điểm: ${result.score} / 10.${
+                        result.status === 'SCORED' ? '' : ' Bài chưa qua hết test.'
+                      }`
                     : 'Bản xem trước, sinh viên chưa thấy cho tới khi công bố.'}
                 </p>
                 <Breakdown constraints={result.constraints} />
@@ -138,7 +140,7 @@ export function SubmissionPage() {
                   {s.result !== 'ACCEPTED'
                     ? 'Bài chưa qua hết test nên không được kiểm tra ràng buộc.'
                     : published || staff
-                      ? 'Đây không phải bài được tính điểm: điểm lấy bài Accepted mới nhất.'
+                      ? 'Đây không phải bài được tính điểm: điểm lấy bài nộp cuối cùng.'
                       : 'Kết quả ràng buộc hiện ở đây khi trợ giảng công bố điểm.'}
                 </p>
               </>

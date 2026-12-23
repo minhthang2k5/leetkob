@@ -569,6 +569,11 @@ pre {
   color: var(--primary-ink);
 }
 
+.badge-closed {
+  background: var(--line);
+  color: var(--ink-2);
+}
+
 .badge-published {
   background: var(--published-soft);
   color: var(--published);
@@ -786,6 +791,12 @@ pre {
 .row-meta {
   color: var(--muted);
   font-size: var(--t-sm);
+}
+
+.row-open {
+  color: var(--review);
+  font-size: var(--t-sm);
+  font-weight: 700;
 }
 
 .row-ready {
@@ -1772,6 +1783,35 @@ kbd {
 
 .publish-blocked {
   font-weight: 700;
+}
+
+.close-body {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.due-line {
+  margin-bottom: 18px;
+}
+
+.due-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+}
+
+.due-fields .field {
+  width: 170px;
+}
+
+.due-fields p {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .publish-actions {

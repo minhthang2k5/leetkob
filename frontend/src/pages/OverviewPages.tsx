@@ -3,6 +3,7 @@ import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { Empty, PageHead, Progress, StateBadge } from '../components/ui';
 import { labState, pendingReviews, readyToPublish } from '../lib/labState';
+import { formatDue } from '../lib/deadline';
 import { relativeTime } from '../lib/format';
 import { useAllLabs } from '../lib/useAllLabs';
 import type { LabWithClass } from '../lib/useAllLabs';
@@ -67,35 +68,36 @@ export function ReviewOverviewPage() {
 }
 
 /**
- * Staff: labs whose review is done but whose marks are not out yet. Each links to the
+ * Staff: labs ready to publish first, then labs that still take submissions. Each links to the
  * lab's summary (PublishPage), where publishing happens; nothing is published from here.
  */
 export function PublishOverviewPage() {
   const { labs, isPending, error } = useAllLabs();
   const ready = labs.filter(readyToPublish);
+  const open = labs.filter((l) => l.isOpen && (l.stats?.submissions ?? 0) > 0);
 
   return (
     <>
       <PageHead
         title="Công bố điểm"
         sub={
-          ready.length > 0
-            ? `${ready.length} lab đã review đủ, chỉ còn bấm công bố điểm.`
-            : 'Lab review xong mà chưa công bố sẽ hiện ở đây.'
+          ready.length + open.length > 0
+            ? `${ready.length} lab sẵn sàng công bố, ${open.length} lab còn nhận bài.`
+            : 'Lab hết hạn nộp và review xong mà chưa công bố sẽ hiện ở đây.'
         }
       />
       {isPending && <Loading what="danh sách lab" />}
       <ErrorNote error={error} />
-      {!isPending && !error && <ReadyLabs labs={ready} />}
+      {!isPending && !error && <PublishList labs={[...ready, ...open]} />}
     </>
   );
 }
 
-function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
+function PublishList({ labs }: { labs: LabWithClass[] }) {
   if (labs.length === 0)
     return (
       <Empty title="Chưa có lab nào sẵn sàng công bố">
-        Lab cần có bài nộp và được review đủ các verdict bắt buộc.
+        Lab cần có bài nộp, đã hết hạn và được review đủ các verdict bắt buộc.
       </Empty>
     );
   return (
@@ -110,17 +112,29 @@ function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
                 <Link to={`/labs/${lab.id}/publish`}>{lab.title}</Link>
               </h2>
               <p className="row-meta num">
-                {studentsSubmitted}/{students} sinh viên đã nộp
+                {studentsSubmitted}/{students} sinh viên đã nộp{closedText(lab)}
               </p>
-              <p className="row-ready num">
-                {requiredReviews > 0
-                  ? `Đã review đủ ${requiredReviews}/${requiredReviews} verdict bắt buộc`
-                  : 'Không có verdict nào bắt buộc review'}
-              </p>
+              {lab.isOpen ? (
+                <p className="row-open num">
+                  {lab.dueAt
+                    ? `Còn nhận bài tới ${formatDue(lab.dueAt)}`
+                    : 'Còn nhận bài, chưa đặt hạn nộp'}
+                </p>
+              ) : (
+                <p className="row-ready num">
+                  {requiredReviews > 0
+                    ? `Đã review đủ ${requiredReviews}/${requiredReviews} verdict bắt buộc`
+                    : 'Không có verdict nào bắt buộc review'}
+                </p>
+              )}
             </div>
             <div className="row-side">
-              <Link className="btn btn-primary" to={`/labs/${lab.id}/publish`}>
-                Xem và công bố<span className="sr-only">: {lab.title}</span>
+              <Link
+                className={`btn ${lab.isOpen ? 'btn-secondary' : 'btn-primary'}`}
+                to={`/labs/${lab.id}/publish`}
+              >
+                {lab.isOpen ? 'Xem tổng hợp' : 'Xem và công bố'}
+                <span className="sr-only">: {lab.title}</span>
               </Link>
             </div>
           </li>
@@ -128,6 +142,12 @@ function ReadyLabs({ labs }: { labs: LabWithClass[] }) {
       })}
     </ul>
   );
+}
+
+function closedText(lab: LabWithClass): string {
+  if (lab.isOpen) return '';
+  if (lab.closedAt) return `, đóng lúc ${formatDue(lab.closedAt)}`;
+  return lab.dueAt ? `, hết hạn ${formatDue(lab.dueAt)}` : '';
 }
 
 /** Staff: marks of every lab (published, or a preview). Student: their own scores. */
@@ -143,7 +163,7 @@ export function MarksOverviewPage() {
         title={staff ? 'Bảng điểm' : 'Điểm của tôi'}
         sub={
           staff
-            ? `Điểm tính trên thang ${FULL_MARKS}: lấy bài Accepted mới nhất của mỗi sinh viên, trừ các ràng buộc vi phạm sau review.`
+            ? `Điểm tính trên thang ${FULL_MARKS}: lấy bài nộp cuối cùng của mỗi sinh viên, trừ các ràng buộc vi phạm sau review.`
             : 'Điểm chỉ hiện sau khi trợ giảng review và công bố.'
         }
       />

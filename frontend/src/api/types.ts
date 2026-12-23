@@ -47,6 +47,12 @@ export interface LabSummary {
   status: LabStatus;
   publishedAt: string | null;
   createdAt: string;
+  /** The announced deadline; null when the lab stays open until a TA closes it. */
+  dueAt: string | null;
+  /** Set when a TA closed the lab before `dueAt`. */
+  closedAt: string | null;
+  /** Whether a submission would be taken now, by the server's clock. */
+  isOpen: boolean;
   stats?: LabStats;
   mine?: LabMine;
 }
@@ -78,6 +84,7 @@ export interface NewLab {
   statement: string;
   tests: TestCase[];
   constraints: { code: string; text: string; deduction: number }[];
+  dueAt?: string | null;
 }
 
 export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'JUDGED' | 'FAILED';
@@ -208,7 +215,7 @@ export interface StudentResult {
   status: 'SCORED' | 'NO_ACCEPTED_SUBMISSION';
   submissionId: string | null;
   submittedAt: string | null;
-  /** The current mark: the latest MarkChange, else the formula; 0 with no Accepted submission. */
+  /** The current mark: the latest MarkChange, else the formula; 0 when the counted submission is not Accepted. */
   score: number;
   totalDeduction: number;
   constraints: ResultConstraint[];
@@ -247,6 +254,8 @@ export interface Api {
     note?: string,
     evidence?: EvidenceLine[]
   ): Promise<Verdict>;
+  /** Stops submissions before the deadline (pa5-interfaces.md section 11). */
+  closeLab(labId: string): Promise<LabSummary>;
   publish(labId: string): Promise<PublishReceipt>;
   getResults(labId: string): Promise<LabResults>;
   createAppeal(

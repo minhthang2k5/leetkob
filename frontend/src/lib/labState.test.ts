@@ -10,6 +10,9 @@ const lab = (stats: Partial<LabStats>, status: LabSummary['status'] = 'DRAFT') =
     status,
     publishedAt: null,
     createdAt: '2026-12-23T00:00:00.000Z',
+    dueAt: '2026-12-23T01:00:00.000Z',
+    closedAt: null,
+    isOpen: false,
     stats: {
       submissions: 2,
       studentsSubmitted: 2,
@@ -31,6 +34,10 @@ describe('readyToPublish', () => {
     expect(readyToPublish(lab({ reviewedRequired: 3 }))).toBe(false);
     expect(readyToPublish(lab({ submissions: 0 }))).toBe(false);
     expect(readyToPublish(lab({}, 'PUBLISHED'))).toBe(false);
+  });
+
+  it('is not ready while the lab still takes submissions', () => {
+    expect(readyToPublish({ ...lab({}), isOpen: true })).toBe(false);
   });
 
   it('is not ready when the server sent no stats (a student)', () => {

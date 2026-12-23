@@ -93,6 +93,7 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
         note,
         evidence
       }),
+    closeLab: (labId) => call<LabSummary>('POST', `/labs/${id(labId)}/close`),
     publish: (labId) => call<PublishReceipt>('POST', `/labs/${id(labId)}/publish`),
     getResults: (labId) => call<LabResults>('GET', `/labs/${id(labId)}/results`),
     createAppeal: (submissionId, constraintId, explanation) =>
