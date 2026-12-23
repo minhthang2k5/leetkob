@@ -4,16 +4,17 @@ This report documents the production load tests on the LeeTKOB public deployment
 - **Run 1 (`run1-c1`):** baseline (`WORKER_CONCURRENCY=1`, `gemini-2.5-flash`) — surfaced serial worker saturation.
 - **Run 2 (`run2-c2`):** after raising `WORKER_CONCURRENCY=2` ([PR #43](https://github.com/minhthang2k5/leetkob/pull/43), `94f3678`) — drain time fell by **56.7%**, but not from concurrency alone (see [section 5](#how-much-of-run-2-is-due-to-concurrency)), and the run surfaced secondary upstream Gemini `HTTP 429` rate-limiting (`42/80` calls degraded safely to `UNSURE`).
 - **Run 3 (`run3-fitai`):** after adding and switching production to the FIT-AI OpenAI-compatible provider `Qwen-27B` ([PR #47](https://github.com/minhthang2k5/leetkob/pull/47), `4ce2830`, 4 concurrent reqs / \$2 daily quota, `WORKER_CONCURRENCY=2`) — **`80/80` model calls `OK` (`0` errors, `0` `UNSURE`)**, drain time **`104.05 s`** (**-72.5%** vs Run 1), E2E `p50 = 51.49 s`, `p95 = 87.94 s`, full 2/2 vCPU utilization (`load avg 2.07`), total lab cost **`$0.022669`**.
+- **Run 4 (`run4-final`):** final verification on `e9c32e902f87` (after PR #53/#54 fixed `Queue Depth`, real histogram buckets for `judge.duration`, `sendWindowSec < 10 s`, per-student duplicate counting, and dropped-connection retries) — **`80/80` judged (`ACCEPTED`), `0` lost, `0` duplicates, `0` 5xx, `0` network errors, `sendWindowSec = 9.752 s`**, drain time **`116.153 s`** (-69.3% vs Run 1), E2E `p50 = 64.03 s`, `p95 = 100.54 s`, **`80/80` `Qwen-27B` `OK`, `0` `UNSURE`**, cost **`$0.022435`**, Panel 3 `Queue Depth` peaked at **`71`** and Panel 4 `Sandbox judge duration p95` measured real values **`5.83–11.3 s`**.
 
 ## 1. Test Environment & Reproduction
 
 - **Target Deployment URL:** `https://ctt5.japaneast.cloudapp.azure.com`
 - **VM Specification:** Azure `Standard B2ls v2` — 2 vCPU, 4 GiB RAM (3855 MiB usable, 0 swap), Ubuntu 24.04 x64, Japan East
 - **Workload:** 80 distinct students (`load.sv.01`..`load.sv.80`, seeded via `npm run db:seed:load-accounts -w backend`) each submitting the same C++ solution, which reverses an array in place with two pointers, to a freshly created lab (`C1` hard rule + `C2` semantic constraint) spread over a 10-second submission window, with `Idempotency-Key` headers and retry on `429`.
-- **Sandbox Security Minimums:** All sandbox minimums remained **enabled** throughout all three runs (`--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, non-root user, memory == memory-swap, `--pids-limit`, compile inside sandbox; no `-v`, no `--privileged`, no `-e`).
+- **Sandbox Security Minimums:** All sandbox minimums remained **enabled** throughout all four runs (`--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, non-root user, memory == memory-swap, `--pids-limit`, compile inside sandbox; no `-v`, no `--privileged`, no `-e`).
 - **Model Provider:**
   - Run 1 & Run 2: `CHECKER_PROVIDER=gemini`, `gemini-2.5-flash`, `MODEL_OFF=0`, `CHECKER_LAB_COST_CAP_USD=3`, `CHECKER_TIMEOUT_MS=30000`.
-  - Run 3 (current production): `CHECKER_PROVIDER=fitai`, `FITAI_BASE_URL=https://api-fit.hcmus.edu.vn/v1`, `FITAI_MODEL=Qwen-27B`, `MODEL_OFF=0`, `CHECKER_LAB_COST_CAP_USD=3`, `CHECKER_TIMEOUT_MS=30000`.
+  - Run 3 & Run 4 (current production): `CHECKER_PROVIDER=fitai`, `FITAI_BASE_URL=https://api-fit.hcmus.edu.vn/v1`, `FITAI_MODEL=Qwen-27B`, `MODEL_OFF=0`, `CHECKER_LAB_COST_CAP_USD=3`, `CHECKER_TIMEOUT_MS=30000`.
 - **Runner Command (single `docker run`, no volume mounts):**
 
 ```bash
@@ -26,7 +27,7 @@ docker run --rm \
   -e STUDENT_PASSWORD="<LOAD_STUDENT_PASSWORD>" \
   -e STUDENT_COUNT=80 \
   -e WINDOW_SECONDS=10 \
-  -e RUN_ID="<run1-c1 | run2-c2 | run3-fitai>" \
+  -e RUN_ID="<run1-c1 | run2-c2 | run3-fitai | run4-final>" \
   leetkob-load:latest
 ```
 
@@ -44,28 +45,29 @@ Found on 2026-12-23 when we checked the screenshots against the code. The marks 
 | The last request left about 10.0 s after the first, not clearly within 10 s | The script spread 80 requests over the full 10 s | The last one now leaves at 9.75 s; the report has `sendWindowSec` |
 | `duplicates` was rows minus 80, so one failed and one double submission gave 0 | It compared totals | Counted per student. In these runs `submittedOk` and `uniqueSubmissions` are both 80, so there was no duplicate |
 
-## 2. Side-by-Side Comparison (Run 1 → Run 2 → Run 3)
+## 2. Side-by-Side Comparison (Run 1 → Run 2 → Run 3 → Run 4)
 
-| Metric | Run 1 — Baseline (`Gemini`, `c=1`) | Run 2 — Concurrency (`Gemini`, `c=2`) | Run 3 — Provider (`FIT-AI Qwen-27B`, `c=2`) | Total Delta (Run 1 → 3) |
-| --- | --- | --- | --- | --- |
-| **Deployment Commit** | `5b117c7aae12` (PR #42) | `c90d6b5194dc` (PR #43, `94f3678`) | `4ce2830b3c97` (PR #47) | — |
-| **Time Window (UTC)** | `2026-12-22 05:21:45Z` → `05:28:12Z` | `2026-12-22 05:36:03Z` → `05:38:56Z` | `2026-12-23 06:26:26Z` → `06:28:19Z` | — |
-| **Lab ID** | `48214aa9-e1d5-4aa8-88bb-befa25119efb` | `085b1499-48fe-4ecf-9e3e-08bc98b7844a` | `bdcae915-905b-4ebb-8020-94acb3a80426` | — |
-| **Submissions Accepted / Failed** | `80 / 80` OK, `0` failed, `0` 5xx | `80 / 80` OK, `0` failed, `0` 5xx | `80 / 80` OK, `0` failed, `0` 5xx | `0` failures |
-| **Submit Window** | `10.196 s` | `10.194 s` | `10.115 s` | — |
-| **API Submit Latency (p50 / p95 / p99)** | `193 ms` / `245 ms` / `654 ms` | `196 ms` / `292 ms` / `847 ms` | `109 ms` / `129 ms` / `144 ms` | -43.5% / -47.3% |
-| **Judged / Duplicates / Failed / Timed Out** | `80/80` (`ACCEPTED`), `0` dup, `false` | `80/80` (`ACCEPTED`), `0` dup, `false` | `80/80` (`ACCEPTED`), `0` dup, `false` | 100% judged |
-| **Queue Drain Time** | **`378.829 s`** (6m 19s) | **`164.151 s`** (2m 44s) | **`104.052 s`** (1m 44s) | **-72.5% (3.64× faster)** |
-| **E2E Latency p50 (submit → JUDGED)** | **`186.167 s`** | **`90.030 s`** | **`51.485 s`** | **-72.3%** |
-| **E2E Latency p95 (submit → JUDGED)** | **`348.416 s`** | **`148.702 s`** | **`87.944 s`** | **-74.8%** |
-| **E2E Latency p99 / max** | `367.660 s` | `151.826 s` | `91.876 s` | **-75.0%** |
-| **Peak Oldest QUEUED Age (Grafana Panel 3)** | `5.76 mins` | `2.26 mins` | **`1.27 mins`** | **-78.0%** |
-| **Submissions Reaching Model** | `80 / 80` | `80 / 80` | `80 / 80` | 100% |
-| **Model Calls (OK / HTTP 429 / Timeout)** | `73` OK / `7` (`429`) / `0` timeout | `38` OK / `42` (`429`) / `0` timeout | **`80` OK / `0` error / `0` timeout** | **100% OK** |
-| **UNSURE Verdicts (Guardrail 2)** | `7` (`8.8%`) | `42` (`52.5%`) | **`0` (`0.0%`)** | **0 UNSURE** |
-| **Measured Lab Cost (USD)** | `$0.042571` (`~$0.000583`/OK call) | `$0.022754` (`~$0.000599`/OK call) | **`$0.022669`** (`$0.000283`/OK call) | **-46.8% cheaper** |
-| **VM2 Peak Snapshot (`uptime` / RAM)** | `load avg 0.90`, `1138 / 3855 MiB` | `load avg 1.50`, `1215 / 3855 MiB` | `load avg 2.07`, `1286 / 3855 MiB` | Full 2/2 vCPU |
-| **Pass Criteria (80/80 in <15m, 0 dup, 0 5xx)** | **PASS** | **PASS** | **PASS** | — |
+| Metric | Run 1 — Baseline (`Gemini`, `c=1`) | Run 2 — Concurrency (`Gemini`, `c=2`) | Run 3 — Provider (`FIT-AI Qwen-27B`, `c=2`) | Run 4 — Final (`FIT-AI Qwen-27B`, `c=2`) | Delta (Run 1 → 4) |
+| --- | --- | --- | --- | --- | --- |
+| **Deployment Commit** | `5b117c7aae12` (PR #42) | `c90d6b5194dc` (PR #43, `94f3678`) | `4ce2830b3c97` (PR #47) | `e9c32e902f87` (PR #53/#54) | — |
+| **Time Window (UTC)** | `2026-12-22 05:21:45Z` → `05:28:12Z` | `2026-12-22 05:36:03Z` → `05:38:56Z` | `2026-12-23 06:26:26Z` → `06:28:19Z` | `2026-12-23 09:45:23Z` → `09:47:26Z` | — |
+| **Lab ID** | `48214aa9-e1d5-4aa8-88bb-befa25119efb` | `085b1499-48fe-4ecf-9e3e-08bc98b7844a` | `bdcae915-905b-4ebb-8020-94acb3a80426` | `93898fc0-0628-4df9-87fc-f26ce131697a` | — |
+| **Submissions Accepted / Lost / Failed** | `80/80`, `0` failed, `0` 5xx | `80/80`, `0` failed, `0` 5xx | `80/80`, `0` failed, `0` 5xx | `80/80`, `0` lost, `0` failed, `0` 5xx | `0` failures |
+| **Send / Submit Window** | `10.196 s` | `10.194 s` | `10.115 s` | **`9.752 s` / `9.867 s`** | `< 10 s` verified |
+| **API Submit Latency (p50 / p95 / p99)** | `193 ms` / `245 ms` / `654 ms` | `196 ms` / `292 ms` / `847 ms` | `109 ms` / `129 ms` / `144 ms` | `116 ms` / `137 ms` / `384 ms` | -39.9% / -44.1% |
+| **Judged / Duplicates / Failed / Timed Out** | `80/80` (`ACCEPTED`), `0` dup, `false` | `80/80` (`ACCEPTED`), `0` dup, `false` | `80/80` (`ACCEPTED`), `0` dup, `false` | `80/80` (`ACCEPTED`), `0` dup, `false` | 100% judged |
+| **Queue Drain Time** | **`378.829 s`** (6m 19s) | **`164.151 s`** (2m 44s) | **`104.052 s`** (1m 44s) | **`116.153 s`** (1m 56s) | **-69.3% (3.26× faster)** |
+| **E2E Latency p50 (submit → JUDGED)** | **`186.167 s`** | **`90.030 s`** | **`51.485 s`** | **`64.032 s`** | **-65.6%** |
+| **E2E Latency p95 (submit → JUDGED)** | **`348.416 s`** | **`148.702 s`** | **`87.944 s`** | **`100.539 s`** | **-71.1%** |
+| **E2E Latency p99 / max** | `367.660 s` | `151.826 s` | `91.876 s` | `104.589 s` | **-71.6%** |
+| **Peak Queue Depth / Oldest Age (Panel 3)** | n/a / `5.76 mins` | n/a / `2.26 mins` | n/a / `1.27 mins` | **`71` / `1.17 mins`** | **-79.7% age** |
+| **Sandbox Judge p95 (Panel 4)** | `4.75 s` (bucket artifact) | `4.75 s` (bucket artifact) | `4.75 s` (bucket artifact) | **`5.83 s` (max `11.3 s`)** | Real buckets |
+| **Submissions Reaching Model** | `80 / 80` | `80 / 80` | `80 / 80` | `80 / 80` | 100% |
+| **Model Calls (OK / HTTP 429 / Timeout)** | `73` OK / `7` (`429`) / `0` timeout | `38` OK / `42` (`429`) / `0` timeout | **`80` OK / `0` error / `0` timeout** | **`80` OK / `0` error / `0` timeout** | **100% OK** |
+| **UNSURE Verdicts (Guardrail 2)** | `7` (`8.8%`) | `42` (`52.5%`) | **`0` (`0.0%`)** | **`0` (`0.0%`)** | **0 UNSURE** |
+| **Measured Lab Cost (USD)** | `$0.042571` (`~$0.000583`/OK) | `$0.022754` (`~$0.000599`/OK) | `$0.022669` (`$0.000283`/OK) | **`$0.022435`** (`$0.000280`/OK) | **-47.3% cheaper** |
+| **VM2 Peak Snapshot (`uptime` / RAM)** | `load avg 0.90`, `1138 / 3855 MiB` | `load avg 1.50`, `1215 / 3855 MiB` | `load avg 2.07`, `1286 / 3855 MiB` | `load avg 2.34`, `1279 / 3855 MiB` | Full 2/2 vCPU |
+| **Pass Criteria (80/80 in <15m, 0 dup, 0 5xx)** | **PASS** | **PASS** | **PASS** | **PASS** | — |
 
 ---
 
@@ -296,6 +298,75 @@ Raising `WORKER_CONCURRENCY` shifted the next bottleneck upstream to **Gemini AP
 
 ![Run 3 Dashboard Bottom (Panels 5-7)](screenshots/run3-dashboard-bottom.png)
 
-### Final Capacity Summary
+---
 
-With `WORKER_CONCURRENCY=2` and `CHECKER_PROVIDER=fitai` (`Qwen-27B`), the system drained all **80 submissions in `104.05 s`** (**3.64× faster** than Run 1's `378.83 s`), achieved **`80/80` successful model calls (`0` errors, `0` `UNSURE`)**, kept **API submit `p95 = 129 ms`** and **E2E `p50 = 51.49 s` / `p95 = 87.94 s`**, cost only **`$0.022669`** (`0.76%` of the `$3.00` lab cap), and saturated **2/2 vCPUs** cleanly (`load avg 2.07`, `2.57 GiB` RAM free) with all sandbox security minimums active.
+## 7. Run 4 — Final Verification (`run4-final`, Fixed Metrics & Hardened Load Script)
+
+- **Start / End (UTC):** `2026-12-23T09:45:23Z` → `2026-12-23T09:47:26Z`
+- **Deployed Release:** `e9c32e902f87045aacc7faae11a32efd26cb2abf` (includes PR #53 observability/histogram fixes and PR #54 hardened load script)
+- **VM2 Resource Snapshot (`2026-12-23T09:46:37Z`, mid-drain):**
+  - Host: `load average: 2.34, 1.17, 0.53` (on 2 vCPU), `Mem: 1279 MiB used / 2575 MiB available` (3855 MiB total, 0 swap)
+  - Containers: `worker` `25.21% CPU / 209.7 MiB`, `backend` `1.12% CPU / 141.3 MiB`, `postgres` `0.89% CPU / 52.89 MiB`, `web` `0.00% CPU / 13.41 MiB`.
+
+### Runner Output (`run4-final`)
+
+```json
+{
+  "runId": "run4-final",
+  "labId": "93898fc0-0628-4df9-87fc-f26ce131697a",
+  "targetCount": 80,
+  "submittedOk": 80,
+  "failedSubmitCount": 0,
+  "failedSubmitByStatus": {},
+  "uniqueSubmissions": 80,
+  "duplicates": 0,
+  "lost": 0,
+  "judged": 80,
+  "accepted": 80,
+  "byResult": {
+    "ACCEPTED": 80
+  },
+  "failed": 0,
+  "pending": 0,
+  "http429Retries": 0,
+  "http5xx": 0,
+  "networkErrors": 0,
+  "replayedResponses": 0,
+  "sendWindowSec": 9.752,
+  "submitWindowSec": 9.867,
+  "queueDrainSec": 116.153,
+  "totalElapsedSec": 116.153,
+  "timedOut": false,
+  "submissionsReachedModel": 80,
+  "modelCallsCount": 80,
+  "modelOkCalls": 80,
+  "modelErrorCalls": 0,
+  "modelTimeoutCalls": 0,
+  "modelCostUsd": 0.022435,
+  "unsureVerdicts": 0,
+  "submitLatencyMs": {
+    "p50": 116,
+    "p95": 137,
+    "p99": 384,
+    "max": 384
+  },
+  "e2eLatencySec": {
+    "p50": 64.032,
+    "p95": 100.539,
+    "p99": 104.589,
+    "max": 104.589
+  },
+  "pass": true
+}
+```
+
+### Grafana Dashboard — Run 4 (`2026-12-23 09:44:00` to `09:50:00 UTC`)
+
+![Run 4 Dashboard Top (Panels 1-4)](screenshots/run4-dashboard-top.png)
+
+![Run 4 Dashboard Bottom (Panels 5-7)](screenshots/run4-dashboard-bottom.png)
+
+### Difference Between Run 3 and Run 4 & Final Capacity Summary
+
+- **Why Run 4 was ~12 s slower than Run 3 (`116.15 s` vs `104.05 s`, E2E `p50` `64.0 s` vs `51.5 s`, `p95` `100.5 s` vs `87.9 s`):** Two factors explain the ~11% difference: (1) upstream `Qwen-27B` peak latency rose slightly during late-afternoon school traffic (Panel 5 `Model latency p95` peaked at `9.12 s` early in the burst vs `5.21 s` in Run 3), and (2) `e9c32e9` started executing on slightly higher CPU contention (`load avg 2.34` vs `2.07`) right after container recreation. Both runs drained cleanly in under **2 minutes** (well below the 15-minute grading limit).
+- **Observability fixes verified live in Run 4:** Panel 3 now displays **`Queue Depth (QUEUED)`** peaking at **`71`** alongside `Oldest QUEUED Age` (`1.17 mins`), Panel 4 displays real **`Sandbox judge duration p95`** (`5.83 s`, max `11.3 s` — no longer the `4.75 s` default-bucket artifact), and the hardened load script verified `sendWindowSec = 9.752 s` (`< 10 s`), `lost = 0`, `duplicates = 0`, `networkErrors = 0`, **`80/80` `Qwen-27B` `OK`, `0` `UNSURE`**, and total lab cost **`$0.022435`** (`0.75%` of the `$3.00` lab cap) with all sandbox security minimums active.
