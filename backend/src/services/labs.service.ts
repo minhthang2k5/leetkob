@@ -5,19 +5,23 @@ import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
 import { NewLab } from '../validation/lab.validation';
 import { ClassAccess, requireClassAccess, requireLabAccess } from './access.service';
+import { countedSubmissionIds, isOpen } from './counted.service';
 import { pendingReviewWhere } from './lab.service';
 import { ownScore } from './results.service';
 
 // Response shapes of contract B.4.
 
-export function toLabSummary(lab: Lab) {
+export function toLabSummary(lab: Lab, now: Date = new Date()) {
   return {
     id: lab.id,
     classId: lab.classId,
     title: lab.title,
     status: lab.status,
     publishedAt: lab.publishedAt?.toISOString() ?? null,
-    createdAt: lab.createdAt.toISOString()
+    createdAt: lab.createdAt.toISOString(),
+    dueAt: lab.dueAt?.toISOString() ?? null,
+    closedAt: lab.closedAt?.toISOString() ?? null,
+    isOpen: isOpen(lab, now)
   };
 }
 
@@ -57,7 +61,7 @@ const withDetails = {
 
 /** Contract B.4 `stats`: the numbers on a TA's lab card. */
 async function labStats(lab: Lab, students: number) {
-  const required = pendingReviewWhere(lab.id);
+  const required = pendingReviewWhere(await countedSubmissionIds(prisma, lab.id));
   const [submissions, submitters, constraints, requiredReviews, pending] =
     await Promise.all([
       prisma.submission.count({ where: { labId: lab.id } }),
@@ -125,6 +129,7 @@ export async function createLab(user: AuthenticatedUser, classId: string, input:
       classId,
       title: input.title,
       statement: input.statement,
+      dueAt: input.dueAt,
       tests: {
         create: input.tests.map((t, position) => ({ position, ...t }))
       },
@@ -136,6 +141,32 @@ export async function createLab(user: AuthenticatedUser, classId: string, input:
     include: withDetails
   });
   return toLab(lab, true);
+}
+
+/** Contract pa5-interfaces.md section 11: closing a lab that is not open changes nothing. */
+export async function closeLab(
+  user: AuthenticatedUser,
+  labId: string,
+  now: Date = new Date()
+) {
+  const { access } = await requireLabAccess(user, labId);
+  if (!access.isStaff) {
+    throw new ApiError(
+      'FORBIDDEN',
+      'Only a TA of this class or an admin can close a lab.'
+    );
+  }
+  // Compare-and-set (AGENTS.md): only a lab still open gets a closedAt, and only once.
+  await prisma.lab.updateMany({
+    where: {
+      id: labId,
+      status: LabStatus.DRAFT,
+      closedAt: null,
+      OR: [{ dueAt: null }, { dueAt: { gt: now } }]
+    },
+    data: { closedAt: now }
+  });
+  return toLabSummary(await prisma.lab.findUniqueOrThrow({ where: { id: labId } }), now);
 }
 
 export async function getLab(user: AuthenticatedUser, labId: string) {

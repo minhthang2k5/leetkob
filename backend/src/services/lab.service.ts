@@ -1,14 +1,18 @@
 import { LabStatus, Prisma, ReviewVerdict, Role, SubmissionStatus } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { AuthenticatedUser } from '../types/auth';
+import { countedSubmissionIds, isOpen } from './counted.service';
 
 /**
  * A required review still to do (publish.md 3.2): every VIOLATION, every UNSURE and the
- * sampled PASS verdicts, not yet reviewed. The review queue counts with the same filter.
+ * sampled PASS verdicts of the counted submissions, not yet reviewed. The review queue
+ * counts with the same filter.
  */
-export function pendingReviewWhere(labId: string): Prisma.ConstraintVerdictWhereInput {
+export function pendingReviewWhere(
+  countedIds: string[]
+): Prisma.ConstraintVerdictWhereInput {
   return {
-    submission: { labId },
+    submissionId: { in: countedIds },
     isReviewed: false,
     OR: [
       { verdict: ReviewVerdict.VIOLATION },
@@ -31,6 +35,7 @@ export type PublishErrorType =
   | 'FORBIDDEN_ROLE'
   | 'LAB_NOT_FOUND'
   | 'FORBIDDEN_CLASS'
+  | 'LAB_OPEN'
   | 'SUBMISSIONS_PENDING'
   | 'REVIEWS_PENDING';
 
@@ -47,7 +52,8 @@ export class PublishError extends Error {
 
 export async function publishLab(
   labId: string,
-  user: AuthenticatedUser
+  user: AuthenticatedUser,
+  now: Date = new Date()
 ): Promise<PublishResult> {
   // Step 3: Global Role Validation (Prevent Information Disclosure)
   // Students are rejected BEFORE checking lab existence to prevent probing valid UUIDs
@@ -91,9 +97,14 @@ export async function publishLab(
   // and publish atomically in one transaction (pa5-interfaces.md section 4).
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<
-      Array<{ status: string; publishedAt: Date | null }>
+      Array<{
+        status: LabStatus;
+        publishedAt: Date | null;
+        dueAt: Date | null;
+        closedAt: Date | null;
+      }>
     >`
-      SELECT status::text AS status, "publishedAt"
+      SELECT status::text AS status, "publishedAt", "dueAt", "closedAt"
       FROM labs
       WHERE id = ${labId}
       FOR UPDATE
@@ -114,6 +125,14 @@ export async function publishLab(
       };
     }
 
+    // Step 6b: Wait for the deadline (pa5-interfaces.md section 11)
+    if (isOpen(locked[0], now)) {
+      throw new PublishError(
+        'LAB_OPEN',
+        `Lab ${labId} still takes submissions: wait for the deadline or close it first.`
+      );
+    }
+
     // Step 7a: Wait for Queue (pa5-interfaces.md section 4)
     const pendingSubmissionsCount = await tx.submission.count({
       where: {
@@ -130,9 +149,9 @@ export async function publishLab(
     }
 
     // Step 7b: Business Invariant (Required Reviews Check)
-    // Verdicts of this lab's submissions that need a TA (pa3-interfaces.md B.6).
+    // Verdicts of this lab's counted submissions that need a TA (pa3-interfaces.md B.6).
     const pendingCount = await tx.constraintVerdict.count({
-      where: pendingReviewWhere(labId)
+      where: pendingReviewWhere(await countedSubmissionIds(tx, labId))
     });
 
     if (pendingCount > 0) {

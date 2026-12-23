@@ -162,6 +162,10 @@ model Lab {
   statement   String    @default("")
   status      LabStatus @default(DRAFT)
   publishedAt DateTime?
+  /// Submissions received after this are refused (FAQ-03). Null: open until a TA closes it.
+  dueAt       DateTime?
+  /// Set when a TA closed the lab before dueAt; dueAt keeps the announced deadline.
+  closedAt    DateTime?
   createdAt   DateTime  @default(now())
 
   class             Class              @relation(fields: [classId], references: [id], onDelete: Cascade)

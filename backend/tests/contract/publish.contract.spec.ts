@@ -15,6 +15,7 @@ import { SEED_DATA } from '../../prisma/seed';
 import { TEST_TOKENS } from '../helpers/test-tokens';
 import { resetTestDatabase, disconnectTestDatabase } from '../helpers/test-db';
 import { expectProblem } from '../helpers/problem';
+import { passDeadline } from '../helpers/labs';
 
 describe('POST /v1/labs/:labId/publish Contract Tests', () => {
   beforeAll(async () => {
@@ -24,6 +25,8 @@ describe('POST /v1/labs/:labId/publish Contract Tests', () => {
   beforeEach(async () => {
     // Reset fixtures before each test for total test isolation
     await resetTestDatabase();
+    // Publish waits for the deadline (pa5-interfaces.md 11); DL-* tests cover open labs.
+    await passDeadline();
   });
 
   afterAll(async () => {
@@ -578,10 +581,15 @@ describe('POST /v1/labs/:labId/publish Contract Tests', () => {
     it('CT-21: concurrent submit and publish never leaves a QUEUED submission in a PUBLISHED lab', async () => {
       const labId = SEED_DATA.labs.ready.id;
 
-      const [pubRes, subRes] = await Promise.all([
+      // Open when the submission is sent; the TA closes and publishes at the same moment.
+      await prisma.lab.update({ where: { id: labId }, data: { dueAt: null } });
+      const asTa = (action: 'close' | 'publish') =>
         request(app)
-          .post(`/v1/labs/${labId}/publish`)
-          .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`),
+          .post(`/v1/labs/${labId}/${action}`)
+          .set('Authorization', `Bearer ${TEST_TOKENS.TA_CLASS_A}`);
+
+      const [pubRes, subRes] = await Promise.all([
+        asTa('close').then(() => asTa('publish')),
         request(app)
           .post(`/v1/labs/${labId}/submissions`)
           .set('Authorization', `Bearer ${TEST_TOKENS.STUDENT}`)
@@ -596,13 +604,11 @@ describe('POST /v1/labs/:labId/publish Contract Tests', () => {
       if (pubRes.status === 200) {
         expect(lab.status).toBe('PUBLISHED');
         expect(queuedCount).toBe(0);
-        expectProblem(
-          subRes,
-          409,
-          'lab-published',
-          'LAB_PUBLISHED',
-          `/v1/labs/${labId}/submissions`
-        );
+        const [slug, code] =
+          subRes.body.code === 'LAB_CLOSED'
+            ? ['lab-closed', 'LAB_CLOSED']
+            : ['lab-published', 'LAB_PUBLISHED'];
+        expectProblem(subRes, 409, slug, code, `/v1/labs/${labId}/submissions`);
       } else {
         expect(lab.status).toBe('DRAFT');
         expect(subRes.status).toBe(202);

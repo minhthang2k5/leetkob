@@ -7,6 +7,7 @@ import { SESSION_TTL_MS, hashToken, login } from '../../src/services/auth.servic
 import { TEST_TOKENS } from '../helpers/test-tokens';
 import { disconnectTestDatabase, resetTestDatabase } from '../helpers/test-db';
 import { expectProblem } from '../helpers/problem';
+import { passDeadline } from '../helpers/labs';
 
 // docs/contract/pa3-interfaces.md, B.2 (errors) and B.3 (auth).
 const { users, classes } = SEED_DATA;
@@ -186,6 +187,7 @@ describe('Auth contract (B.3)', () => {
 
     it('ME-06: a session token also works on the PA#2 publish endpoint', async () => {
       const { body } = await loginAs('fixture.ta.a');
+      await passDeadline();
 
       const res = await request(app)
         .post(`/v1/labs/${SEED_DATA.labs.ready.id}/publish`)

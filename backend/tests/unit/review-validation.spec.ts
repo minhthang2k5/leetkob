@@ -93,6 +93,7 @@ describe('studentResult scoring (N2-05 Guardrail 5 — no deduction from model)'
 
     const result = studentResult({ id: 'stu-1', name: 'Student One' }, constraints, {
       id: 'sub-1',
+      result: 'ACCEPTED',
       createdAt: new Date('2026-12-01T00:00:00Z'),
       verdicts
     });

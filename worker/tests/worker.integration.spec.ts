@@ -275,6 +275,10 @@ describe('worker with real processes, Docker and API', () => {
       fixture.taToken
     );
     expect(queue.body.pendingCount).toBe(1);
+    // Publish waits for the deadline (pa5-interfaces.md 11): the TA closes the lab first.
+    expect(
+      (await request('POST', `/v1/labs/${fixture.lab.id}/close`, fixture.taToken)).status
+    ).toBe(200);
     expect(
       (await request('POST', `/v1/labs/${fixture.lab.id}/publish`, fixture.taToken))
         .status

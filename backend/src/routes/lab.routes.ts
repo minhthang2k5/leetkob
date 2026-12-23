@@ -7,6 +7,7 @@ import {
 } from '../middlewares/validate-uuid.middleware';
 import { publishLabHandler } from '../controllers/lab.controller';
 import {
+  closeLabHandler,
   createLabHandler,
   getLabHandler,
   getSubmissionHandler,
@@ -72,6 +73,9 @@ router.post(
 
 // Results / marks (B.7): staff any time, a student only after publish.
 router.get('/labs/:labId/results', authMiddleware, labId, resultsHandler);
+
+// PA#5 section 11: a TA stops submissions before the deadline.
+router.post('/labs/:labId/close', authMiddleware, labId, closeLabHandler);
 
 // PA#5 (docs/contract/pa5-interfaces.md): appeals (section 2), marks after publish (section 3).
 router.post(

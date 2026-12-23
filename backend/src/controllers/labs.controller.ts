@@ -7,7 +7,7 @@ import {
   validateNewSubmission,
   validateReview
 } from '../validation/lab.validation';
-import { createLab, getLab, listLabs } from '../services/labs.service';
+import { closeLab, createLab, getLab, listLabs } from '../services/labs.service';
 import {
   getSubmission,
   listSubmissions,
@@ -49,6 +49,9 @@ export const createLabHandler = (req: AuthenticatedRequest, res: Response) =>
 
 export const getLabHandler = (req: AuthenticatedRequest, res: Response) =>
   respond(res, req.originalUrl, 200, () => getLab(req.user!, req.params.labId));
+
+export const closeLabHandler = (req: AuthenticatedRequest, res: Response) =>
+  respond(res, req.originalUrl, 200, () => closeLab(req.user!, req.params.labId));
 
 export const submitHandler = (req: AuthenticatedRequest, res: Response) =>
   respond(res, req.originalUrl, 202, async () => {

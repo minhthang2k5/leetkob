@@ -25,13 +25,17 @@ interface Setup {
   v: Record<string, string>;
 }
 
-/** A lab of class A with 3 required reviews: s1/C1, s1/C10 and s2/C1. */
+/**
+ * A lab of class A, past its deadline, with 3 required reviews: s1/C1, s1/C10 and s2/C1.
+ * Each submission is from another student, so each judged one is a counted one.
+ */
 async function setup(): Promise<Setup> {
   const lab = await prisma.lab.create({
     data: {
       classId: classes.classA.id,
       title: 'Review queue lab',
       statement: 'Sort numbers.',
+      dueAt: new Date(Date.UTC(2026, 10, 23, 9)),
       constraints: {
         create: [
           { code: 'C10', text: 'Do not call `qsort`.', deduction: 2, kind: 'BAN_LIST' },
@@ -67,14 +71,15 @@ async function setup(): Promise<Setup> {
   const s2 = await prisma.submission.create({
     data: {
       labId: lab.id,
-      studentId: users.student.id,
+      studentId: users.reviewedStudent.id,
       code: CODE,
       createdAt: at(2),
       ...judged
     }
   });
+  const third = await prisma.user.create({ data: { name: 'Third', role: 'STUDENT' } });
   const s3 = await prisma.submission.create({
-    data: { labId: lab.id, studentId: users.student.id, code: CODE, createdAt: at(3) }
+    data: { labId: lab.id, studentId: third.id, code: CODE, createdAt: at(3) }
   });
 
   const v: Record<string, string> = {};
@@ -160,7 +165,7 @@ describe('Review queue contract (B.6)', () => {
       );
     });
 
-    it('RV-01: TA of the class gets every submission, newest first, with its verdicts', async () => {
+    it('RV-01: TA of the class gets each counted submission, newest first, with its verdicts', async () => {
       const res = await queue(s.labId);
 
       expect(res.status).toBe(200);
@@ -172,10 +177,9 @@ describe('Review queue contract (B.6)', () => {
       });
       expect(
         res.body.items.map((i: { submission: { id: string } }) => i.submission.id)
-      ).toEqual([s.s3, s.s2, s.s1]);
+      ).toEqual([s.s2, s.s1]); // s3 is still queued: nothing to review yet
 
-      const [queued, , first] = res.body.items;
-      expect(queued.verdicts).toEqual([]);
+      const [, first] = res.body.items;
       expect(first.code).toBe(CODE); // as submitted, comments included
       expect(first.submission.studentName).toBe(users.student.name);
       expect(
@@ -197,6 +201,26 @@ describe('Review queue contract (B.6)', () => {
         decision: null,
         reviewNote: null
       });
+    });
+
+    it('RV-01b: a newer judged submission replaces its student item and needs its own review', async () => {
+      const newer = await prisma.submission.create({
+        data: {
+          labId: s.labId,
+          studentId: users.student.id,
+          code: CODE,
+          status: 'JUDGED',
+          result: 'WRONG_ANSWER',
+          createdAt: new Date(Date.UTC(2026, 10, 23, 8, 40)),
+          judgedAt: new Date(Date.UTC(2026, 10, 23, 8, 41))
+        }
+      });
+      const res = await queue(s.labId);
+      expect(
+        res.body.items.map((i: { submission: { id: string } }) => i.submission.id)
+      ).toEqual([newer.id, s.s2]);
+      expect(res.body.items[0].verdicts).toEqual([]);
+      expect(res.body.pendingCount).toBe(1); // only s2/C1 is left
     });
 
     it('RV-02: requiresReview is VIOLATION, UNSURE or a sampled PASS', async () => {

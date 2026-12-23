@@ -3,6 +3,7 @@ import {
   AppealStatus,
   Constraint,
   ConstraintVerdict,
+  JudgeResult,
   LabStatus,
   MarkChange,
   Prisma,
@@ -13,6 +14,7 @@ import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
 import { requireLabAccess } from './access.service';
+import { countedSubmissionIds } from './counted.service';
 
 /** Contract B.7: a lab is marked out of 10; each constraint's deduction comes off that. */
 export const FULL_MARKS = 10;
@@ -48,6 +50,7 @@ type VerdictRow = ConstraintVerdict & { appeal?: AppealRow | null };
 
 type Counted = {
   id: string;
+  result: JudgeResult | null;
   createdAt: Date;
   verdicts: VerdictRow[];
   markChanges?: MarkChangeRow[];
@@ -126,14 +129,14 @@ export function studentResult(
   counted: Counted | undefined,
   isStaff = false
 ) {
-  if (!counted) {
+  if (counted?.result !== 'ACCEPTED') {
     return {
       studentId: student.id,
       studentName: student.name,
       status: 'NO_ACCEPTED_SUBMISSION' as const,
-      submissionId: null,
-      submittedAt: null,
-      // FAQ-04: no Accepted submission is worth 0; `status` tells it from a real 0.
+      submissionId: counted?.id ?? null,
+      submittedAt: counted?.createdAt.toISOString() ?? null,
+      // FAQ-04: a counted submission that is not Accepted is worth 0; `status` tells it from a real 0.
       score: 0,
       totalDeduction: 0,
       constraints: [],
@@ -188,39 +191,39 @@ export function studentResult(
   };
 }
 
-/** The latest ACCEPTED submission of each student (contract B.7, "counted submission"). */
-async function countedSubmissions(labId: string, studentIds?: string[]) {
+/** The counted submission of each student (counted.service.ts), Accepted or not. */
+async function countedSubmissions(labId: string, studentId?: string) {
   const rows = await prisma.submission.findMany({
     where: {
-      labId,
-      result: 'ACCEPTED',
-      ...(studentIds ? { studentId: { in: studentIds } } : {})
+      id: { in: await countedSubmissionIds(prisma, labId) },
+      ...(studentId ? { studentId } : {})
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       studentId: true,
+      result: true,
       createdAt: true,
       verdicts: { include: { appeal: { include: APPEAL_INCLUDE } } },
       markChanges: { include: MARK_CHANGE_INCLUDE }
     }
   });
-  const latest = new Map<string, Counted>();
-  for (const r of rows) if (!latest.has(r.studentId)) latest.set(r.studentId, r);
-  return latest;
+  return new Map<string, Counted>(rows.map((r) => [r.studentId, r]));
 }
 
-/** Whether this submission is its student's counted one in its lab. */
+/**
+ * Whether this submission carries its student's mark: it is the counted one and it was
+ * Accepted. Any other result is worth 0 and has nothing to appeal or adjust.
+ */
 export async function isCountedSubmission(
   db: Prisma.TransactionClient,
   s: { id: string; labId: string; studentId: string }
 ): Promise<boolean> {
-  const latest = await db.submission.findFirst({
-    where: { labId: s.labId, studentId: s.studentId, result: 'ACCEPTED' },
+  const last = await db.submission.findFirst({
+    where: { labId: s.labId, studentId: s.studentId, status: 'JUDGED' },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { id: true }
+    select: { id: true, result: true }
   });
-  return latest?.id === s.id;
+  return last?.id === s.id && last.result === 'ACCEPTED';
 }
 
 export async function getResults(user: AuthenticatedUser, labId: string) {
@@ -250,10 +253,7 @@ export async function getResults(user: AuthenticatedUser, labId: string) {
         .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     : [{ id: user.id, name: user.name }];
 
-  const counted = await countedSubmissions(
-    labId,
-    students.map((s) => s.id)
-  );
+  const counted = await countedSubmissions(labId, access.isStaff ? undefined : user.id);
 
   return {
     labId,
@@ -273,6 +273,6 @@ export async function ownScore(
 ): Promise<number | null> {
   if (!published) return null;
   const constraints = await prisma.constraint.findMany({ where: { labId } });
-  const counted = await countedSubmissions(labId, [student.id]);
+  const counted = await countedSubmissions(labId, student.id);
   return studentResult(student, constraints, counted.get(student.id)).score;
 }
