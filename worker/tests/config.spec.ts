@@ -127,6 +127,37 @@ describe('deployment model configuration', () => {
     expect(anthropic).not.toHaveBeenCalled();
     expect(judge.judge).not.toHaveBeenCalled();
   });
+
+  it('selects FIT-AI (OpenAiCompatJudge) when CHECKER_PROVIDER=fitai or only FITAI_API_KEY is set', () => {
+    const judge = { judge: vi.fn() } as SemanticJudge;
+    const anthropic = vi.fn();
+    const gemini = vi.fn();
+    const fitai = vi.fn(() => judge);
+    const options = workerModelOptions(
+      {
+        MODEL_OFF: '0',
+        CHECKER_PROVIDER: 'fitai',
+        FITAI_API_KEY: 'fitai-test-key',
+        FITAI_MODEL: 'Qwen-27B',
+        FITAI_BASE_URL: 'https://api-fit.hcmus.edu.vn/v1'
+      },
+      anthropic,
+      gemini,
+      fitai
+    );
+    expect(options.checkOptions?.judge).toBe(judge);
+    expect(fitai).toHaveBeenCalledWith(
+      'fitai-test-key',
+      'Qwen-27B',
+      'https://api-fit.hcmus.edu.vn/v1'
+    );
+    expect(anthropic).not.toHaveBeenCalled();
+    expect(gemini).not.toHaveBeenCalled();
+
+    expect(() =>
+      workerModelOptions({ MODEL_OFF: '0', CHECKER_PROVIDER: 'fitai' })
+    ).toThrow('FITAI_API_KEY');
+  });
 });
 
 describe('worker parallel runtime configuration', () => {

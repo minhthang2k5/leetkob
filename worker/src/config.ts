@@ -1,15 +1,29 @@
-import { AnthropicJudge, DEFAULT_ANTHROPIC_MODEL, GeminiJudge } from '@leetkob/checker';
+import {
+  AnthropicJudge,
+  DEFAULT_ANTHROPIC_MODEL,
+  GeminiJudge,
+  OpenAiCompatJudge
+} from '@leetkob/checker';
 import type { SemanticJudge } from '@leetkob/shared';
 import type { WorkerOptions } from './runner';
 
 type JudgeFactory = (apiKey: string, model?: string) => SemanticJudge;
+type FitAiJudgeFactory = (
+  apiKey: string,
+  model?: string,
+  baseUrl?: string
+) => SemanticJudge;
 
-function resolveProvider(env: NodeJS.ProcessEnv): 'anthropic' | 'gemini' {
+function resolveProvider(env: NodeJS.ProcessEnv): 'anthropic' | 'gemini' | 'fitai' {
   const selection = env.CHECKER_PROVIDER ?? 'auto';
-  if (selection === 'anthropic' || selection === 'gemini') return selection;
-  if (selection !== 'auto')
-    throw new Error('CHECKER_PROVIDER must be auto, anthropic or gemini');
+  if (selection === 'anthropic' || selection === 'gemini' || selection === 'fitai') {
+    return selection;
+  }
+  if (selection !== 'auto') {
+    throw new Error('CHECKER_PROVIDER must be auto, anthropic, gemini or fitai');
+  }
   if (env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY) return 'gemini';
+  if (env.FITAI_API_KEY && !env.ANTHROPIC_API_KEY && !env.GEMINI_API_KEY) return 'fitai';
   return 'anthropic';
 }
 
@@ -17,7 +31,9 @@ function resolveProvider(env: NodeJS.ProcessEnv): 'anthropic' | 'gemini' {
 export function workerModelOptions(
   env: NodeJS.ProcessEnv = process.env,
   makeJudge: JudgeFactory = (apiKey, model) => new AnthropicJudge({ apiKey, model }),
-  makeGeminiJudge: JudgeFactory = (apiKey, model) => new GeminiJudge({ apiKey, model })
+  makeGeminiJudge: JudgeFactory = (apiKey, model) => new GeminiJudge({ apiKey, model }),
+  makeFitAiJudge: FitAiJudgeFactory = (apiKey, model, baseUrl) =>
+    new OpenAiCompatJudge({ apiKey, model, baseUrl })
 ): Pick<WorkerOptions, 'checkOptions' | 'labCapUsd'> {
   const mode = env.MODEL_OFF ?? '1';
   if (mode !== '0' && mode !== '1') throw new Error('MODEL_OFF must be 0 or 1');
@@ -30,7 +46,14 @@ export function workerModelOptions(
   if (mode === '1') return { labCapUsd, checkOptions: { modelOff: true, timeoutMs } };
   const provider = resolveProvider(env);
   let judge: SemanticJudge;
-  if (provider === 'gemini') {
+  if (provider === 'fitai') {
+    if (!env.FITAI_API_KEY?.trim()) throw new Error('FITAI_API_KEY is required');
+    judge = makeFitAiJudge(
+      env.FITAI_API_KEY,
+      env.FITAI_MODEL || undefined,
+      env.FITAI_BASE_URL || undefined
+    );
+  } else if (provider === 'gemini') {
     if (!env.GEMINI_API_KEY?.trim()) throw new Error('GEMINI_API_KEY is required');
     judge = makeGeminiJudge(env.GEMINI_API_KEY, env.GEMINI_MODEL);
   } else {
