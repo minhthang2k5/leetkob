@@ -200,11 +200,18 @@ checker is never given an identity.
 
 No metric carries a submission id: ids belong in traces and logs.
 
+- The three histograms in seconds set their own bucket boundaries, fine where values fall and with one at 60 s for the
+  SLO. The SDK's defaults start at 0–5 s, so every judge time read as 4.75 s (changed 2026-12-23).
+- `leetkob.queue.depth` has the unit `{submission}`. With the unit `1` Prometheus stores a gauge as
+  `leetkob_queue_depth_ratio`, which the dashboard did not look for (changed 2026-12-23; the dashboard reads both names).
+
 ### 7.4 Logs
 
 One JSON object per line on stdout, with `time` (ISO 8601 UTC), `level` (`debug`, `info`, `warn`, `error`), `service`
 (`backend` or `worker`), `msg`, and, when there is one, `submissionId`, `attempt` and `traceId`. Searching one
-`submissionId` finds every line of that submission in both services.
+`submissionId` finds every line of that submission in both services. That includes what the checker logs about a model
+call: the worker keeps the id in the logging context around `checkSubmission()`, so it is on the line but is never an
+argument of the checker and never in a prompt.
 
 ### 7.5 Never in a log, a span or a metric
 
