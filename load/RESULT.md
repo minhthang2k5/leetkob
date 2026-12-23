@@ -2,7 +2,7 @@
 
 This report documents the production load tests on the LeeTKOB public deployment (PA#5 Rubric Criterion 4):
 - **Run 1 (`run1-c1`):** baseline (`WORKER_CONCURRENCY=1`, `gemini-2.5-flash`) — surfaced serial worker saturation.
-- **Run 2 (`run2-c2`):** after raising `WORKER_CONCURRENCY=2` ([PR #43](https://github.com/minhthang2k5/leetkob/pull/43), `94f3678`) — cut drain time by **56.7%**, and surfaced secondary upstream Gemini `HTTP 429` rate-limiting (`42/80` calls degraded safely to `UNSURE`).
+- **Run 2 (`run2-c2`):** after raising `WORKER_CONCURRENCY=2` ([PR #43](https://github.com/minhthang2k5/leetkob/pull/43), `94f3678`) — drain time fell by **56.7%**, but not from concurrency alone (see [section 5](#how-much-of-run-2-is-due-to-concurrency)), and the run surfaced secondary upstream Gemini `HTTP 429` rate-limiting (`42/80` calls degraded safely to `UNSURE`).
 - **Run 3 (`run3-fitai`):** after adding and switching production to the FIT-AI OpenAI-compatible provider `Qwen-27B` ([PR #47](https://github.com/minhthang2k5/leetkob/pull/47), `4ce2830`, 4 concurrent reqs / \$2 daily quota, `WORKER_CONCURRENCY=2`) — **`80/80` model calls `OK` (`0` errors, `0` `UNSURE`)**, drain time **`104.05 s`** (**-72.5%** vs Run 1), E2E `p50 = 51.49 s`, `p95 = 87.94 s`, full 2/2 vCPU utilization (`load avg 2.07`), total lab cost **`$0.022669`**.
 
 ## 1. Test Environment & Reproduction
@@ -215,7 +215,15 @@ Found on 2026-12-23 when we checked the screenshots against the code. The marks 
 
 ### Secondary Bottleneck Observed in Run 2 & Tuning Change 2 (Provider Migration)
 
-Raising `WORKER_CONCURRENCY` from `1` to `2` cut queue drain time by **56.7%** (`378.8 s` → `164.2 s`) and E2E `p95` by **57.3%** (`348.4 s` → `148.7 s`), but shifted the next bottleneck upstream to **Gemini API `HTTP 429` rate-limiting**: Grafana Cloud Loki logs (`{service_name=~".+"} |= "model.http_error"`, `2026-12-22 05:20–05:40 UTC`) confirmed **all 49 errors across Run 1 (7) and Run 2 (42) were `status=429` (`provider=gemini`)**. Every `429` degraded cleanly to `UNSURE` (`source: GUARDRAIL`) with **0 failed submissions** and **0 wrongful deductions**, but `52.5%` `UNSURE` adds unnecessary TA review workload.
+#### How much of Run 2 is due to concurrency
+
+Drain time fell by **56.7%** (`378.8 s` → `164.2 s`) and E2E `p95` by **57.3%** (`348.4 s` → `148.7 s`). **Two workers cannot explain all of it.** At the same time per submission they can at best halve the drain time, to `378.8 / 2 = 189.4 s`. Run 2 was about 25 s faster than that because 42 of its 80 model calls failed with HTTP 429 after 145 ms on average, and the worker did not retry, so those submissions skipped most of the model's time. Run 1 had 7 such calls.
+
+So concurrency accounts for **a cut of 50% at most**, and Run 2 is not a clean measurement of it. Run 3 has no failed call, but it also changed the provider, so it does not isolate concurrency either. What Run 3 does show is that the final configuration drains 80 submissions in `104.1 s` with every model call answered.
+
+#### The next bottleneck
+
+Raising `WORKER_CONCURRENCY` shifted the next bottleneck upstream to **Gemini API `HTTP 429` rate-limiting**: Grafana Cloud Loki logs (`{service_name=~".+"} |= "model.http_error"`, `2026-12-22 05:20–05:40 UTC`) confirmed **all 49 errors across Run 1 (7) and Run 2 (42) were `status=429` (`provider=gemini`)**. Every `429` degraded cleanly to `UNSURE` (`source: GUARDRAIL`) with **0 failed submissions** and **0 wrongful deductions**, but `52.5%` `UNSURE` adds unnecessary TA review workload.
 
 ![Grafana Loki Evidence — 49 HTTP 429 lines from Gemini across Run 1 & Run 2](screenshots/loki-run2-http-429.jpg)
 

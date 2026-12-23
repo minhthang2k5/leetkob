@@ -917,6 +917,19 @@ Rejected: cho sandbox chạy hết mọi test, vì script deploy yêu cầu tri�
 
 Verified: backend 181/181, worker 79/79, frontend 67/67, load script 3/3, `lint`, `typecheck`, `format:check`, build đạt. Trên trình duyệt với backend local: nộp lần thứ 7 và 8 vẫn được, nộp lại ngay thì báo số giây phải đợi.
 
+## 2026-12-23 — N0: Load script chịu được mất kết nối, sửa kết luận Run 2
+
+Tool: Claude Code (Anthropic Claude); hai lỗi do một agent khác soát bài nêu ra.
+Asked for: kiểm hai lỗi đó còn không, rồi sửa.
+
+Kept: mất kết nối, quá 30 giây hoặc `5xx` thì thử lại tối đa 5 lần với cùng `Idempotency-Key`; báo cáo có thêm `networkErrors`; `5xx` vẫn làm lượt chạy không đạt dù lần thử lại thành công.
+
+Changed: trợ lý vừa sửa script này vài giờ trước mà không thử trường hợp rớt mạng. Chỉ một request mất kết nối là script thoát, không in báo cáo. Báo cáo Run 2 cũng ghi mức giảm 56,7% là nhờ tăng worker; hai worker chỉ giảm được tối đa 50%, phần còn lại do 42 lần gọi model lỗi 429 trả về ngay sau 145 ms.
+
+Rejected: tính lại con số của Run 2 như thể không có lỗi 429, vì đó sẽ là ước lượng, không phải số đo.
+
+Verified: tái hiện lỗi thoát ở cả bước nộp và bước hỏi kết quả trước khi sửa; load script 9/9 sau khi sửa, gồm rớt mạng ở từng bước và trường hợp server đã nhận bài nhưng mất câu trả lời. Chưa chạy trên server thật.
+
 ## 2026-12-23 — N0: Sửa số đo sai trên dashboard và trong load script
 
 Tool: Claude Code (Anthropic Claude); lỗi do một agent khác soát bài nêu ra, rồi được kiểm lại từng điểm.

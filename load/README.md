@@ -4,8 +4,8 @@ Self-contained load runner that:
 1. Pre-logs in the TA and `STUDENT_COUNT` students (default `80`) before the burst window.
 2. Creates a fresh lab (1 ban-list + 1 semantic constraint) via the TA account.
 3. Submits `STUDENT_COUNT` C++ solutions concurrently within `WINDOW_SECONDS` (default `10`), attaching a unique `Idempotency-Key` per student.
-4. Retries HTTP `429` responses after `Retry-After` using the **same `Idempotency-Key`** so no duplicate submissions are created.
-5. Polls until all submissions reach `JUDGED` or `FAILED` (or `MAX_WAIT_SECONDS`, default `900`s) and prints a JSON summary (counts, duplicates per student, lost submissions, `sendWindowSec` from first to last request, `5xx`, retries, p50/p95/p99 latency, pass/fail).
+4. Retries HTTP `429` responses after `Retry-After` using the **same `Idempotency-Key`** so no duplicate submissions are created. A dropped connection, a timeout (30 s) or a `5xx` is retried the same way, up to 5 times. Dropped connections are reported as `networkErrors`; any `5xx` still fails the run.
+5. Polls until all submissions reach `JUDGED` or `FAILED` (or `MAX_WAIT_SECONDS`, default `840`s) and prints a JSON summary (counts, duplicates per student, lost submissions, `sendWindowSec` from first to last request, `5xx`, retries, p50/p95/p99 latency, pass/fail).
 
 ## 1. Seed 80 student accounts (on the target DB, idempotent)
 
@@ -41,5 +41,5 @@ docker run --rm \
 | `STUDENT_COUNT` | `80` | No | Integer `1..500` |
 | `WINDOW_SECONDS` | `10` | No | Burst window in seconds |
 | `POLL_INTERVAL_MS` | `3000` | No | Polling interval for completion |
-| `MAX_WAIT_SECONDS` | `900` | No | Max wait time (15 minutes) |
+| `MAX_WAIT_SECONDS` | `840` | No | Max wait time (14 minutes, so that the whole run ends within 15) |
 | `MAX_RETRIES_429` | `5` | No | Max retries per student on HTTP `429` |
