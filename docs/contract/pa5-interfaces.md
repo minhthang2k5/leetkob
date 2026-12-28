@@ -5,6 +5,7 @@ CSC13114 · PA#5 LeeTKOB · proposed 17 Dec 2026
 This file is the specification of what PA#5 adds. It extends `publish.md` and `pa3-interfaces.md`; where a
 section below says it replaces a rule there, this file wins once the PR that implements it is merged (section 9).
 Conventions, authentication and the error format are those of `pa3-interfaces.md` B.1 and B.2.
+PA#6 extends this file in [`pa6-interfaces.md`](pa6-interfaces.md).
 
 If the code and this file disagree, the code is wrong. To change this file, use its own commit that says why.
 
