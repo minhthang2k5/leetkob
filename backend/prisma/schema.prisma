@@ -79,6 +79,20 @@ enum MarkChangeKind {
   MANUAL_ADJUSTMENT
 }
 
+// ---- PA#6: see docs/contract/pa6-interfaces.md --------------------------------
+
+enum ConstraintAction {
+  EDITED
+  DELETED
+}
+
+enum RecheckStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -92,16 +106,17 @@ model User {
   createdAt    DateTime @default(now())
 
   // Classes where this user is assigned as TA
-  assignedClasses  ClassTA[]
+  assignedClasses     ClassTA[]
   // Classes where this user is enrolled as a student
-  enrollments      ClassStudent[]
-  submissions      Submission[]
-  reviewedVerdicts ConstraintVerdict[]
-  sessions         Session[]
-  appeals          Appeal[]            @relation("AppealStudent")
-  decidedAppeals   Appeal[]            @relation("AppealDecider")
-  markChanges      MarkChange[]
-  verdictChanges   VerdictChange[]
+  enrollments         ClassStudent[]
+  submissions         Submission[]
+  reviewedVerdicts    ConstraintVerdict[]
+  sessions            Session[]
+  appeals             Appeal[]             @relation("AppealStudent")
+  decidedAppeals      Appeal[]             @relation("AppealDecider")
+  markChanges         MarkChange[]
+  verdictChanges      VerdictChange[]
+  constraintRevisions ConstraintRevision[]
 
   @@map("users")
 }
@@ -156,24 +171,32 @@ model ClassStudent {
 }
 
 model Lab {
-  id          String    @id @default(uuid())
-  classId     String
-  title       String
+  id                  String    @id @default(uuid())
+  classId             String
+  title               String
   // Markdown problem statement shown to students and sent to the checker
-  statement   String    @default("")
-  status      LabStatus @default(DRAFT)
-  publishedAt DateTime?
+  statement           String    @default("")
+  status              LabStatus @default(DRAFT)
+  publishedAt         DateTime?
   /// Submissions received after this are refused (FAQ-03). Null: open until a TA closes it.
-  dueAt       DateTime?
+  dueAt               DateTime?
   /// Set when a TA closed the lab before dueAt; dueAt keeps the announced deadline.
-  closedAt    DateTime?
-  createdAt   DateTime  @default(now())
+  closedAt            DateTime?
+  createdAt           DateTime  @default(now())
+  /// Limits of each test (PA#6, section 3); wall time is always 3 x cpuSeconds
+  cpuSeconds          Int       @default(1)
+  memoryMb            Int       @default(256)
+  /// Lowers the model spend cap for this lab (PA#6, section 6). Null: the deployment's cap.
+  costCapUsd          Float?
+  /// Set when a deleted constraint may change the PASS sample; the worker redraws and clears it.
+  resampleRequestedAt DateTime?
 
-  class             Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
-  tests             TestCase[]
-  constraints       Constraint[]
-  submissions       Submission[]
-  spendReservations SpendReservation[]
+  class               Class                @relation(fields: [classId], references: [id], onDelete: Cascade)
+  tests               TestCase[]
+  constraints         Constraint[]
+  constraintRevisions ConstraintRevision[]
+  submissions         Submission[]
+  spendReservations   SpendReservation[]
 
   @@map("labs")
 }
@@ -202,9 +225,14 @@ model Constraint {
   /// Marks deducted on a confirmed violation. Belongs to the TA; never sent to the checker.
   deduction Int
   kind      ConstraintKind
+  /// 1 when created, one more for each edit (PA#6, section 5)
+  revision  Int            @default(1)
+  /// Null until edited
+  updatedAt DateTime?
 
   lab      Lab                 @relation(fields: [labId], references: [id], onDelete: Cascade)
   verdicts ConstraintVerdict[]
+  rechecks ConstraintRecheck[]
 
   @@unique([labId, code])
   @@map("constraints")
@@ -221,6 +249,8 @@ model Submission {
   result         JudgeResult?
   testsPassed    Int?
   testsTotal     Int?
+  /// ["ACCEPTED", "WRONG_ANSWER"], one per test in order (PA#6, section 4)
+  testResults    Json?
   /// At most 4 KB, only for COMPILE_ERROR
   compileOutput  String?
   durationMs     Int?
@@ -244,6 +274,7 @@ model Submission {
   appeals           Appeal[]
   markChanges       MarkChange[]
   spendReservations SpendReservation[]
+  rechecks          ConstraintRecheck[]
 
   // One submission per key; rows without a key never conflict (NULLs are distinct)
   @@unique([studentId, labId, idempotencyKey])
@@ -274,9 +305,9 @@ model ConstraintVerdict {
   reviewedAt   DateTime?
   createdAt    DateTime        @default(now())
 
-  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  constraint Constraint @relation(fields: [constraintId], references: [id], onDelete: Cascade)
-  reviewedBy User?      @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  submission Submission      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  constraint Constraint      @relation(fields: [constraintId], references: [id], onDelete: Cascade)
+  reviewedBy User?           @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
   appeal     Appeal?
   changes    VerdictChange[]
 
@@ -392,4 +423,55 @@ model SpendReservation {
   @@unique([submissionId, attempt])
   @@index([labId, settledAt])
   @@map("spend_reservations")
+}
+
+/// One edit or deletion of a constraint after its lab opened (PA#6, section 5). Rows are
+/// only added. constraintId is not a relation, so the row outlives a deleted constraint.
+model ConstraintRevision {
+  id             String           @id @default(uuid())
+  seq            Int              @unique @default(autoincrement())
+  labId          String
+  constraintId   String
+  constraintCode String
+  action         ConstraintAction
+  oldText        String
+  /// Null when deleted, like newDeduction
+  newText        String?
+  oldDeduction   Int
+  newDeduction   Int?
+  changedById    String?
+  createdAt      DateTime         @default(now())
+
+  lab       Lab   @relation(fields: [labId], references: [id], onDelete: Cascade)
+  changedBy User? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([labId, seq])
+  @@map("constraint_revisions")
+}
+
+/// A job of the worker: check one submission against one edited constraint again, without
+/// running the tests (PA#6, section 5.2).
+model ConstraintRecheck {
+  id           String        @id @default(uuid())
+  /// Also numbers the spend reservation of a recheck
+  seq          Int           @unique @default(autoincrement())
+  submissionId String
+  constraintId String
+  /// The constraint's revision to check; a result for an older one is dropped
+  revision     Int
+  status       RecheckStatus @default(QUEUED)
+  attempts     Int           @default(0)
+  lockedAt     DateTime?
+  /// A worker-owned code, never an exception message
+  lastError    String?
+  createdAt    DateTime      @default(now())
+  finishedAt   DateTime?
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  constraint Constraint @relation(fields: [constraintId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, constraintId, revision])
+  @@index([status, seq])
+  @@index([constraintId])
+  @@map("constraint_rechecks")
 }
