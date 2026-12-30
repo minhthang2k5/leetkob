@@ -255,7 +255,12 @@ export class SubmissionStore {
       await tx.submission.update({
         where: { id: lease.submissionId },
         data: {
-          ...outcome,
+          result: outcome.result,
+          testsPassed: outcome.testsPassed,
+          testsTotal: outcome.testsTotal,
+          testResults: outcome.testResults as unknown as Prisma.InputJsonValue,
+          compileOutput: outcome.compileOutput,
+          durationMs: outcome.durationMs,
           status: 'JUDGED',
           judgedAt: new Date(),
           lockedAt: null,

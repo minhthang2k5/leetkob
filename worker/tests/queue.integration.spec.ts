@@ -249,10 +249,20 @@ describe('worker orchestration and persistence', () => {
     await judge(second.id, 'peer');
     expect(await pending()).toBe(1);
     // Whoever holds the sample, a wrong answer from both leaves nothing to sample.
-    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    outcomes.push({
+      ...accepted,
+      result: 'WRONG_ANSWER',
+      testsPassed: 0,
+      testResults: ['WRONG_ANSWER', 'WRONG_ANSWER']
+    });
     await judge(fixture.student.id, 'third');
     expect(await pending()).toBe(1);
-    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    outcomes.push({
+      ...accepted,
+      result: 'WRONG_ANSWER',
+      testsPassed: 0,
+      testResults: ['WRONG_ANSWER', 'WRONG_ANSWER']
+    });
     await judge(second.id, 'peer again');
     expect(await pending()).toBe(0);
   });
@@ -271,6 +281,7 @@ describe('worker orchestration and persistence', () => {
       ...accepted,
       result,
       testsPassed: 0,
+      testResults: result === 'COMPILE_ERROR' ? [] : [result, result],
       compileOutput: result === 'COMPILE_ERROR' ? 'fixture syntax error' : null
     };
     await createWorker(
