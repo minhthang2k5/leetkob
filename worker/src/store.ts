@@ -17,6 +17,8 @@ export interface ClaimedJob extends Lease {
   traceparent: string | null;
   input: CheckInput;
   tests: { input: string; expectedOutput: string }[];
+  limits: { cpuSeconds: number; wallSeconds: number; memoryMb: number };
+  labCostCapUsd: number | null;
 }
 
 export interface SpendRequest {
@@ -73,6 +75,9 @@ export class SubmissionStore {
           lab: {
             select: {
               statement: true,
+              cpuSeconds: true,
+              memoryMb: true,
+              costCapUsd: true,
               tests: {
                 orderBy: { position: 'asc' },
                 select: { input: true, expectedOutput: true }
@@ -96,7 +101,13 @@ export class SubmissionStore {
           statement: job.lab.statement,
           constraints: job.lab.constraints
         },
-        tests: job.lab.tests
+        tests: job.lab.tests,
+        limits: {
+          cpuSeconds: job.lab.cpuSeconds,
+          wallSeconds: job.lab.cpuSeconds * 3,
+          memoryMb: job.lab.memoryMb
+        },
+        labCostCapUsd: job.lab.costCapUsd
       };
     });
   }

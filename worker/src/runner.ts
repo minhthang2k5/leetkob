@@ -175,7 +175,7 @@ export function createWorker(
       const judgeStarted = Date.now();
       const outcome = await inSpan('sandbox.judge', jobAttributes(job), async (span) => {
         const judged = await withSandboxAttempt(lease, controller.signal, () =>
-          deps.judge(job.input.code, job.tests)
+          deps.judge(job.input.code, job.tests, job.limits)
         );
         setAttributes(span, {
           'leetkob.result': judged.result,
@@ -191,10 +191,12 @@ export function createWorker(
       let checks: CheckResult = { verdicts: [], calls: [] };
       if (outcome.result === 'ACCEPTED') {
         stage = 'CHECKER_FAILURE';
+        const effectiveLabCapUsd =
+          job.labCostCapUsd === null ? labCapUsd : Math.min(job.labCostCapUsd, labCapUsd);
         const labSpentUsd = await store.reserveSpend({
           lease,
           labId: job.labId,
-          labCapUsd
+          labCapUsd: effectiveLabCapUsd
         });
         if (lost || !(await store.heartbeat(lease))) return done({ kind: 'lost', lease });
         if (controller.signal.aborted) throw new Error('Worker stopping');
@@ -203,7 +205,7 @@ export function createWorker(
             deps.checkSubmission(job.input, {
               ...checkOptions,
               labSpentUsd,
-              labCapUsd
+              labCapUsd: effectiveLabCapUsd
             })
           ),
           controller.signal
