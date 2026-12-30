@@ -294,5 +294,64 @@ describe('Labs contract (B.4)', () => {
         .set(as(TEST_TOKENS.TA_CLASS_A));
       expectProblem(other, 403, 'forbidden', 'FORBIDDEN', `/v1/labs/${labs.classB.id}`);
     });
+
+    it('LB-15: limits and costCapUsd follow PA#6 section 3 and section 6 visibility/validation rules', async () => {
+      const defRes = await create(TEST_TOKENS.TA_CLASS_A);
+      expect(defRes.status).toBe(201);
+      expect(defRes.body.limits).toEqual({
+        cpuSeconds: 1,
+        wallSeconds: 3,
+        memoryMb: 256
+      });
+      expect(defRes.body.costCapUsd).toBeNull();
+
+      const customRes = await create(TEST_TOKENS.TA_CLASS_A, {
+        ...newLab(),
+        limits: { cpuSeconds: 4, memoryMb: 128 },
+        costCapUsd: 0
+      });
+      expect(customRes.status).toBe(201);
+      expect(customRes.body.limits).toEqual({
+        cpuSeconds: 4,
+        wallSeconds: 12,
+        memoryMb: 128
+      });
+      expect(customRes.body.costCapUsd).toBe(0);
+
+      const studentView = await request(app)
+        .get(`/v1/labs/${customRes.body.id}`)
+        .set(as(TEST_TOKENS.STUDENT));
+      expect(studentView.status).toBe(200);
+      expect(studentView.body.limits).toEqual({
+        cpuSeconds: 4,
+        wallSeconds: 12,
+        memoryMb: 128
+      });
+      expect('costCapUsd' in studentView.body).toBe(false);
+
+      const staffView = await request(app)
+        .get(`/v1/labs/${customRes.body.id}`)
+        .set(as(TEST_TOKENS.TA_CLASS_A));
+      expect(staffView.status).toBe(200);
+      expect(staffView.body.costCapUsd).toBe(0);
+
+      const bad = await create(TEST_TOKENS.TA_CLASS_A, {
+        ...newLab(),
+        limits: { cpuSeconds: 6, memoryMb: 32 },
+        costCapUsd: 3.5
+      });
+      expectProblem(
+        bad,
+        400,
+        'invalid-request',
+        'INVALID_REQUEST',
+        `/v1/classes/${classA}/labs`
+      );
+      expect(pointers(bad)).toEqual([
+        '/costCapUsd',
+        '/limits/cpuSeconds',
+        '/limits/memoryMb'
+      ]);
+    });
   });
 });
