@@ -42,6 +42,9 @@ export function CreateLabPage() {
   const [due, setDue] = useState(() => toInputs(defaultDue()));
   const dueAt = fromInputs(due.date, due.time);
   const dueIsPast = dueAt !== null && new Date(dueAt).getTime() <= Date.now();
+  const [cpuSeconds, setCpuSeconds] = useState('1');
+  const [memoryMb, setMemoryMb] = useState('256');
+  const [costCapUsd, setCostCapUsd] = useState('');
   const [touched, setTouched] = useState(false);
 
   const create = useMutation({
@@ -68,6 +71,25 @@ export function CreateLabPage() {
     }
   });
 
+  const cpuVal = Number(cpuSeconds);
+  const memVal = Number(memoryMb);
+  const capTrimmed = costCapUsd.trim();
+  const capVal = capTrimmed === '' ? null : Number(capTrimmed);
+  if (cpuSeconds.trim() === '' || !Number.isInteger(cpuVal) || cpuVal < 1 || cpuVal > 5) {
+    problems.push('Giới hạn CPU cần là số nguyên từ 1 đến 5 giây.');
+  }
+  if (
+    memoryMb.trim() === '' ||
+    !Number.isInteger(memVal) ||
+    memVal < 64 ||
+    memVal > 512
+  ) {
+    problems.push('Giới hạn bộ nhớ cần là số nguyên từ 64 đến 512 MB.');
+  }
+  if (capVal !== null && (!Number.isFinite(capVal) || capVal < 0 || capVal > 3)) {
+    problems.push('Trần chi phí AI cần là số từ 0 đến 3 USD, hoặc để trống.');
+  }
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
@@ -81,7 +103,9 @@ export function CreateLabPage() {
         text: c.text.trim(),
         deduction: Number(c.deduction)
       })),
-      dueAt
+      dueAt,
+      limits: { cpuSeconds: cpuVal, memoryMb: memVal },
+      costCapUsd: capVal
     });
   }
 
@@ -164,6 +188,42 @@ export function CreateLabPage() {
           Hết hạn thì lab ngừng nhận bài và bạn mới công bố điểm được. Bài nộp cuối cùng
           trước hạn là bài tính điểm. Hạn không sửa được sau khi tạo, nhưng bạn có thể
           đóng sớm.
+        </p>
+      </fieldset>
+
+      <fieldset className="panel">
+        <legend>Giới hạn chạy bài và chi phí AI</legend>
+        <div className="due-fields">
+          <label className="field narrow">
+            <span>CPU (1–5 giây)</span>
+            <input
+              inputMode="numeric"
+              value={cpuSeconds}
+              onChange={(e) => setCpuSeconds(e.target.value)}
+            />
+          </label>
+          <label className="field narrow">
+            <span>RAM (64–512 MB)</span>
+            <input
+              inputMode="numeric"
+              value={memoryMb}
+              onChange={(e) => setMemoryMb(e.target.value)}
+            />
+          </label>
+          <label className="field narrow">
+            <span>Trần chi phí AI (USD, tối đa 3)</span>
+            <input
+              inputMode="decimal"
+              placeholder="Mặc định hệ thống"
+              value={costCapUsd}
+              onChange={(e) => setCostCapUsd(e.target.value)}
+            />
+          </label>
+        </div>
+        <p className="hint">
+          Mỗi test có thời gian chờ tối đa gấp 3 lần CPU (
+          {Number.isInteger(cpuVal) && cpuVal >= 1 && cpuVal <= 5 ? cpuVal * 3 : '—'}{' '}
+          giây), 16 tiến trình và 1 MB output. Biên dịch luôn giữ 10s CPU / 256 MB.
         </p>
       </fieldset>
 

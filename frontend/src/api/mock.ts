@@ -253,11 +253,19 @@ export function createMockApi(getToken: () => string | null): Api {
   >();
 
   function addLab(classId: string, input: NewLab, createdAt = Date.now()): Lab {
+    const cpuSeconds = input.limits?.cpuSeconds ?? 1;
+    const memoryMb = input.limits?.memoryMb ?? 256;
     const lab: Lab = {
       id: uid(),
       classId,
       title: input.title,
       statement: input.statement,
+      limits: {
+        cpuSeconds,
+        wallSeconds: cpuSeconds * 3,
+        memoryMb
+      },
+      costCapUsd: input.costCapUsd ?? null,
       tests: input.tests,
       constraints: input.constraints.map((c) => ({
         id: uid(),
@@ -741,8 +749,13 @@ export function createMockApi(getToken: () => string | null): Api {
       const instance = `/v1/labs/${labId}`;
       const u = currentUser(instance);
       const lab = labFor(labId, u, instance);
-      // Same as the server (contract B.4): no hidden tests for a student.
-      return delay(u.role === 'STUDENT' ? { ...lab, tests: [] } : lab);
+      // Same as the server (contract B.4 / PA#6 §6): no hidden tests or cost cap for a student.
+      if (u.role === 'STUDENT') {
+        const { costCapUsd: _hidden, ...studentLab } = lab;
+        void _hidden;
+        return delay({ ...studentLab, tests: [] });
+      }
+      return delay(lab);
     },
 
     async submit(labId, code) {

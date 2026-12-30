@@ -73,8 +73,17 @@ export interface Constraint {
   kind: ConstraintKind;
 }
 
+export interface LabLimits {
+  cpuSeconds: number;
+  wallSeconds: number;
+  memoryMb: number;
+}
+
 export interface Lab extends LabSummary {
   statement: string;
+  limits: LabLimits;
+  /** Staff only (PA#6 section 6): null means deployment cap applies. */
+  costCapUsd?: number | null;
   tests: TestCase[];
   constraints: Constraint[];
 }
@@ -85,6 +94,8 @@ export interface NewLab {
   tests: TestCase[];
   constraints: { code: string; text: string; deduction: number }[];
   dueAt?: string | null;
+  limits?: { cpuSeconds?: number; memoryMb?: number };
+  costCapUsd?: number | null;
 }
 
 export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'JUDGED' | 'FAILED';

@@ -191,7 +191,18 @@ function ConstraintsAside({ lab, staff }: { lab: Lab; staff: boolean }) {
             ? 'Điểm đã công bố; lab không nhận thêm bài.'
             : 'Bài tính điểm phải Accepted thì mới được kiểm tra các ràng buộc này. Điểm chỉ công bố sau khi trợ giảng review.'}
         </p>
-        {staff && <p className="hint">{lab.tests.length} test ẩn với sinh viên.</p>}
+        <p className="hint">
+          Giới hạn mỗi test: {lab.limits.cpuSeconds}s CPU, {lab.limits.wallSeconds}s wall,{' '}
+          {lab.limits.memoryMb} MB RAM.
+        </p>
+        {staff && (
+          <p className="hint">
+            {lab.tests.length} test ẩn với sinh viên.
+            {lab.costCapUsd !== undefined && lab.costCapUsd !== null
+              ? ` Trần chi phí AI: $${lab.costCapUsd}.`
+              : ''}
+          </p>
+        )}
       </section>
     </aside>
   );
