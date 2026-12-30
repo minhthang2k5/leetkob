@@ -8,15 +8,15 @@
 // ---------------------------------------------------------------- A.1 sandbox
 
 export interface Limits {
-  /** default 2 */
+  /** default 1 */
   cpuSeconds: number;
-  /** default 5; past it the whole container is killed */
+  /** default 3; past it the whole container is killed */
   wallSeconds: number;
   /** default 256; swap = memory (no extra swap) */
   memoryMb: number;
-  /** default 64 */
+  /** default 16 */
   pids: number;
-  /** default 64 * 1024 */
+  /** default 1024 * 1024 */
   outputBytes: number;
 }
 

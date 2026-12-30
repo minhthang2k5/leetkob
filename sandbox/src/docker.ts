@@ -8,8 +8,13 @@ import { sandboxScope } from './context';
 
 export const SANDBOX_IMAGE = 'leetkob-sandbox:pa3';
 export const SANDBOX_LABEL = 'leetkob.sandbox=true';
-/** Contract A.1 rule 4: compiler work is not charged to the submitted program. */
-export const COMPILATION_BUDGET = { cpuSeconds: 10, wallSeconds: 20 } as const;
+/** Contract pa6-interfaces.md section 3: compilation keeps fixed 10s CPU, 20s wall, 256 MB, 64 pids. */
+export const COMPILATION_BUDGET = {
+  cpuSeconds: 10,
+  wallSeconds: 20,
+  memoryMb: 256,
+  pids: 64
+} as const;
 
 export class SandboxInfrastructureError extends Error {
   constructor(message: string) {
