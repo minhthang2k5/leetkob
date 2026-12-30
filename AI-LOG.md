@@ -997,3 +997,19 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệt migration.
 
 Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
+
+## 2026-12-30 — N1: B4, worker chạy `constraint_rechecks`, đổi thứ tự khóa `finish()` và rút lại mẫu (`FAQ-07`)
+
+Tool: Antigravity (trợ lý AI).
+Asked for: triển khai luồng worker cho chỉnh sửa/xóa ràng buộc ở lab đang mở (**B4**, `FAQ-07`) theo [`docs/contract/pa6-interfaces.md`](docs/contract/pa6-interfaces.md) mục 5.2–5.4, tách nhánh độc lập từ `main`, bám brief [`docs/briefs/b4-recheck-worker.md`](docs/briefs/b4-recheck-worker.md) (`b7628d7`).
+
+Kept: giữ nguyên thứ tự ưu tiên chấm `submission` trước `constraint_rechecks`, giữ cơ chế lease/heartbeat 2 phút và tối đa 3 lần thử, giữ ràng buộc anonymisation/guardrail của `checkSubmission()`, và giữ tương thích các test tích hợp hiện có trên `main`.
+
+Changed (`27a08e6`):
+- `claim()` lấy thêm `constraints.revision` vào `ClaimedJob.constraintRevisions` (tách khỏi `CheckInput.constraints`); `finish()` khóa hàng `labs` (`FOR UPDATE`) TRƯỚC hàng `submissions` (`FOR UPDATE`) để tránh deadlock với `PATCH`/`DELETE` ràng buộc, bỏ verdict của ràng buộc đã xóa giữa chừng và đưa ràng buộc đổi revision về verdict chờ `UNSURE` (`constraint changed`) kèm hàng chờ `constraint_rechecks`.
+- Bổ sung `recoverExpiredRechecks()`, `claimRecheck()` (`FOR UPDATE OF r SKIP LOCKED` khi không còn `Submission` nào `QUEUED`), `heartbeatRecheck()`, `finishRecheck()` (chỉ lưu verdict + rút `refreshPassSample()` khi `revision` còn khớp), `failRecheck()` (3 lần lỗi hoặc hết lease đánh dấu `FAILED` và ghi verdict `recheck failed`), cùng `processResampleRequests()` rút lại mẫu khi `labs.resampleRequestedAt` được đặt.
+- Giữ mã nguồn dự trữ chi phí `1000 + 10 * seq + attempt` trên `spend_reservations` và trần `min(lab.costCapUsd ?? Infinity, labCapUsd)`; `runner.ts` xử lý recheck không gọi `deps.judge()` và gọi `deps.checkSubmission()` chỉ cho đúng một ràng buộc bị sửa; thêm test tích hợp `worker/tests/recheck.integration.spec.ts`.
+
+Rejected: khóa `submissions` rồi mới khóa `labs` ở `finish()`, và gộp mã nguồn B1/B3 của nhánh khác vào nhánh B4, để tránh deadlock với API sửa/xóa ràng buộc của N0 và giữ PR B4 độc lập hoàn toàn với các PR còn lại.
+
+Verified (local trước khi mở PR): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `@leetkob/worker` unit tests (`telemetry.spec.ts`, `metric-buckets.spec.ts`), `node scripts/check-eval-data.mjs`. Bộ test tích hợp Postgres (`recheck.integration.spec.ts`) kiểm chứng trên GitHub Actions CI.
