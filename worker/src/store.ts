@@ -242,17 +242,19 @@ export class SubmissionStore {
         const revisionById = new Map(currentConstraints.map((c) => [c.id, c.revision]));
 
         for (const verdict of checks.verdicts) {
+          const claimedRevision = constraintRevisions?.[verdict.constraintId];
           const currentRevision = revisionById.get(verdict.constraintId);
-          // Constraint was deleted while judging: omit its verdict (PA#6 section 5.3).
-          if (currentRevision === undefined) continue;
+          // Only omit constraints that existed when claimed and were deleted mid-flight.
+          if (currentRevision === undefined && claimedRevision !== undefined) continue;
 
           const key = {
             submissionId: lease.submissionId,
             constraintId: verdict.constraintId
           };
-          const claimedRevision = constraintRevisions?.[verdict.constraintId];
           const editedInFlight =
-            claimedRevision !== undefined && currentRevision !== claimedRevision;
+            claimedRevision !== undefined &&
+            currentRevision !== undefined &&
+            currentRevision !== claimedRevision;
 
           if (editedInFlight) {
             await resetWaitingVerdict(
