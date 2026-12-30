@@ -1,4 +1,4 @@
-import type { JudgeFn, Limits } from '@leetkob/shared';
+import type { JudgeFn, JudgeResult, Limits, TestResult } from '@leetkob/shared';
 import { performance } from 'node:perf_hooks';
 import { isUtf8 } from 'node:buffer';
 import { COMPILATION_BUDGET, runContainer, SandboxInfrastructureError } from './docker';
@@ -31,13 +31,16 @@ export const judge: JudgeFn = async (code, tests, overrides = {}) => {
   }
   const started = performance.now();
   let testsPassed = 0;
+  const testResults: TestResult[] = [];
   const outcome = (
-    result: import('@leetkob/shared').JudgeResult,
-    compileOutput: string | null = null
+    result: JudgeResult,
+    compileOutput: string | null = null,
+    orderedTests: TestResult[] = testResults
   ) => ({
     result,
     testsPassed,
     testsTotal: tests.length,
+    testResults: orderedTests,
     compileOutput,
     durationMs: Math.round(performance.now() - started)
   });
@@ -47,28 +50,36 @@ export const judge: JudgeFn = async (code, tests, overrides = {}) => {
   });
   if (compiled.result !== 'ACCEPTED') {
     return outcome(
-      compiled.result,
-      compiled.result === 'COMPILE_ERROR'
-        ? compiled.stderr
-            .subarray(0, 4096)
-            .toString('utf8')
-            .replace(/\uFFFD$/, '')
-        : null
+      'COMPILE_ERROR',
+      compiled.stderr
+        .subarray(0, 4096)
+        .toString('utf8')
+        .replace(/\uFFFD$/, ''),
+      []
     );
   }
   if (compiled.stdout.length === 0) {
     throw new SandboxInfrastructureError('Compiler produced no executable');
   }
+  let firstFailure: TestResult | null = null;
   for (const test of tests) {
     const run = await runContainer('run', compiled.stdout, test.input, limits);
-    if (run.result !== 'ACCEPTED') return outcome(run.result);
-    if (
+    let testResult: TestResult;
+    if (run.result === 'COMPILE_ERROR') {
+      testResult = 'RUNTIME_ERROR';
+    } else if (run.result !== 'ACCEPTED') {
+      testResult = run.result;
+    } else if (
       !isUtf8(run.stdout) ||
       !outputsEqual(run.stdout.toString('utf8'), test.expectedOutput)
     ) {
-      return outcome('WRONG_ANSWER');
+      testResult = 'WRONG_ANSWER';
+    } else {
+      testResult = 'ACCEPTED';
+      testsPassed++;
     }
-    testsPassed++;
+    testResults.push(testResult);
+    firstFailure ??= testResult === 'ACCEPTED' ? null : testResult;
   }
-  return outcome('ACCEPTED');
+  return outcome(firstFailure ?? 'ACCEPTED');
 };

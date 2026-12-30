@@ -104,6 +104,7 @@ describe('judge contract on real processes', () => {
       result: 'WRONG_ANSWER',
       testsPassed: 2,
       testsTotal: 3,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED'],
       compileOutput: null
     });
   });
@@ -334,5 +335,45 @@ describe('nine bounded security attacks against the real sandbox', () => {
       { cpuSeconds: 2 }
     );
     expect(withinExtended.result).toBe('ACCEPTED');
+  });
+
+  it('records mixed per-test outcomes after failure and leaves compile error testResults empty', async () => {
+    const branch = [
+      '#include <iostream>',
+      '#include <thread>',
+      '#include <chrono>',
+      'int main() {',
+      '  int mode; std::cin >> mode;',
+      '  if (mode == 1) std::cout << "ok\\n";',
+      '  else if (mode == 2) std::cout << "wrong\\n";',
+      '  else { std::this_thread::sleep_for(std::chrono::seconds(5)); std::cout << "ok\\n"; }',
+      '}'
+    ].join('\n');
+
+    const mixed = await judge(branch, [
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '2\n', expectedOutput: 'ok\n' },
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '3\n', expectedOutput: 'ok\n' }
+    ]);
+    expect(mixed).toMatchObject({
+      result: 'WRONG_ANSWER',
+      testsPassed: 2,
+      testsTotal: 4,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED', 'TIME_LIMIT'],
+      compileOutput: null
+    });
+
+    const badCompile = await judge('int main( {', [
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '2\n', expectedOutput: 'ok\n' }
+    ]);
+    expect(badCompile).toMatchObject({
+      result: 'COMPILE_ERROR',
+      testsPassed: 0,
+      testsTotal: 2,
+      testResults: []
+    });
+    expect(badCompile.compileOutput).toBeTruthy();
   });
 });

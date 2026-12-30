@@ -34,10 +34,15 @@ export type JudgeResult =
   | 'COMPILE_ERROR'
   | 'OUTPUT_LIMIT';
 
+/** Result of executing one test case cleanly after compilation succeeds (PA#6 section 4). */
+export type TestResult = Exclude<JudgeResult, 'COMPILE_ERROR'>;
+
 export interface JudgeOutcome {
   result: JudgeResult;
   testsPassed: number;
   testsTotal: number;
+  /** One per test in order; empty on COMPILE_ERROR (PA#6 section 4). */
+  testResults: TestResult[];
   /** at most 4 KB, only for COMPILE_ERROR */
   compileOutput: string | null;
   durationMs: number;
