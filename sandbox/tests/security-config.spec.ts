@@ -24,7 +24,7 @@ describe('sandbox launch policy', () => {
       ['--user', '1000:1000'],
       ['--memory', '256m'],
       ['--memory-swap', '256m'],
-      ['--pids-limit', '64'],
+      ['--pids-limit', '16'],
       ['--cap-drop', 'ALL'],
       ['--security-opt', 'no-new-privileges'],
       ['--log-driver', 'none']
