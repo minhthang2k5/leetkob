@@ -34,4 +34,32 @@ describe('testOutcomes', () => {
     ] as Partial<Submission>[])
       expect(testOutcomes(sub(part))).toEqual([]);
   });
+
+  it('uses per-test testResults directly when present (PA#6 section 4)', () => {
+    const s = sub({
+      result: 'WRONG_ANSWER',
+      testsPassed: 2,
+      testsTotal: 4,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED', 'TIME_LIMIT']
+    });
+    expect(testOutcomes(s)).toEqual([
+      { number: 1, state: 'PASSED', label: 'Đạt' },
+      { number: 2, state: 'FAILED', label: 'Sai kết quả' },
+      { number: 3, state: 'PASSED', label: 'Đạt' },
+      { number: 4, state: 'FAILED', label: 'Quá thời gian' }
+    ]);
+    expect(
+      testOutcomes(sub({ result: 'COMPILE_ERROR', testsPassed: 0, testResults: [] }))
+    ).toEqual([]);
+    expect(
+      states(
+        sub({
+          result: 'WRONG_ANSWER',
+          testsPassed: 1,
+          testsTotal: 3,
+          testResults: null
+        })
+      )
+    ).toEqual(['PASSED', 'FAILED', 'NOT_RUN']);
+  });
 });

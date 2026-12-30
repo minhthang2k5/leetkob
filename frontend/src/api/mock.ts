@@ -398,6 +398,7 @@ export function createMockApi(getToken: () => string | null): Api {
       result: null,
       testsPassed: null,
       testsTotal: null,
+      testResults: null,
       compileOutput: null
     };
     if (forStaff) base.studentName = users.find((u) => u.id === s.studentId)?.name;
@@ -406,6 +407,13 @@ export function createMockApi(getToken: () => string | null): Api {
       base.result = j.result;
       base.testsTotal = lab.tests.length;
       base.testsPassed = j.passed < 0 ? lab.tests.length : j.passed;
+      const failResult = j.result === 'COMPILE_ERROR' ? null : j.result;
+      base.testResults =
+        failResult === null
+          ? []
+          : Array.from({ length: lab.tests.length }, (_, i) =>
+              i < base.testsPassed! ? 'ACCEPTED' : failResult
+            );
       base.compileOutput = j.output;
       base.judgedAt = new Date(s.createdAt + RUNNING_MS).toISOString();
     }
