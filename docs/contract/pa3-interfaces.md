@@ -15,6 +15,9 @@ this file and says why; it needs one approval like any other PR.
 PA#5 extends this file in [`pa5-interfaces.md`](pa5-interfaces.md): appeals, marks after publish, idempotent submit,
 parallel judging of one lab (replaces part of A.4 rule 8) and telemetry.
 
+PA#6 extends it in [`pa6-interfaces.md`](pa6-interfaces.md): classes and members, limits per lab (replaces the defaults of
+A.1), a result for each test (replaces part of A.1 rule 3), editing constraints and a cost cap per lab.
+
 Owners: **N0** = backend, API, DB, CI (Minh Thắng) · **N1** = sandbox, worker, deploy · **N2** = checker, model, eval.
 
 ---

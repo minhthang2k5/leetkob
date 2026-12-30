@@ -59,7 +59,9 @@ describe('studentResult scoring (N2-05 Guardrail 5 — no deduction from model)'
     code,
     text: `Constraint ${code}`,
     deduction,
-    kind: 'SEMANTIC'
+    kind: 'SEMANTIC',
+    revision: 1,
+    updatedAt: null
   });
 
   const mkVerdict = (

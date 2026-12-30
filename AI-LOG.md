@@ -981,3 +981,19 @@ Changed: bản nháp của trợ lý ghi 26 test khiếu nại, đếm lại tro
 Rejected: chấm trọn điểm ngay từ bản nháp. Bản đầu tự chấm 95 và ghi lý do từng chỗ trừ; chỉ nâng lên sau khi các chỗ đó được làm xong (hạn nộp và bài cuối cùng theo FAQ, load test lượt 3 không lỗi, alert lỗi model). Điểm cuối do cả nhóm duyệt.
 
 Verified: mọi link tương đối trong hai file trỏ tới file có thật; `format:check` đạt. Chưa tự kiểm chứng: đăng nhập Grafana bằng tài khoản chỉ đọc, và walkthrough trên bản deploy.
+
+## 2026-12-28 — N0: A1, contract PA#6 và migration
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: soạn contract PA#6 và migration trên nhánh riêng rồi dừng, theo brief [`docs/briefs/a1-contract-migration.md`](docs/briefs/a1-contract-migration.md) (`ece6f0e`, cũng do trợ lý soạn từ kế hoạch nhóm chọn).
+
+Kept: contract viết trước trong commit riêng (`9f4a793`); một migration chỉ thêm (`e52fe4d`) cho FAQ-02, FAQ-05, FAQ-07 và trần chi phí theo lab. FAQ-01 không cần đổi schema. Lịch sử sửa ràng buộc không có khóa ngoại tới ràng buộc, nên còn lại sau khi xóa.
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Prisma sinh `cpuSeconds` mặc định 1 cho mọi lab; đổi để lab đã có giữ 2 giây, lab mới mới là 1 giây.
+- Thêm cột `labs.resampleRequestedAt` ngoài kế hoạch: xóa ràng buộc làm đổi mẫu 10%, mà chỉ worker có seed để rút lại.
+- Brief ghi không sửa test đã có, nhưng `review-validation.spec.ts` không còn qua `typecheck` vì kiểu `Constraint` có thêm hai cột. Thêm hai trường vào dữ liệu mẫu trong commit riêng (`694d618`), không đổi phép kiểm nào.
+
+Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệt migration.
+
+Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
