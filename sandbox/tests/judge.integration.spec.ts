@@ -94,7 +94,7 @@ describe('complete student submissions through real Docker', () => {
 
 describe('judge contract on real processes', () => {
   const echo = '#include <iostream>\nint main(){ std::cout << std::cin.rdbuf(); }';
-  it('preserves significant spaces, accepts trailing spaces and stops at the first failure', async () => {
+  it('preserves significant spaces, accepts trailing spaces and runs every test after failure', async () => {
     const result = await judge(echo, [
       { input: '1 2   \n\n', expectedOutput: '1 2\n' },
       { input: '1  2\n', expectedOutput: '1 2\n' },
@@ -102,7 +102,7 @@ describe('judge contract on real processes', () => {
     ]);
     expect(result).toMatchObject({
       result: 'WRONG_ANSWER',
-      testsPassed: 1,
+      testsPassed: 2,
       testsTotal: 3,
       compileOutput: null
     });

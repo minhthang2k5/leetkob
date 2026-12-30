@@ -37,6 +37,7 @@ const SUBMISSION_KEYS = [
   'labId',
   'result',
   'status',
+  'testResults',
   'testsPassed',
   'testsTotal'
 ];
