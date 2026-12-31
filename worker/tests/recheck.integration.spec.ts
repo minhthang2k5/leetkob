@@ -513,4 +513,125 @@ describe('PA#6 constraint recheck worker and resample (FAQ-07, sections 5.2–5.
     ).toMatchObject({ isSampled: true });
     expect((await worker.runOnce()).kind).toBe('idle');
   });
+
+  it('keeps open spend reservations unsettled when a recheck fails or expires (pa5-interfaces.md 6)', async () => {
+    const fixture = await graph(db);
+    const c1 = fixture.lab.constraints[0];
+    const row = await submission(db, fixture);
+    await db.submission.update({
+      where: { id: row.id },
+      data: { status: 'JUDGED', result: 'ACCEPTED', judgedAt: new Date() }
+    });
+    await db.constraint.update({ where: { id: c1.id }, data: { revision: 2 } });
+    const recheck = await db.constraintRecheck.create({
+      data: { submissionId: row.id, constraintId: c1.id, revision: 2, status: 'QUEUED' }
+    });
+
+    // Fail attempt 1 after reserveSpend ($0.02 reserved with labCapUsd = $0.03).
+    const failWorker = createWorker(
+      store,
+      {
+        judge: async () => accepted,
+        checkSubmission: async () => {
+          throw new Error('simulated crash after model call');
+        }
+      },
+      { ...options, labCapUsd: 0.03 }
+    );
+    expect((await failWorker.runOnce()).kind).toBe('recheck_retry');
+    const openAfterFail = await db.spendReservation.findMany({
+      where: { labId: fixture.lab.id, settledAt: null }
+    });
+    expect(openAfterFail).toHaveLength(1);
+    expect(openAfterFail[0].attempt).toBe(recheckReservationAttempt(recheck.seq, 1));
+
+    // Attempt 2 sees the unsettled reservation ($0.02 + $0.02 > $0.03) -> labSpentUsd >= labCapUsd.
+    const seenOpts: unknown[] = [];
+    const retryWorker = createWorker(
+      store,
+      {
+        judge: async () => accepted,
+        checkSubmission: async (input, opts) => {
+          seenOpts.push(opts);
+          return fakeChecker(input, opts);
+        }
+      },
+      { ...options, labCapUsd: 0.03 }
+    );
+    expect((await retryWorker.runOnce()).kind).toBe('rechecked');
+    expect(seenOpts[0]).toMatchObject({ labCapUsd: 0.03, labSpentUsd: 0.03 });
+
+    // Expired RUNNING recheck also keeps its open reservation unsettled after recovery.
+    await db.constraint.update({ where: { id: c1.id }, data: { revision: 3 } });
+    const expired = await db.constraintRecheck.create({
+      data: {
+        submissionId: row.id,
+        constraintId: c1.id,
+        revision: 3,
+        status: 'RUNNING',
+        attempts: 1,
+        lockedAt: new Date(Date.now() - 125_000)
+      }
+    });
+    const expAttempt = recheckReservationAttempt(expired.seq, 1);
+    await db.spendReservation.create({
+      data: {
+        submissionId: row.id,
+        attempt: expAttempt,
+        labId: fixture.lab.id,
+        amountUsd: 0.02,
+        settledAt: null
+      }
+    });
+    await store.recoverExpiredRechecks();
+    const expReservation = await db.spendReservation.findUniqueOrThrow({
+      where: { submissionId_attempt: { submissionId: row.id, attempt: expAttempt } }
+    });
+    expect(expReservation.settledAt).toBeNull();
+  });
+
+  it('marks queued stale-revision rechecks DONE directly in claimRecheck without calling checker', async () => {
+    const fixture = await graph(db);
+    const c1 = fixture.lab.constraints[0];
+    const row = await submission(db, fixture);
+    await db.submission.update({
+      where: { id: row.id },
+      data: { status: 'JUDGED', result: 'ACCEPTED', judgedAt: new Date() }
+    });
+    // Constraint is already at revision 3, while an old revision 2 recheck was requeued.
+    await db.constraint.update({ where: { id: c1.id }, data: { revision: 3 } });
+    const stale = await db.constraintRecheck.create({
+      data: {
+        submissionId: row.id,
+        constraintId: c1.id,
+        revision: 2,
+        status: 'QUEUED',
+        attempts: 1
+      }
+    });
+    const fresh = await db.constraintRecheck.create({
+      data: {
+        submissionId: row.id,
+        constraintId: c1.id,
+        revision: 3,
+        status: 'QUEUED'
+      }
+    });
+
+    const checkSpy = vi.fn(fakeChecker);
+    const worker = createWorker(
+      store,
+      { judge: async () => accepted, checkSubmission: checkSpy },
+      options
+    );
+    expect(await worker.runOnce()).toEqual({ kind: 'rechecked', recheckId: fresh.id });
+    expect(checkSpy).toHaveBeenCalledTimes(1);
+
+    const staleAfter = await db.constraintRecheck.findUniqueOrThrow({
+      where: { id: stale.id }
+    });
+    expect(staleAfter).toMatchObject({ status: 'DONE', attempts: 1 });
+    expect(staleAfter.finishedAt).toBeInstanceOf(Date);
+    expect((await worker.runOnce()).kind).toBe('idle');
+  });
 });

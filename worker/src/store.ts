@@ -385,14 +385,8 @@ export class SubmissionStore {
           FOR UPDATE SKIP LOCKED`;
         if (!rows.length) return null;
         const row = rows[0];
-        await tx.spendReservation.updateMany({
-          where: {
-            submissionId: row.submissionId,
-            attempt: recheckReservationAttempt(row.seq, row.attempts),
-            settledAt: null
-          },
-          data: { settledAt: new Date() }
-        });
+        // pa5-interfaces.md section 6 rule 5: keep open spend reservations on expired attempts
+        // because the provider call may already have incurred cost.
         const exhausted = row.attempts >= MAX_ATTEMPTS;
         await tx.constraintRecheck.update({
           where: { id: row.id },
@@ -434,12 +428,26 @@ export class SubmissionStore {
         LIMIT 1`;
       if (queuedSubmissions.length) return null;
 
+      // Drop queued rechecks of superseded constraint revisions straight to DONE so we never
+      // waste a model call on a revision whose verdict would be discarded in finishRecheck().
+      await tx.$executeRaw`
+        UPDATE constraint_rechecks
+        SET status = 'DONE'::"RecheckStatus", "lockedAt" = NULL, "finishedAt" = clock_timestamp()
+        WHERE id IN (
+          SELECT r.id
+          FROM constraint_rechecks r
+          JOIN constraints c ON c.id = r."constraintId"
+          WHERE r.status = 'QUEUED' AND r.revision <> c.revision
+          FOR UPDATE OF r SKIP LOCKED
+        )`;
+
       const rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT r.id
         FROM constraint_rechecks r
+        JOIN constraints c ON c.id = r."constraintId"
         JOIN submissions s ON s.id = r."submissionId"
         JOIN labs l ON l.id = s."labId"
-        WHERE r.status = 'QUEUED' AND r.attempts < 3 AND l.status = 'DRAFT'
+        WHERE r.status = 'QUEUED' AND r.attempts < 3 AND r.revision = c.revision AND l.status = 'DRAFT'
         ORDER BY r.seq ASC
         LIMIT 1
         FOR UPDATE OF r SKIP LOCKED`;
@@ -604,15 +612,8 @@ export class SubmissionStore {
         FOR UPDATE`;
       if (!rows.length) return false;
 
-      await tx.spendReservation.updateMany({
-        where: {
-          submissionId: lease.submissionId,
-          attempt: recheckReservationAttempt(lease.seq, lease.attempt),
-          settledAt: null
-        },
-        data: { settledAt: new Date() }
-      });
-
+      // pa5-interfaces.md section 6 rule 5: keep open spend reservations when a recheck fails
+      // because the provider call may already have incurred cost; only finishRecheck settles it.
       const exhausted = lease.attempt >= MAX_ATTEMPTS;
       await tx.constraintRecheck.update({
         where: { id: lease.recheckId },
