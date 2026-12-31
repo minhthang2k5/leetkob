@@ -94,7 +94,7 @@ describe('complete student submissions through real Docker', () => {
 
 describe('judge contract on real processes', () => {
   const echo = '#include <iostream>\nint main(){ std::cout << std::cin.rdbuf(); }';
-  it('preserves significant spaces, accepts trailing spaces and stops at the first failure', async () => {
+  it('preserves significant spaces, accepts trailing spaces and runs every test after failure', async () => {
     const result = await judge(echo, [
       { input: '1 2   \n\n', expectedOutput: '1 2\n' },
       { input: '1  2\n', expectedOutput: '1 2\n' },
@@ -102,8 +102,9 @@ describe('judge contract on real processes', () => {
     ]);
     expect(result).toMatchObject({
       result: 'WRONG_ANSWER',
-      testsPassed: 1,
+      testsPassed: 2,
       testsTotal: 3,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED'],
       compileOutput: null
     });
   });
@@ -290,5 +291,89 @@ describe('nine bounded security attacks against the real sandbox', () => {
     expect(run.stdout.length + run.stderr.length).toBeLessThanOrEqual(
       DEFAULT_LIMITS.outputBytes
     );
+  });
+
+  it('allows custom cpuSeconds and enforces custom memoryMb while compiling with fixed budget', async () => {
+    const allocate96Mb = [
+      '#include <cstdlib>',
+      '#include <iostream>',
+      'int main() {',
+      '  const size_t bytes = 96ULL * 1024 * 1024;',
+      '  volatile unsigned char* data = static_cast<unsigned char*>(std::malloc(bytes));',
+      '  if (!data) return 1;',
+      '  unsigned long long checksum = 0;',
+      '  for (size_t i = 0; i < bytes; i += 4096) {',
+      '    data[i] = static_cast<unsigned char>(i % 251 + 1);',
+      '    checksum += data[i];',
+      '  }',
+      '  std::cout << checksum << "\\n";',
+      '  std::free(const_cast<unsigned char*>(data));',
+      '}'
+    ].join('\n');
+
+    // Compiles C++ under fixed 256 MB compile budget, then enforces 64 MB during run.
+    const smallMem = await judge(allocate96Mb, [{ input: '', expectedOutput: '0\n' }], {
+      memoryMb: 64
+    });
+    expect(smallMem.result).toBe('MEMORY_LIMIT');
+
+    const okWith64Mb = await judge(
+      '#include <iostream>\n#include <vector>\nint main(){ std::vector<int> v{1,2,3}; std::cout << v.size() << "\\n"; }',
+      [{ input: '', expectedOutput: '3\n' }],
+      { memoryMb: 64 }
+    );
+    expect(okWith64Mb.result).toBe('ACCEPTED');
+
+    // wallSeconds = 3 * cpuSeconds: 4s sleep times out at default 1s (3s wall), passes at 2s (6s wall).
+    const slow = await attack('wall');
+    const timedOut = await judge(slow, [{ input: '4\n', expectedOutput: 'finished\n' }]);
+    expect(timedOut.result).toBe('TIME_LIMIT');
+
+    const withinExtended = await judge(
+      slow,
+      [{ input: '4\n', expectedOutput: 'finished\n' }],
+      { cpuSeconds: 2 }
+    );
+    expect(withinExtended.result).toBe('ACCEPTED');
+  });
+
+  it('records mixed per-test outcomes after failure and leaves compile error testResults empty', async () => {
+    const branch = [
+      '#include <iostream>',
+      '#include <thread>',
+      '#include <chrono>',
+      'int main() {',
+      '  int mode; std::cin >> mode;',
+      '  if (mode == 1) std::cout << "ok\\n";',
+      '  else if (mode == 2) std::cout << "wrong\\n";',
+      '  else { std::this_thread::sleep_for(std::chrono::seconds(5)); std::cout << "ok\\n"; }',
+      '}'
+    ].join('\n');
+
+    const mixed = await judge(branch, [
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '2\n', expectedOutput: 'ok\n' },
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '3\n', expectedOutput: 'ok\n' }
+    ]);
+    expect(mixed).toMatchObject({
+      result: 'WRONG_ANSWER',
+      testsPassed: 2,
+      testsTotal: 4,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED', 'TIME_LIMIT'],
+      compileOutput: null
+    });
+
+    const badCompile = await judge('int main( {', [
+      { input: '1\n', expectedOutput: 'ok\n' },
+      { input: '2\n', expectedOutput: 'ok\n' }
+    ]);
+    expect(badCompile).toMatchObject({
+      result: 'COMPILE_ERROR',
+      testsPassed: 0,
+      testsTotal: 2,
+      testResults: []
+    });
+    expect(badCompile.compileOutput).toBeTruthy();
   });
 });

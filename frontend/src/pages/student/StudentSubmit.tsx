@@ -153,7 +153,7 @@ function SubmissionRow({ s, tag }: { s: Submission; tag: string | null }) {
     <li>
       <span className="num">{formatTime(s.createdAt)}</span>
       <SubmissionState s={s} />
-      {failed && <span className="sub-failed">dừng ở test {failed.number}</span>}
+      {failed && <span className="sub-failed">sai từ test {failed.number}</span>}
       {tag && <span className="counted-tag">{tag}</span>}
       <Link className="btn-link sub-toggle" to={`/submissions/${s.id}`}>
         Xem code

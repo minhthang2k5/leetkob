@@ -16,15 +16,36 @@
 /* Exit codes are emitted by this immutable supervisor, never trusted from a student. */
 enum { COMPILE_ERROR = 10, CPU_LIMIT = 11, MEMORY_LIMIT = 12, RUNTIME_ERROR = 13, INTERNAL = 14 };
 
-static unsigned long long metric(const char *file, const char *key) {
-    FILE *f = fopen(file, "r");
-    if (!f) return 0;
-    char line[256], name[128]; unsigned long long value = 0;
-    while (fgets(line, sizeof(line), f)) {
-        unsigned long long n;
-        if (sscanf(line, "%127s %llu", name, &n) == 2 && strcmp(name, key) == 0) { value = n; break; }
+static unsigned long long metric(const char *path, const char *key) {
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    char buf[4096];
+    size_t pos = 0;
+    while (pos < sizeof(buf) - 1) {
+        ssize_t n = read(fd, buf + pos, sizeof(buf) - 1 - pos);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
+        pos += (size_t)n;
     }
-    fclose(f); return value;
+    close(fd);
+    buf[pos] = '\0';
+    unsigned long long value = 0;
+    const char *p = buf;
+    while (*p) {
+        char name[128];
+        unsigned long long n;
+        if (sscanf(p, "%127s %llu", name, &n) == 2 && strcmp(name, key) == 0) {
+            value = n;
+            break;
+        }
+        const char *nl = strchr(p, '\n');
+        if (!nl) break;
+        p = nl + 1;
+    }
+    return value;
 }
 
 /* Read exactly the artifact frame; leave the remaining stdin for the student's input. */
@@ -94,7 +115,13 @@ int main(int argc, char **argv) {
         if (used >= (unsigned long long)cpu * 1000000) { kill(-child, SIGKILL); return CPU_LIMIT; }
         struct timespec delay = { 0, 10000000 }; nanosleep(&delay, NULL);
     }
-    if (metric("/sys/fs/cgroup/memory.events", "oom_kill") > oom_start) return MEMORY_LIMIT;
+    unsigned long long oom_now = metric("/sys/fs/cgroup/memory.events", "oom_kill");
+    if (oom_now == oom_start && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL) {
+        struct timespec delay = { 0, 10000000 };
+        nanosleep(&delay, NULL);
+        oom_now = metric("/sys/fs/cgroup/memory.events", "oom_kill");
+    }
+    if (oom_now > oom_start) return MEMORY_LIMIT;
     if (WIFSIGNALED(status) && WTERMSIG(status) == SIGXCPU) return CPU_LIMIT;
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return compile ? COMPILE_ERROR : RUNTIME_ERROR;
     if (!compile) return 0;

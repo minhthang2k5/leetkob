@@ -24,6 +24,8 @@ export interface ClaimedJob extends Lease {
   traceparent: string | null;
   input: CheckInput;
   tests: { input: string; expectedOutput: string }[];
+  limits: { cpuSeconds: number; wallSeconds: number; memoryMb: number };
+  labCostCapUsd: number | null;
   /** Revision of each constraint when claimed, compared at `finish()` (PA#6 section 5.3). */
   constraintRevisions: Record<string, number>;
 }
@@ -97,6 +99,9 @@ export class SubmissionStore {
           lab: {
             select: {
               statement: true,
+              cpuSeconds: true,
+              memoryMb: true,
+              costCapUsd: true,
               tests: {
                 orderBy: { position: 'asc' },
                 select: { input: true, expectedOutput: true }
@@ -129,6 +134,12 @@ export class SubmissionStore {
           }))
         },
         tests: job.lab.tests,
+        limits: {
+          cpuSeconds: job.lab.cpuSeconds,
+          wallSeconds: job.lab.cpuSeconds * 3,
+          memoryMb: job.lab.memoryMb
+        },
+        labCostCapUsd: job.lab.costCapUsd,
         constraintRevisions
       };
     });
@@ -329,7 +340,12 @@ export class SubmissionStore {
       await tx.submission.update({
         where: { id: lease.submissionId },
         data: {
-          ...outcome,
+          result: outcome.result,
+          testsPassed: outcome.testsPassed,
+          testsTotal: outcome.testsTotal,
+          testResults: outcome.testResults as unknown as Prisma.InputJsonValue,
+          compileOutput: outcome.compileOutput,
+          durationMs: outcome.durationMs,
           status: 'JUDGED',
           judgedAt: new Date(),
           lockedAt: null,

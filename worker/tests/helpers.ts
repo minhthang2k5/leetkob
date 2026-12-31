@@ -6,6 +6,7 @@ export const accepted: JudgeOutcome = {
   result: 'ACCEPTED',
   testsPassed: 2,
   testsTotal: 2,
+  testResults: ['ACCEPTED', 'ACCEPTED'],
   compileOutput: null,
   durationMs: 42
 };

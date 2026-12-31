@@ -404,6 +404,26 @@ describe('describeProblem', () => {
     expect(seen.constraints.every((c) => c.deduction > 0)).toBe(true);
   });
 
+  it('hides costCapUsd from students and persists custom lab limits and cost cap for staff', async () => {
+    await as('ta.a');
+    const me = await api.me();
+    const created = await api.createLab(me.classes[0].id, {
+      title: 'Custom limits lab',
+      statement: 'Sort fast.',
+      tests: [{ input: '1\n', expectedOutput: '1\n' }],
+      constraints: [{ code: 'C1', text: 'Do not use `std::sort`.', deduction: 2 }],
+      limits: { cpuSeconds: 3, memoryMb: 128 },
+      costCapUsd: 1.5
+    });
+    expect(created.limits).toEqual({ cpuSeconds: 3, wallSeconds: 9, memoryMb: 128 });
+    expect(created.costCapUsd).toBe(1.5);
+
+    await as('sv.an');
+    const studentView = await api.getLab(created.id);
+    expect(studentView.limits).toEqual({ cpuSeconds: 3, wallSeconds: 9, memoryMb: 128 });
+    expect('costCapUsd' in studentView).toBe(false);
+  });
+
   it('says how many seconds to wait after a 429', () => {
     const err = new ApiError({
       type: 'x',

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 umask 077
 bundle="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/leetkob"
@@ -64,6 +64,9 @@ if [[ "$action" == rollback ]]; then
   trap cleanup_rb EXIT
 
   compose stop worker
+  if sudo docker image inspect "leetkob-sandbox:$target" >/dev/null 2>&1; then
+    sudo docker tag "leetkob-sandbox:$target" "leetkob-sandbox:pa3"
+  fi
   set_env_var RELEASE_TAG "$target" "$app/deploy/.env" "$tmp1"
   set_env_var APP_COMMIT_SHA "$target_sha" "$tmp1" "$tmp2"
   install -m 600 "$tmp2" "$app/deploy/.env"
@@ -94,10 +97,8 @@ if [[ "$action" == prepare ]]; then
   if ! diff -qr "$app/backend/prisma/migrations" "$stage/backend/prisma/migrations" >/dev/null 2>&1; then
     printf '1\n' > "$bundle/migrations-changed"
   fi
-  # Keep the active sandbox tag unchanged in this bounded application update.
-  diff -qr "$app/sandbox/src" "$stage/sandbox/src" >/dev/null || fail 'Sandbox changed; separate sandbox rollout required.'
-  cmp -s "$app/sandbox/Dockerfile" "$stage/sandbox/Dockerfile" || fail 'Sandbox image changed; separate rollout required.'
-  diff -qr "$app/sandbox/native" "$stage/sandbox/native" >/dev/null || fail 'Sandbox supervisor changed; separate rollout required.'
+  sudo docker build --label "org.opencontainers.image.revision=$commit" \
+    -t "leetkob-sandbox:$release" "$stage/sandbox"
   for target in backend worker web tools; do
     sudo docker build --label "org.opencontainers.image.revision=$commit" \
       -f "$stage/deploy/Dockerfile" --target "$target" -t "leetkob-$target:$release" "$stage"
@@ -107,14 +108,14 @@ if [[ "$action" == prepare ]]; then
   if [[ -f "$bundle/migrations-changed" ]]; then
     mig_note='new Prisma migrations detected (will apply during activate)'
   fi
-  printf '%s\n' "PREPARE_OK: $commit ($mig_note); existing application/DB unchanged." "Next: bash $bundle/update-vm2.sh activate"
+  printf '%s\n' "PREPARE_OK: $commit ($mig_note; sandbox image prepared); existing application/DB unchanged." "Next: bash $bundle/update-vm2.sh activate"
   exit 0
 fi
 
 [[ -f "$bundle/prepared" && "$(cat "$bundle/prepared")" == "$commit" ]] || fail 'Run prepare successfully first.'
 [[ ! -e "$bundle/activated" ]] || fail 'This update was already activated.'
 printf '%s  %s\n' "$checksum" "$bundle/source.tar" | sha256sum -c -
-for target in backend worker web tools; do
+for target in sandbox backend worker web tools; do
   [[ "$(sudo docker image inspect "leetkob-$target:$release" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$commit" ]] || fail 'Prepared image revision mismatch.'
 done
 # Private config backup is local only; never print its contents or copy it to source.
@@ -134,6 +135,12 @@ rollback_on_err() {
   trap - ERR
   printf '%s\n' 'Activation failed; attempting to restore previous image configuration.'
   install -m 600 "$bundle/previous.env" "$app/deploy/.env"
+  if [[ -f "$bundle/previous-sandbox-image" ]]; then
+    prev_sandbox_id="$(cat "$bundle/previous-sandbox-image")"
+    if [[ -n "$prev_sandbox_id" ]]; then
+      sudo docker tag "$prev_sandbox_id" "leetkob-sandbox:pa3" >/dev/null 2>&1 || true
+    fi
+  fi
   if compose up -d --no-build --no-deps backend worker web; then
     printf '%s\n' 'Previous image tags restored; public source remains staged version. Review before another update.'
   else
@@ -144,6 +151,15 @@ rollback_on_err() {
 trap rollback_on_err ERR
 
 compose stop worker
+rm -f "$bundle/previous-sandbox-image"
+prev_sandbox_id="$(sudo docker image inspect --format '{{.Id}}' "leetkob-sandbox:pa3" 2>/dev/null || true)"
+if [[ -n "$prev_sandbox_id" ]]; then
+  printf '%s\n' "$prev_sandbox_id" > "$bundle/previous-sandbox-image"
+  if [[ -n "$prev_release" ]] && ! sudo docker image inspect "leetkob-sandbox:$prev_release" >/dev/null 2>&1; then
+    sudo docker tag "$prev_sandbox_id" "leetkob-sandbox:$prev_release" >/dev/null 2>&1 || true
+  fi
+fi
+sudo docker tag "leetkob-sandbox:$release" "leetkob-sandbox:pa3"
 # Archive was checked before prepare. Public extraction never contains .env files.
 (umask 022; tar --no-same-owner --no-same-permissions -xf "$bundle/source.tar" -C "$app")
 [[ "$(grep -c '^RELEASE_TAG=' "$app/deploy/.env")" == 1 ]] || fail 'Expected exactly one RELEASE_TAG.'

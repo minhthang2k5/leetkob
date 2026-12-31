@@ -128,3 +128,94 @@ it('N1-06: persisted costs block subsequent student submissions only in the exha
   expect(await store.labSpend(labA.lab.id)).toBeCloseTo(0.12);
   expect(await db.modelCall.count()).toBe(3);
 });
+
+it('per-lab costCapUsd lowers but never raises deployment cap, and $0 skips all model calls', async () => {
+  const zeroCap = await graph(db);
+  await db.lab.update({ where: { id: zeroCap.lab.id }, data: { costCapUsd: 0 } });
+  const cZero = await db.constraint.create({
+    data: {
+      labId: zeroCap.lab.id,
+      code: 'C2',
+      text: 'Implement insertion sort in place.',
+      deduction: 2,
+      kind: 'SEMANTIC'
+    }
+  });
+  await db.testCase.create({
+    data: {
+      labId: zeroCap.lab.id,
+      position: 2,
+      input: '3\n3 1 2\n',
+      expectedOutput: '1 2 3\n'
+    }
+  });
+
+  const raisedCap = await graph(db);
+  await db.lab.update({ where: { id: raisedCap.lab.id }, data: { costCapUsd: 3 } });
+  await db.constraint.create({
+    data: {
+      labId: raisedCap.lab.id,
+      code: 'C2',
+      text: 'Implement insertion sort in place.',
+      deduction: 2,
+      kind: 'SEMANTIC'
+    }
+  });
+  await db.testCase.create({
+    data: {
+      labId: raisedCap.lab.id,
+      position: 2,
+      input: '3\n3 1 2\n',
+      expectedOutput: '1 2 3\n'
+    }
+  });
+
+  const model = new FakeJudge({ mode: 'valid' });
+  const semanticJudge = {
+    judge: vi.fn(async (...args: Parameters<FakeJudge['judge']>) => {
+      const response = await model.judge(...args);
+      return {
+        ...response,
+        call: {
+          ...response.call,
+          requestId: `fake-cap-${model.callsCount}`,
+          costUsd: 0.05
+        }
+      };
+    })
+  };
+  const store = new SubmissionStore(db);
+  const worker = createWorker(
+    store,
+    { judge, checkSubmission },
+    {
+      seed: 'pa6-b3-cap',
+      labCapUsd: 0.04,
+      checkOptions: { modelOff: false, judge: semanticJudge }
+    }
+  );
+
+  // $0 lab cap: 0 model calls, immediate UNSURE GUARDRAIL with "lab cost cap reached".
+  const subZero = await submission(db, zeroCap, studentCode);
+  expect((await worker.runOnce()).kind).toBe('judged');
+  expect(semanticJudge.judge).toHaveBeenCalledTimes(0);
+  expect(await db.modelCall.count({ where: { submissionId: subZero.id } })).toBe(0);
+  expect(
+    await db.constraintVerdict.findUniqueOrThrow({
+      where: {
+        submissionId_constraintId: { submissionId: subZero.id, constraintId: cZero.id }
+      }
+    })
+  ).toMatchObject({
+    verdict: 'UNSURE',
+    source: 'GUARDRAIL',
+    reason: 'lab cost cap reached'
+  });
+
+  // Lab asking for $3 is still clamped by deployment cap ($0.04): first call spends $0.05, second stops.
+  await submission(db, raisedCap, `// 1\n${studentCode}`);
+  expect((await worker.runOnce()).kind).toBe('judged');
+  await submission(db, raisedCap, `// 2\n${studentCode}`);
+  expect((await worker.runOnce()).kind).toBe('judged');
+  expect(semanticJudge.judge).toHaveBeenCalledTimes(1);
+});

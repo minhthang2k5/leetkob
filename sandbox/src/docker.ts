@@ -8,8 +8,13 @@ import { sandboxScope } from './context';
 
 export const SANDBOX_IMAGE = 'leetkob-sandbox:pa3';
 export const SANDBOX_LABEL = 'leetkob.sandbox=true';
-/** Contract A.1 rule 4: compiler work is not charged to the submitted program. */
-export const COMPILATION_BUDGET = { cpuSeconds: 10, wallSeconds: 20 } as const;
+/** Contract pa6-interfaces.md section 3: compilation keeps fixed 10s CPU, 20s wall, 256 MB, 64 pids. */
+export const COMPILATION_BUDGET = {
+  cpuSeconds: 10,
+  wallSeconds: 20,
+  memoryMb: 256,
+  pids: 64
+} as const;
 
 export class SandboxInfrastructureError extends Error {
   constructor(message: string) {
@@ -135,11 +140,16 @@ function classifyExit(
   state: { OOMKilled: boolean; ExitCode: number }
 ): JudgeResult {
   if (outputExceeded) return mode === 'compile' ? 'COMPILE_ERROR' : 'OUTPUT_LIMIT';
-  if (wallExpired) return 'TIME_LIMIT';
-  if (state.OOMKilled || state.ExitCode === 12) return 'MEMORY_LIMIT';
-  if (state.ExitCode === 11) return 'TIME_LIMIT';
-  if (state.ExitCode === 10) return 'COMPILE_ERROR';
-  if (state.ExitCode === 13 || state.ExitCode >= 128) return 'RUNTIME_ERROR';
+  if (wallExpired) return mode === 'compile' ? 'COMPILE_ERROR' : 'TIME_LIMIT';
+  if (state.OOMKilled || state.ExitCode === 12) {
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'MEMORY_LIMIT';
+  }
+  if (state.ExitCode === 11) return mode === 'compile' ? 'COMPILE_ERROR' : 'TIME_LIMIT';
+  if (state.ExitCode === 10)
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'RUNTIME_ERROR';
+  if (state.ExitCode === 13 || state.ExitCode >= 128) {
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'RUNTIME_ERROR';
+  }
   if (state.ExitCode === 0) return 'ACCEPTED';
   throw new SandboxInfrastructureError('Trusted sandbox runner failed');
 }

@@ -73,8 +73,17 @@ export interface Constraint {
   kind: ConstraintKind;
 }
 
+export interface LabLimits {
+  cpuSeconds: number;
+  wallSeconds: number;
+  memoryMb: number;
+}
+
 export interface Lab extends LabSummary {
   statement: string;
+  limits: LabLimits;
+  /** Staff only (PA#6 section 6): null means deployment cap applies. */
+  costCapUsd?: number | null;
   tests: TestCase[];
   constraints: Constraint[];
 }
@@ -85,9 +94,9 @@ export interface NewLab {
   tests: TestCase[];
   constraints: { code: string; text: string; deduction: number }[];
   dueAt?: string | null;
+  limits?: { cpuSeconds?: number; memoryMb?: number };
+  costCapUsd?: number | null;
 }
-
-export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'JUDGED' | 'FAILED';
 
 export type JudgeResult =
   | 'ACCEPTED'
@@ -97,6 +106,10 @@ export type JudgeResult =
   | 'RUNTIME_ERROR'
   | 'COMPILE_ERROR'
   | 'OUTPUT_LIMIT';
+
+export type TestResult = Exclude<JudgeResult, 'COMPILE_ERROR'>;
+
+export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'JUDGED' | 'FAILED';
 
 export interface Submission {
   id: string;
@@ -108,6 +121,8 @@ export interface Submission {
   result: JudgeResult | null;
   testsPassed: number | null;
   testsTotal: number | null;
+  /** Ordered per-test results; null until judged or for pre-PA#6 submissions. */
+  testResults: TestResult[] | null;
   compileOutput: string | null;
 }
 

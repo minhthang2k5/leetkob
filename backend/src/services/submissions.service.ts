@@ -1,4 +1,5 @@
 import { LabStatus, Prisma, Role, Submission } from '@prisma/client';
+import type { TestResult } from '@leetkob/shared';
 import { prisma } from '../utils/prisma';
 import { ApiError } from '../utils/api-error';
 import { AuthenticatedUser } from '../types/auth';
@@ -26,6 +27,7 @@ export function toSubmission(s: WithStudent, isStaff: boolean) {
     result: s.result,
     testsPassed: s.testsPassed,
     testsTotal: s.testsTotal,
+    testResults: (s.testResults as TestResult[] | null) ?? null,
     compileOutput: s.compileOutput
   };
 }

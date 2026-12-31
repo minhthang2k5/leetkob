@@ -9,7 +9,15 @@ export const LAB_LIMITS = {
   constraints: 20,
   constraintCode: 16,
   constraintText: 2_000,
-  deduction: 100
+  deduction: 100,
+  cpuSecondsMin: 1,
+  cpuSecondsMax: 5,
+  cpuSecondsDefault: 1,
+  memoryMbMin: 64,
+  memoryMbMax: 512,
+  memoryMbDefault: 256,
+  costCapUsdMin: 0,
+  costCapUsdMax: 3
 } as const;
 
 export const SUBMISSION_CODE_BYTES = 64 * 1024;
@@ -20,6 +28,8 @@ export interface NewLab {
   tests: { input: string; expectedOutput: string }[];
   constraints: { code: string; text: string; deduction: number }[];
   dueAt: Date | null;
+  limits: { cpuSeconds: number; memoryMb: number };
+  costCapUsd: number | null;
 }
 
 type Result<T> = { ok: true; value: T } | { ok: false; errors: ProblemErrorDetail[] };
@@ -152,11 +162,81 @@ export function validateNewLab(body: unknown, now: Date = new Date()): Result<Ne
     }
   );
 
+  function labLimits(
+    errors: ProblemErrorDetail[],
+    raw: unknown
+  ): { cpuSeconds: number; memoryMb: number } {
+    const L = LAB_LIMITS;
+    if (raw === undefined) {
+      return { cpuSeconds: L.cpuSecondsDefault, memoryMb: L.memoryMbDefault };
+    }
+    if (!isObject(raw)) {
+      errors.push({ pointer: '/limits', detail: 'Must be an object.' });
+      return { cpuSeconds: L.cpuSecondsDefault, memoryMb: L.memoryMbDefault };
+    }
+    let cpuSeconds: number = L.cpuSecondsDefault;
+    if (raw.cpuSeconds !== undefined) {
+      if (
+        typeof raw.cpuSeconds !== 'number' ||
+        !Number.isInteger(raw.cpuSeconds) ||
+        raw.cpuSeconds < L.cpuSecondsMin ||
+        raw.cpuSeconds > L.cpuSecondsMax
+      ) {
+        errors.push({
+          pointer: '/limits/cpuSeconds',
+          detail: `Must be an integer from ${L.cpuSecondsMin} to ${L.cpuSecondsMax}.`
+        });
+      } else {
+        cpuSeconds = raw.cpuSeconds;
+      }
+    }
+    let memoryMb: number = L.memoryMbDefault;
+    if (raw.memoryMb !== undefined) {
+      if (
+        typeof raw.memoryMb !== 'number' ||
+        !Number.isInteger(raw.memoryMb) ||
+        raw.memoryMb < L.memoryMbMin ||
+        raw.memoryMb > L.memoryMbMax
+      ) {
+        errors.push({
+          pointer: '/limits/memoryMb',
+          detail: `Must be an integer from ${L.memoryMbMin} to ${L.memoryMbMax}.`
+        });
+      } else {
+        memoryMb = raw.memoryMb;
+      }
+    }
+    return { cpuSeconds, memoryMb };
+  }
+
+  function costCap(errors: ProblemErrorDetail[], raw: unknown): number | null {
+    if (raw === undefined || raw === null) return null;
+    const L = LAB_LIMITS;
+    if (
+      typeof raw !== 'number' ||
+      !Number.isFinite(raw) ||
+      raw < L.costCapUsdMin ||
+      raw > L.costCapUsdMax
+    ) {
+      errors.push({
+        pointer: '/costCapUsd',
+        detail: `Must be a number from ${L.costCapUsdMin} to ${L.costCapUsdMax}, or null.`
+      });
+      return null;
+    }
+    return raw === 0 ? 0 : raw;
+  }
+
   const dueAt = deadline(errors, body.dueAt, now);
+  const limits = labLimits(errors, body.limits);
+  const costCapUsd = costCap(errors, body.costCapUsd);
 
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, value: { title, statement, tests, constraints, dueAt } };
+    : {
+        ok: true,
+        value: { title, statement, tests, constraints, dueAt, limits, costCapUsd }
+      };
 }
 
 export function validateNewSubmission(body: unknown): Result<{ code: string }> {

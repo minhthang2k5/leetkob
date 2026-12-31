@@ -998,6 +998,50 @@ Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệ
 
 Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
 
+## 2026-12-30 — N1: B5, cho phép `update-vm2.sh` cập nhật và rollback sandbox
+
+Tool: Antigravity (trợ lý AI).
+Asked for: bỏ giới hạn chặn thay đổi `sandbox/` trong `deploy/update-vm2.sh` và cập nhật `deploy/UPDATE-VM2.md` để PA#6 deploy/rollback được thay đổi ở sandbox trên VM2, theo brief [`docs/briefs/b5-deploy-sandbox.md`](docs/briefs/b5-deploy-sandbox.md) (`b25ea04`).
+
+Kept: giữ nguyên bước kiểm checksum archive, sao lưu `.env` + `pg_dump`, dừng `worker` trước khi đổi tag và khôi phục khi lỗi (`91e2e8d`, `541dac5`).
+
+Changed:
+- Bản đầu (`91e2e8d`) bỏ 3 nhánh `fail` ở `sandbox/src`, `sandbox/Dockerfile`, `sandbox/native`, lưu ID image `leetkob-sandbox:pa3` cũ (kèm tag `leetkob-sandbox:$prev_release` nếu chưa có) trước khi retag và khôi phục trong `rollback_on_err` / `rollback <target>`.
+- Sau review của N0 (`541dac5`): đổi `set -euo pipefail` thành `set -Eeuo pipefail` để `trap rollback_on_err ERR` chạy được cả khi `compose up` trong hàm `compose()` lỗi; luôn build `leetkob-sandbox:$release` trong `prepare` (nhanh nhờ Docker cache), kiểm nhãn `org.opencontainers.image.revision` cho cả `sandbox`, và luôn retag sang `:pa3` trong `activate` để không dùng nhầm image cũ sau khi rollback rồi deploy lại; trả `AI-LOG.md` về nguyên định dạng của `main`, chỉ thêm mục B5.
+
+Rejected: đổi `SANDBOX_IMAGE` sang tag động truyền qua env, vì các deployment cũ và bộ test vẫn dùng `leetkob-sandbox:pa3`.
+
+Verified: `bash -n deploy/update-vm2.sh`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `node scripts/check-eval-data.mjs` đạt ở local; chưa chạy deploy trực tiếp trên VM2 (mở PR để CI và N0 kiểm tra).
+
+## 2026-12-30 — N1: B1 + B3, giới hạn chạy bài và trần chi phí theo từng lab
+
+Tool: Antigravity (trợ lý AI).
+Asked for: triển khai giới hạn tài nguyên cấu hình theo từng lab (**B1**, `FAQ-05`) và trần chi phí AI tuỳ chọn theo từng lab (**B3**) theo [`docs/contract/pa6-interfaces.md`](docs/contract/pa6-interfaces.md) mục 3 và mục 6, bám brief [`docs/briefs/b1-b3-limits-costcap.md`](docs/briefs/b1-b3-limits-costcap.md) (`22421fb`).
+
+Kept: giữ nguyên chín cờ bảo mật sandbox, giữ ngân sách biên dịch cố định 10s CPU / 20s wall / 256 MB RAM / 64 tiến trình độc lập với giới hạn chạy bài của lab, giữ chi tiết lỗi chuẩn RFC 9457 kèm JSON pointer và giữ ẩn `costCapUsd` hoàn toàn khỏi sinh viên.
+
+Changed: cập nhật hai test kiểm tra giá trị mặc định cũ ở `sandbox/tests/limits.spec.ts` và `sandbox/tests/security-config.spec.ts` trong commit riêng (`ac99347`) theo `pa6-interfaces.md` mục 3 (`1s/3s/256MB/16/1MB`). Triển khai cấu hình `limits` ở sandbox + worker + backend + frontend (`2888b46`, `de74e3f`, `076ff65`, `642f8eb`): `judge()` tự suy `wallSeconds = 3 * cpuSeconds` khi chỉ truyền `cpuSeconds`; backend kiểm tra `cpuSeconds` (1–5), `memoryMb` (64–512), `costCapUsd` (0–3 hoặc `null`); worker truyền `job.limits` vào `judge()` và dùng `min(labCostCapUsd, labCapUsd)` để hạ trần chi phí nhưng không bao giờ nâng trần deployment (`0` USD trả `UNSURE` với `lab cost cap reached` và 0 model call); UI thêm ô nhập khi tạo lab và hiển thị trên trang lab. Sau khi gặp ca OOM 64 MB phân loại chập chờn trên CI, sửa `sandbox/native/runner.c` (`e6790df`) chuyển `metric()` sang `open()`/`read()` trên stack không cấp phát heap và kiểm lại `oom_kill` sau 10 ms khi tiến trình con nhận `SIGKILL`. Sau review của N0, bổ sung test `worker/tests/queue.integration.spec.ts` (`80cfbe3`) xác nhận `runner` truyền đúng `job.limits` vào `judge()`.
+
+Rejected: để `reserveSpend` tự chia nhỏ `reservationUsd` khi `labCapUsd` quá nhỏ, vì `pa6-interfaces.md` mục 6 quy định phần đặt chỗ/tính trần ngoài `labCapUsd` giữ nguyên như PA#5.
+
+Verified (local với Docker Desktop + Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `@leetkob/worker` (84/84 gồm Docker thật & Postgres), `backend` (189/189), `frontend` (`lint`, `format:check`, `typecheck`, 70/70, `vite build`), `node scripts/check-eval-data.mjs`. Tiếp tục xác nhận trên GitHub Actions CI sau khi push.
+
+## 2026-12-30 — N1: B2, kết quả từng test cho mỗi bài nộp (`FAQ-02`)
+
+Tool: Antigravity (trợ lý AI).
+Asked for: cho sandbox chạy hết mọi test (trừ `COMPILE_ERROR`) và lưu/trả `testResults: TestResult[] | null` có thứ tự từ sandbox → worker → backend → frontend theo [`docs/contract/pa6-interfaces.md`](docs/contract/pa6-interfaces.md) mục 4 (`FAQ-02`), bám brief [`docs/briefs/b2-per-test-results.md`](docs/briefs/b2-per-test-results.md) (`873660f`).
+
+Kept: giữ nguyên hành vi ném lỗi hạ tầng không lưu DB khi sandbox lỗi, không lộ `input`/`expectedOutput`/output ra ngoài, giữ cơ chế suy diễn fallback cho bài nộp trước PA#6 (`testResults === null`), và giữ nguyên kết quả tổng `result` là lỗi đầu tiên gặp phải.
+
+Changed:
+- Cập nhật hai test cũ chịu ảnh hưởng trực tiếp bởi mục 4 contract (`sandbox/tests/judge.integration.spec.ts` và `SUBMISSION_KEYS` trong `submissions.contract.spec.ts`) trong commit riêng (`daba7b7`).
+- Triển khai xuyên suốt 5 lớp (`af6781b`, `9cdb36b`, `1fec38b`, `f51c4a7`): thêm `TestResult` và `JudgeOutcome.testResults` ở `shared`; sửa `classifyExit`/`judge()` chạy hết test và đếm mọi test `ACCEPTED` (`COMPILE_ERROR` trả `testResults: []`); worker lưu `testResults` xuống DB; API trả `testResults` cho cả sinh viên và staff; frontend `testOutcomes()` render theo `testResults` khi khác `null` và giữ fallback khi `null`.
+- Sau review của N0 (`aeeb3a8`): đổi nhãn ở `frontend/src/pages/student/StudentSubmit.tsx` từ `"dừng ở test N"` sang `"sai từ test N"` (giữ nguyên chú thích `"dừng ở test đầu tiên"` trong `SubmissionPage.tsx` vì chỉ hiện khi có `NOT_RUN` ở bài trước PA#6); bổ sung test trong `worker/tests/queue.integration.spec.ts` xác nhận worker lưu đúng `submissions.testResults` (cả ca trộn lỗi và `COMPILE_ERROR`); đồng bộ lại toàn bộ mã commit trong `AI-LOG.md` sau rebase.
+
+Rejected: bỏ logic fallback cũ trong `testOutcomes.ts` vì bài đã chấm từ PA#5 trở về trước có `testResults = null` theo contract mục 4/mục 7.
+
+Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/shared` (4/4), `worker/tests/queue.integration.spec.ts` (29/29), `backend/tests/contract/submissions.contract.spec.ts`, `frontend` (`lint`, `format:check`, `typecheck`, 71/71, `vite build`). PR #60 đang stacked lên nhánh PR #59 nên chưa tự chạy CI `pull_request` (cần merge #59 trước rồi đổi base của #60 sang `main` để chạy CI chính thức; có chạy kiểm tra thêm qua `workflow_dispatch`).
+
 ## 2026-12-30 — N1: B4, worker chạy `constraint_rechecks`, đổi thứ tự khóa `finish()` và rút lại mẫu (`FAQ-07`)
 
 Tool: Antigravity (trợ lý AI).

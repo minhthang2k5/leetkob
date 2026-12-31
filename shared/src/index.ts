@@ -8,15 +8,15 @@
 // ---------------------------------------------------------------- A.1 sandbox
 
 export interface Limits {
-  /** default 2 */
+  /** default 1 */
   cpuSeconds: number;
-  /** default 5; past it the whole container is killed */
+  /** default 3; past it the whole container is killed */
   wallSeconds: number;
   /** default 256; swap = memory (no extra swap) */
   memoryMb: number;
-  /** default 64 */
+  /** default 16 */
   pids: number;
-  /** default 64 * 1024 */
+  /** default 1024 * 1024 */
   outputBytes: number;
 }
 
@@ -34,10 +34,15 @@ export type JudgeResult =
   | 'COMPILE_ERROR'
   | 'OUTPUT_LIMIT';
 
+/** Result of executing one test case cleanly after compilation succeeds (PA#6 section 4). */
+export type TestResult = Exclude<JudgeResult, 'COMPILE_ERROR'>;
+
 export interface JudgeOutcome {
   result: JudgeResult;
   testsPassed: number;
   testsTotal: number;
+  /** One per test in order; empty on COMPILE_ERROR (PA#6 section 4). */
+  testResults: TestResult[];
   /** at most 4 KB, only for COMPILE_ERROR */
   compileOutput: string | null;
   durationMs: number;

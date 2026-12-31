@@ -249,10 +249,20 @@ describe('worker orchestration and persistence', () => {
     await judge(second.id, 'peer');
     expect(await pending()).toBe(1);
     // Whoever holds the sample, a wrong answer from both leaves nothing to sample.
-    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    outcomes.push({
+      ...accepted,
+      result: 'WRONG_ANSWER',
+      testsPassed: 0,
+      testResults: ['WRONG_ANSWER', 'WRONG_ANSWER']
+    });
     await judge(fixture.student.id, 'third');
     expect(await pending()).toBe(1);
-    outcomes.push({ ...accepted, result: 'WRONG_ANSWER', testsPassed: 0 });
+    outcomes.push({
+      ...accepted,
+      result: 'WRONG_ANSWER',
+      testsPassed: 0,
+      testResults: ['WRONG_ANSWER', 'WRONG_ANSWER']
+    });
     await judge(second.id, 'peer again');
     expect(await pending()).toBe(0);
   });
@@ -271,6 +281,7 @@ describe('worker orchestration and persistence', () => {
       ...accepted,
       result,
       testsPassed: 0,
+      testResults: result === 'COMPILE_ERROR' ? [] : [result, result],
       compileOutput: result === 'COMPILE_ERROR' ? 'fixture syntax error' : null
     };
     await createWorker(
@@ -616,5 +627,77 @@ describe('worker orchestration and persistence', () => {
     expect(
       await db.submission.findUniqueOrThrow({ where: { id: second.id } })
     ).toMatchObject({ status: 'QUEUED', attempts: 0 });
+  });
+
+  it('passes the lab configured cpuSeconds, wallSeconds and memoryMb to judge() (PA#6 section 3)', async () => {
+    const fixture = await graph(db);
+    await db.lab.update({
+      where: { id: fixture.lab.id },
+      data: { cpuSeconds: 4, memoryMb: 128 }
+    });
+    const row = await submission(db, fixture, 'int main() { return 0; }');
+    const judgeSpy = vi.fn(async () => accepted);
+    const worker = createWorker(
+      store,
+      { judge: judgeSpy, checkSubmission: fakeChecker },
+      options
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    expect(judgeSpy).toHaveBeenCalledTimes(1);
+    expect(judgeSpy).toHaveBeenCalledWith(row.code, expect.any(Array), {
+      cpuSeconds: 4,
+      wallSeconds: 12,
+      memoryMb: 128
+    });
+  });
+
+  it('persists ordered testResults on judged submissions including mixed failures and compile errors (PA#6 section 4)', async () => {
+    const fixture = await graph(db);
+    const mixedRow = await submission(db, fixture, 'int main() { return 0; }');
+    const compileRow = await submission(db, fixture, 'int main( {');
+    const outcomes: JudgeOutcome[] = [
+      {
+        result: 'WRONG_ANSWER',
+        testsPassed: 2,
+        testsTotal: 3,
+        testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED'],
+        compileOutput: null,
+        durationMs: 35
+      },
+      {
+        result: 'COMPILE_ERROR',
+        testsPassed: 0,
+        testsTotal: 3,
+        testResults: [],
+        compileOutput: 'error: expected )',
+        durationMs: 12
+      }
+    ];
+    const worker = createWorker(
+      store,
+      { judge: async () => outcomes.shift()!, checkSubmission: fakeChecker },
+      options
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    expect((await worker.runOnce()).kind).toBe('judged');
+
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: mixedRow.id } })
+    ).toMatchObject({
+      status: 'JUDGED',
+      result: 'WRONG_ANSWER',
+      testsPassed: 2,
+      testsTotal: 3,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED']
+    });
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: compileRow.id } })
+    ).toMatchObject({
+      status: 'JUDGED',
+      result: 'COMPILE_ERROR',
+      testsPassed: 0,
+      testsTotal: 3,
+      testResults: []
+    });
   });
 });
