@@ -15,12 +15,12 @@ Trên PowerShell tại root repo:
    ```bash
    bash ~/<bundle>/update-vm2.sh prepare
    ```
-   Kiểm checksum; chấp nhận thay đổi ở `sandbox/src` (đóng gói vào `worker`), build thêm `leetkob-sandbox:<release>` nếu `sandbox/Dockerfile` hoặc `sandbox/native` thay đổi (ngược lại gắn tag `leetkob-sandbox:<release>` trỏ tới `leetkob-sandbox:pa3` để phục vụ rollback), và build tuần tự 4 image (`backend`, `worker`, `web`, `tools`) gắn nhãn commit SHA đầy đủ. Chấp nhận `schema.prisma` và `migrations/` mới (ghi chú nếu phát hiện migration mới).
+   Kiểm checksum; chấp nhận thay đổi ở `sandbox/` (gồm `sandbox/src` đóng gói vào `worker` và image `leetkob-sandbox:<release>` luôn được build từ `$stage/sandbox` với Docker cache để tránh lệch sau khi rollback), rồi build tuần tự 4 image (`backend`, `worker`, `web`, `tools`) gắn nhãn commit SHA đầy đủ. Chấp nhận `schema.prisma` và `migrations/` mới (ghi chú nếu phát hiện migration mới).
 3. **Activate (trên VM):**
    ```bash
    bash ~/<bundle>/update-vm2.sh activate
    ```
-   Sao lưu `deploy/.env`, danh sách image, và `pg_dump` vào `~/<bundle>/` mode `700`/`600`; dừng `worker`; nếu có image sandbox mới, lưu ID image `leetkob-sandbox:pa3` cũ (kèm tag `leetkob-sandbox:<prev_release>` nếu chưa có) và retag `leetkob-sandbox:<release>` sang `leetkob-sandbox:pa3`; giải nén source; cập nhật `RELEASE_TAG` và `APP_COMMIT_SHA` trong `deploy/.env`; chạy `prisma migrate deploy` qua profile `tools` (`maintenance`); khởi động lại `backend`, `worker`, `web`; kiểm tra `GET /version` khớp commit vừa deploy và ghi lại `.previous-release` / `.previous-sha`. Nếu lỗi giữa chừng, script tự phục hồi `previous.env`, khôi phục `leetkob-sandbox:pa3` cũ (nếu đã đổi) và khởi động lại release cũ.
+   Sao lưu `deploy/.env`, danh sách image, và `pg_dump` vào `~/<bundle>/` mode `700`/`600`; dừng `worker`; lưu ID image `leetkob-sandbox:pa3` cũ (kèm tag `leetkob-sandbox:<prev_release>` nếu chưa có) và retag `leetkob-sandbox:<release>` sang `leetkob-sandbox:pa3`; giải nén source; cập nhật `RELEASE_TAG` và `APP_COMMIT_SHA` trong `deploy/.env`; chạy `prisma migrate deploy` qua profile `tools` (`maintenance`); khởi động lại `backend`, `worker`, `web`; kiểm tra `GET /version` khớp commit vừa deploy và ghi lại `.previous-release` / `.previous-sha`. Nhờ `set -Eeuo pipefail`, nếu lỗi giữa chừng (kể cả trong `compose up`), script tự phục hồi `previous.env`, khôi phục `leetkob-sandbox:pa3` cũ và khởi động lại release cũ.
 4. **Rollback về release trước (trên VM):**
    ```bash
    bash ~/leetkob/deploy/update-vm2.sh rollback
