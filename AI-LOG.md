@@ -997,3 +997,18 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệt migration.
 
 Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
+
+## 2026-12-30 — N1: B5, cho phép `update-vm2.sh` cập nhật và rollback sandbox
+
+Tool: Antigravity (trợ lý AI).
+Asked for: bỏ giới hạn chặn thay đổi `sandbox/` trong `deploy/update-vm2.sh` và cập nhật `deploy/UPDATE-VM2.md` để PA#6 deploy/rollback được thay đổi ở sandbox trên VM2, theo brief [`docs/briefs/b5-deploy-sandbox.md`](docs/briefs/b5-deploy-sandbox.md) (`b25ea04`).
+
+Kept: giữ nguyên bước kiểm checksum archive, sao lưu `.env` + `pg_dump`, dừng `worker` trước khi đổi tag và khôi phục khi lỗi (`91e2e8d`, `541dac5`).
+
+Changed:
+- Bản đầu (`91e2e8d`) bỏ 3 nhánh `fail` ở `sandbox/src`, `sandbox/Dockerfile`, `sandbox/native`, lưu ID image `leetkob-sandbox:pa3` cũ (kèm tag `leetkob-sandbox:$prev_release` nếu chưa có) trước khi retag và khôi phục trong `rollback_on_err` / `rollback <target>`.
+- Sau review của N0 (`541dac5`): đổi `set -euo pipefail` thành `set -Eeuo pipefail` để `trap rollback_on_err ERR` chạy được cả khi `compose up` trong hàm `compose()` lỗi; luôn build `leetkob-sandbox:$release` trong `prepare` (nhanh nhờ Docker cache), kiểm nhãn `org.opencontainers.image.revision` cho cả `sandbox`, và luôn retag sang `:pa3` trong `activate` để không dùng nhầm image cũ sau khi rollback rồi deploy lại; trả `AI-LOG.md` về nguyên định dạng của `main`, chỉ thêm mục B5.
+
+Rejected: đổi `SANDBOX_IMAGE` sang tag động truyền qua env, vì các deployment cũ và bộ test vẫn dùng `leetkob-sandbox:pa3`.
+
+Verified: `bash -n deploy/update-vm2.sh`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `node scripts/check-eval-data.mjs` đạt ở local; chưa chạy deploy trực tiếp trên VM2 (mở PR để CI và N0 kiểm tra).
