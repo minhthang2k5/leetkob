@@ -3,8 +3,19 @@ import { judge, cleanupSandboxAttempt, listSandboxAttempts } from '@leetkob/sand
 import type { CheckSubmissionFn, JudgeFn } from '@leetkob/shared';
 import type { Lease } from './store';
 
-export { SubmissionStore, LEASE_MS, MAX_ATTEMPTS } from './store';
-export type { Lease, ClaimedJob, SpendRequest } from './store';
+export {
+  SubmissionStore,
+  LEASE_MS,
+  MAX_ATTEMPTS,
+  recheckReservationAttempt
+} from './store';
+export type {
+  Lease,
+  ClaimedJob,
+  RecheckLease,
+  ClaimedRecheck,
+  SpendRequest
+} from './store';
 export { createWorker } from './runner';
 export type { WorkerOptions, WorkResult } from './runner';
 export { passSampleSize, selectPassSample, rankedPassSample } from './sampling';

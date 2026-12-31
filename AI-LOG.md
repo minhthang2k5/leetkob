@@ -1041,3 +1041,20 @@ Changed:
 Rejected: bỏ logic fallback cũ trong `testOutcomes.ts` vì bài đã chấm từ PA#5 trở về trước có `testResults = null` theo contract mục 4/mục 7.
 
 Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/shared` (4/4), `worker/tests/queue.integration.spec.ts` (29/29), `backend/tests/contract/submissions.contract.spec.ts`, `frontend` (`lint`, `format:check`, `typecheck`, 71/71, `vite build`). PR #60 đang stacked lên nhánh PR #59 nên chưa tự chạy CI `pull_request` (cần merge #59 trước rồi đổi base của #60 sang `main` để chạy CI chính thức; có chạy kiểm tra thêm qua `workflow_dispatch`).
+
+## 2026-12-30 — N1: B4, worker chạy `constraint_rechecks`, đổi thứ tự khóa `finish()` và rút lại mẫu (`FAQ-07`)
+
+Tool: Antigravity (trợ lý AI).
+Asked for: triển khai luồng worker cho chỉnh sửa/xóa ràng buộc ở lab đang mở (**B4**, `FAQ-07`) theo [`docs/contract/pa6-interfaces.md`](docs/contract/pa6-interfaces.md) mục 5.2–5.4, tách nhánh độc lập từ `main`, bám brief [`docs/briefs/b4-recheck-worker.md`](docs/briefs/b4-recheck-worker.md) (`b7628d7`).
+
+Kept: giữ nguyên thứ tự ưu tiên chấm `submission` trước `constraint_rechecks`, giữ cơ chế lease/heartbeat 2 phút và tối đa 3 lần thử, giữ ràng buộc anonymisation/guardrail của `checkSubmission()`, và giữ tương thích các test tích hợp hiện có trên `main`.
+
+Changed (`27a08e6`, `8e5d37c`, `d8272b4`):
+- `claim()` lấy thêm `constraints.revision` vào `ClaimedJob.constraintRevisions` (tách khỏi `CheckInput.constraints`); `finish()` khóa hàng `labs` (`FOR UPDATE`) TRƯỚC hàng `submissions` (`FOR UPDATE`) để tránh deadlock với `PATCH`/`DELETE` ràng buộc, chỉ bỏ verdict của ràng buộc đã tồn tại lúc `claim()` và bị xóa giữa chừng (`8e5d37c`, giữ nguyên rollback khóa ngoại cho ID không hợp lệ), và đưa ràng buộc đổi revision về verdict chờ `UNSURE` (`constraint changed`) kèm hàng chờ `constraint_rechecks`.
+- Bổ sung `recoverExpiredRechecks()`, `claimRecheck()` (`FOR UPDATE OF r SKIP LOCKED` khi không còn `Submission` nào `QUEUED`), `heartbeatRecheck()`, `finishRecheck()` (chỉ lưu verdict + rút `refreshPassSample()` khi `revision` còn khớp), `failRecheck()` (3 lần lỗi hoặc hết lease đánh dấu `FAILED` và ghi verdict `recheck failed`), cùng `processResampleRequests()` rút lại mẫu khi `labs.resampleRequestedAt` được đặt.
+- Giữ mã dự trữ chi phí `1000 + 10 * seq + attempt` trên `spend_reservations` và trần `min(lab.costCapUsd ?? Infinity, labCapUsd)`; `runner.ts` xử lý recheck không gọi `deps.judge()` và gọi `deps.checkSubmission()` chỉ cho đúng một ràng buộc bị sửa; thêm test tích hợp `worker/tests/recheck.integration.spec.ts`.
+- Sau review của N0 (`d8272b4`): bỏ thao tác đóng `spend_reservations` trong `failRecheck()` và `recoverExpiredRechecks()` để giữ nguyên khoản giữ chỗ khi lỗi/hết lease theo `pa5-interfaces.md` mục 6 quy tắc 5 (chỉ `finishRecheck()` đóng); cho `claimRecheck()` tự chuyển thẳng các job `QUEUED` có `revision <> constraints.revision` sang `DONE` thay vì gọi model vô ích; bổ sung 2 test tích hợp xác minh hai hành vi này.
+
+Rejected: khóa `submissions` rồi mới khóa `labs` ở `finish()`, đóng khoản giữ chỗ khi recheck lỗi, và gộp mã nguồn B1/B3 của nhánh khác vào nhánh B4, để tránh deadlock với API sửa/xóa ràng buộc của N0, không để lỗi lặp lại vượt trần chi phí, và giữ PR B4 độc lập hoàn toàn với các PR còn lại.
+
+Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `worker/tests/recheck.integration.spec.ts` (8/8), `worker/tests/queue.integration.spec.ts` (27/27), `worker/tests/parallel-spend.integration.spec.ts` (3/3), `node scripts/check-eval-data.mjs`. Tiếp tục xác nhận trên GitHub Actions CI sau khi push.
