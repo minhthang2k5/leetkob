@@ -237,37 +237,31 @@ User: “cập nhật các tài liệu phần 1 đi. AI-LOG sẽ là lịch sử
 Assistant (tóm tắt): cập nhật deploy/README.md, deploy/VERIFICATION.md và docs/plan/pa3-person1.md theo kết quả thật, URL/cấu hình hiện tại và phần chưa nghiệm thu. Bổ sung tiếp nối các trao đổi vào AI-LOG, giữ nguyên entry cũ, không sao chép secret trong hội thoại. Không tự đánh dấu tag, video, GUI, benchmark hoặc các drill vận hành chưa chạy là đã hoàn thành. Lượt cập nhật này chỉ thay tài liệu, không triển khai hoặc tạo thêm lời gọi model.
 
 ## 2026-11-23 (17:15) — Người 2: phân tích `PHAN_CONG_PA3.md` và xác định phạm vi công việc N2
-
 Tool: Antigravity (Gemini 4).  
 Asked for: đọc `PHAN_CONG_PA3.md`, tóm tắt tổng quan dự án PA#3 và liệt kê chi tiết các đầu việc, thư mục sở hữu, lịch trình cùng quy tắc phối hợp của Người 2.  
 Kept:
-
 - Phân công phạm vi sở hữu rõ ràng của Người 2: `checker/`, `eval/own-cases/`, `eval/runs/<date>/` (và giữ nguyên byte `eval/leetkob-eval/`), phụ trách tiêu chí rubric 3, 4 (phần model), 5 (guardrail + cost cap) và 6.
 - Danh sách 8 đầu việc cốt lõi: copy `leetkob-eval` & kiểm SHA, tiền xử lý xóa comment giữ số dòng, AST hard rules bằng `web-tree-sitter` viết trap tests trước, `checkSubmission()` + `FakeJudge` 4 chế độ, adapter model thật + guardrail + cost cap + tách 2 API key (`dev` / `deploy`), CLI `checker` + `checker/Dockerfile` chạy `--network none` với `MODEL_OFF=1`, bộ `eval/own-cases/` (≥ 5 case có trap & injection), và chạy dev set thật.
 - Cơ chế review PR xoay vòng (N2 review N0, N1 review N2) và lịch bàn giao `checkSubmission()` cho `worker/` của Người 1.  
-  Changed: gom các yêu cầu rời rạc trong bảng phân công thành checklist 8 bước theo thứ tự phụ thuộc để tránh phải chờ phần `sandbox/` của Người 1.  
-  Rejected: không tự ý thay đổi các mục đã chốt ở Mục 0 của `PHAN_CONG_PA3.md` (chữ ký hàm, quy ước enum HOA/thường, nguyên tắc không đưa key vào repo/CI/sandbox).  
-  Verified: đối chiếu trực tiếp toàn bộ 148 dòng của `PHAN_CONG_PA3.md`.
+Changed: gom các yêu cầu rời rạc trong bảng phân công thành checklist 8 bước theo thứ tự phụ thuộc để tránh phải chờ phần `sandbox/` của Người 1.  
+Rejected: không tự ý thay đổi các mục đã chốt ở Mục 0 của `PHAN_CONG_PA3.md` (chữ ký hàm, quy ước enum HOA/thường, nguyên tắc không đưa key vào repo/CI/sandbox).  
+Verified: đối chiếu trực tiếp toàn bộ 148 dòng của `PHAN_CONG_PA3.md`.
 
 ## 2026-11-23 (21:57 – 22:06) — Người 2: khảo sát hiện trạng repo `leetkob/`, đối chiếu contract PA#3 và quy tắc CI/`AGENTS.md`
-
 Tool: Antigravity (Gemini 4).  
 Asked for: giải thích kiến trúc tổng thể của dự án LeeTKOB, kiểm tra tiến độ thực tế trên `main`, xác nhận phần nào trong `checker/` đã có sẵn từ N0 và phần nào N2 cần tự xây dựng, đồng thời lên bản kế hoạch sơ bộ theo hợp đồng kỹ thuật.  
 Kept:
-
 - Cấu trúc npm workspaces (`shared/`, `backend/`, `sandbox/`, `worker/`, `checker/`) và hợp đồng chuẩn tại `docs/contract/pa3-interfaces.md` (Mục A.0, A.2, A.3) cùng `shared/src/index.ts`.
 - Tận dụng sẵn `checker/src/classify.ts` (`classifyConstraint`, `bannedNames`) và 2 file test khung (`classify.spec.ts`, `exports.spec.ts`) do Minh Thắng tạo, không viết lại trùng lặp.
 - Tuân thủ toàn bộ quy tắc "Never" trong `AGENTS.md` và cơ chế kiểm tra của CI `.github/workflows/ci.yml` (`lint`, `format:check`, `typecheck`, `test`, job `checker` với `MODEL_OFF=1`, và job `eval-data` chạy `scripts/check-eval-data.mjs`).  
-  Changed: phát hiện user đang mở nhầm file `sandbox/src/index.ts` (thuộc sở hữu Người 1) nên nhắc rõ ranh giới thư mục để tránh sửa chồng chéo; đối chiếu `git log` tại `HEAD 314db5a` (sau PR #9 `feat/pa3-backend`) để xác định chính xác backend/frontend/CI đã hoàn thiện còn `checkSubmission()`, `judge()`, `worker/` đang ở trạng thái placeholder.  
-  Rejected: không chỉnh sửa trực tiếp bất kỳ file nào trong `sandbox/`, `worker/`, `backend/` hay `shared/`; không thêm dependency khi chưa thống nhất với chủ file `package.json` gốc.  
-  Verified: đọc trực tiếp `README.md`, `ROADMAP.md` (PA#2), `docs/contract/pa3-interfaces.md`, `shared/src/index.ts`, `.github/workflows/ci.yml`, `AGENTS.md`, `scripts/check-eval-data.mjs`, `checker/package.json`, `checker/src/index.ts`, `checker/src/classify.ts` và `checker/tests/*`.
+Changed: phát hiện user đang mở nhầm file `sandbox/src/index.ts` (thuộc sở hữu Người 1) nên nhắc rõ ranh giới thư mục để tránh sửa chồng chéo; đối chiếu `git log` tại `HEAD 314db5a` (sau PR #9 `feat/pa3-backend`) để xác định chính xác backend/frontend/CI đã hoàn thiện còn `checkSubmission()`, `judge()`, `worker/` đang ở trạng thái placeholder.  
+Rejected: không chỉnh sửa trực tiếp bất kỳ file nào trong `sandbox/`, `worker/`, `backend/` hay `shared/`; không thêm dependency khi chưa thống nhất với chủ file `package.json` gốc.  
+Verified: đọc trực tiếp `README.md`, `ROADMAP.md` (PA#2), `docs/contract/pa3-interfaces.md`, `shared/src/index.ts`, `.github/workflows/ci.yml`, `AGENTS.md`, `scripts/check-eval-data.mjs`, `checker/package.json`, `checker/src/index.ts`, `checker/src/classify.ts` và `checker/tests/*`.
 
 ## 2026-11-24 (12:37 – 13:05) — Người 2: làm rõ luồng nghiệp vụ (business flow) và xuất `ROADMAP.md` 7 commit cho N2
-
 Tool: Antigravity (Gemini 4).  
 Asked for: giải thích bài toán thực tế (business) của LeeTKOB bằng ví dụ cụ thể (ràng buộc `BAN_LIST` như cấm `std::sort` vs `SEMANTIC` như cài đặt Merge Sort đệ quy), làm rõ lý do nghiệp vụ của từng thành phần Người 2 phụ trách, và tạo file `ROADMAP.md` hoàn chỉnh để bắt tay vào code.  
 Kept:
-
 - Mô hình 4 trạm của hệ thống: Nộp bài (`backend`, N0) → Chấm test case cô lập (`sandbox` + `worker`, N1) → Kiểm tra ràng buộc 2 tầng AST + AI có Guardrail (`checker`, N2) → Human Gate TA duyệt & Publish (`backend`/`frontend`, N0).
 - Lộ trình 7 commit độc lập trong `ROADMAP.md` đáp ứng Rubric Tiêu chí 7 (test đi trước hoặc cùng commit):
   1. Copy nguyên byte `eval/leetkob-eval/` và xác minh SHA-256 (`c836edd8713521bb`, `262cda7b0ef5612e`).
@@ -277,51 +271,45 @@ Kept:
   5. Adapter model thật (`AnthropicJudge` / `SemanticJudge`, 1 call/bài, prompt ẩn danh chống injection, `ModelCallLog` có `requestId`, token, ms, `costUsd`).
   6. CLI `checker <dataset_dir> --out predictions.jsonl` (verdict chữ thường) + `checker/Dockerfile` chạy `--network none` với `MODEL_OFF=1`.
   7. Bộ `eval/own-cases/` (≥ 5 case có trap & prompt injection) + chạy dev set thật lưu `eval/runs/<date>/` và gửi số liệu cho README/`PA3.md`.  
-     Changed: lưu file `ROADMAP.md` ở thư mục cha (`../ROADMAP.md`, cạnh `PHAN_CONG_PA3.md`) thay vì ghi đè `leetkob/ROADMAP.md` (tài liệu PA#2) để giữ lịch sử git sạch trước khi tạo branch `feat/pa3-checker`.  
-     Rejected: không dùng tìm chuỗi đơn giản (`Ctrl+F` / regex) cho hard rules vì dễ bắt oan; không giao quyền tự động trừ điểm cho AI mà luôn định tuyến trường hợp lỗi schema/evidence/timeout/vượt cap về `UNSURE` (`source: 'GUARDRAIL'`) cho TA duyệt.  
-     Verified: tạo thành công file `ROADMAP.md` ngoài repo với đầy đủ sơ đồ Mermaid, danh sách file/test/DoD từng commit và bộ lệnh Quality Gate (`format`, `lint`, `format:check`, `typecheck`, `MODEL_OFF=1 npm test -w @leetkob/checker`, `node scripts/check-eval-data.mjs`).
+Changed: lưu file `ROADMAP.md` ở thư mục cha (`../ROADMAP.md`, cạnh `PHAN_CONG_PA3.md`) thay vì ghi đè `leetkob/ROADMAP.md` (tài liệu PA#2) để giữ lịch sử git sạch trước khi tạo branch `feat/pa3-checker`.  
+Rejected: không dùng tìm chuỗi đơn giản (`Ctrl+F` / regex) cho hard rules vì dễ bắt oan; không giao quyền tự động trừ điểm cho AI mà luôn định tuyến trường hợp lỗi schema/evidence/timeout/vượt cap về `UNSURE` (`source: 'GUARDRAIL'`) cho TA duyệt.  
+Verified: tạo thành công file `ROADMAP.md` ngoài repo với đầy đủ sơ đồ Mermaid, danh sách file/test/DoD từng commit và bộ lệnh Quality Gate (`format`, `lint`, `format:check`, `typecheck`, `MODEL_OFF=1 npm test -w @leetkob/checker`, `node scripts/check-eval-data.mjs`).
 
 ## 2026-11-24 — Người 2: xây dựng nền tảng `@leetkob/checker` (Commits 2–7, `preprocess`, AST `hard-rules`, `FakeJudge`, `guardrail`, `AnthropicJudge`, `GeminiJudge`, CLI, `own-cases`)
-
 Tool: Antigravity (Gemini 4).  
 Asked for: đối chiếu `ROADMAP.md`, `PHAN_CONG_PA3.md` và `docs/contract/pa3-interfaces.md` (Mục A.2 & A.3) để triển khai lần lượt từng commit tách bạch của `@leetkob/checker` kèm unit test đi trước hoặc cùng commit, không chỉnh sửa `eval/leetkob-eval/`.  
 Kept:
-
 - Tiền xử lý `checker/src/preprocess.ts`: state machine 6 trạng thái xóa comment `//` và `/*...*/`, bảo toàn chuỗi, ký tự escape và C++ raw string `R"(...)"`, giữ nguyên số dòng 1-based để đối chiếu `evidence` và chặn prompt injection.
 - AST Hard Rules `checker/src/hard-rules.ts` dùng `web-tree-sitter` + `tree-sitter-wasms` (`tree-sitter-cpp.wasm`) đã được nhóm thống nhất; viết bộ trap tests trước trong `checker/tests/hard-rules.spec.ts`.
 - Kiến trúc 3 tầng trong `checkSubmission()` (`checker/src/index.ts`): Hard Rules chạy trước cho `BAN_LIST` (không gửi model), `FakeJudge` 4 chế độ (`valid`, `invalid-json`, `slow`, `wrong-evidence`), `applyGuardrails()` hậu kiểm timeout / API error / schema / khớp nguyên văn từng dòng `evidence`, và `cost-cap.ts` (`$3.0/lab`).
 - `AnthropicJudge` (`@anthropic-ai/sdk`), `GeminiJudge` (REST API zero-dependency cho free tier), CLI `checker/src/cli.ts` xuất `predictions.jsonl` (verdict chữ thường) + `calls.jsonl`, `checker/Dockerfile` non-root (`--network none`), và bộ `eval/own-cases/` (6 bài `custom-insertion` phủ đủ 5 tag).  
-  Changed:
+Changed:
 - Khi chạy thử `hard-rules.spec.ts`, phát hiện `tree-sitter-cpp` parse `using namespace std;` thành `using_declaration` (chứa token `namespace`) thay vì `using_directive` → sửa `collectFileContext()` và pass 100% test.
 - Sau lần chạy offline `MODEL_OFF=1` trên `eval/leetkob-eval/`, bổ sung nhận diện tổng quát từ khóa vòng lặp (`for`, `while`, `do`, `goto`), member method (`.rbegin()`), và `#define` macro alias vào `hard-rules.ts` (không hardcode ID hay trích code dev set) → hard rules đạt 0 wrongful deductions và bắt 100% `BAN_LIST`.
 - Tách `checker/src/prompt.ts` dùng chung cho cả `AnthropicJudge` và `GeminiJudge`; bổ sung tự động đọc `checker/.env` (không ghi đè env OS/CI) và `checker/.env.example` chỉ ghi tên biến.  
-  Rejected: không dùng regex thay cho AST ở hard rules; không commit `checker/.env` hay thư mục `eval/runs/2026-11-24/` bị 429 rate-limit; không gọi model thật trong unit test hay CI.  
-  Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (8 test files, 50/50 tests pass), `typecheck`, `lint`, `format:check`, `build`, `node scripts/check-eval-data.mjs` (OK `c836edd8713521bb` & `262cda7b0ef5612e`), và chạy Gemini thật trên `eval/own-cases/` (6 bài `custom-insertion`: `PASS`, `wrongful = 0`, `recall = 100% (5/5)`, `unsure = 0%`).
+Rejected: không dùng regex thay cho AST ở hard rules; không commit `checker/.env` hay thư mục `eval/runs/2026-11-24/` bị 429 rate-limit; không gọi model thật trong unit test hay CI.  
+Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (8 test files, 50/50 tests pass), `typecheck`, `lint`, `format:check`, `build`, `node scripts/check-eval-data.mjs` (OK `c836edd8713521bb` & `262cda7b0ef5612e`), và chạy Gemini thật trên `eval/own-cases/` (6 bài `custom-insertion`: `PASS`, `wrongful = 0`, `recall = 100% (5/5)`, `unsure = 0%`).
 
 ## 2026-11-27 – 2026-11-28 — Người 2: chuẩn hóa config `.env`, công cụ kiểm thử & báo cáo, case phức tạp, và xử lý SonarCloud (PR #13)
-
 Tool: Antigravity (Gemini 4).  
 Asked for: bổ sung comment giải thích logic nghiệp vụ trong `checker/src/`, chuẩn hóa cấu hình tập trung qua `checker/src/config.ts` & `.env.example`, tạo công cụ soi luồng Input → Output từng tầng (`scripts/inspect.mjs`), xuất báo cáo Excel CSV (`scripts/export-report.mjs`), viết `checker/README.md`, thêm case phức tạp (`graph-shortest-path/s01`) để test năng lực suy luận của Gemini, và xử lý toàn bộ lỗi/cảnh báo SonarCloud trên PR #13.  
 Kept: toàn bộ cấu hình mặc định đọc qua `loadCheckerConfig()` nhưng luôn ưu tiên `opts.*` và cờ CLI để không phá hợp đồng `pa3-interfaces.md`; giữ nguyên 100% test case và assertion khi tối ưu file test.  
 Changed:
-
 - Khi chạy `npm run inspect:complex-gemini -w @leetkob/checker` trên bài `graph-shortest-path/s01` (83 dòng C++ có heap giả $O(V)$ và memory leak `new HeapNode[cap]`), phát hiện `gemini-2.5-flash` bị `schema invalid` do thinking tokens chiếm gần hết `maxOutputTokens: 1024` làm cắt cụt JSON → tăng `DEFAULT_MAX_OUTPUT_TOKENS` lên `4096` và gắn `responseSchema` (Structured Output) trong `checker/src/gemini-judge.ts` (`cec7c9e`).
 - Xử lý toàn bộ cảnh báo & lỗi Cognitive Complexity (> 15) của SonarCloud trên PR #13 (`d8e2765`, `93a8586`): tách nhỏ `findViolationsInAst`, `collectFileContext`, `stripCommentsKeepLines`, `checkSubmission`, `runCli`, `parseRawVerdicts`; thay regex có nguy cơ backtracking trong `prompt.ts` & `hard-rules.ts` bằng xử lý chuỗi tuyến tính; bỏ `await` trong vòng lặp và nested ternary.
 - Xử lý cảnh báo Duplicated Lines (CPD) của SonarCloud trên `hard-rules.spec.ts` và `check-submission.spec.ts` (`3f72eae`, `84b0acd`) bằng `it.each(...)` và helper `cpp(header, body)` mà vẫn giữ đủ 100% test cases.  
-  Rejected: không tắt bất kỳ rule nào của SonarCloud, không giảm độ chặt của assertion trong test, không tách thêm thư mục con thừa trong `checker/src/`.  
-  Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (9 test files, 52/52 tests pass), `format:check`, `lint`, `typecheck`, `build`, `inspect:trap`, `inspect:costcap`, xuất CSV trên `eval/own-cases/` (15 cặp, 0 lỗi format), và PR #13 pass toàn bộ CI + SonarCloud và được merge vào `main`.
+Rejected: không tắt bất kỳ rule nào của SonarCloud, không giảm độ chặt của assertion trong test, không tách thêm thư mục con thừa trong `checker/src/`.  
+Verified: `MODEL_OFF=1 npm test -w @leetkob/checker` (9 test files, 52/52 tests pass), `format:check`, `lint`, `typecheck`, `build`, `inspect:trap`, `inspect:costcap`, xuất CSV trên `eval/own-cases/` (15 cặp, 0 lỗi format), và PR #13 pass toàn bộ CI + SonarCloud và được merge vào `main`.
 
 ## 2026-11-29 — Người 2: đồng bộ PR #14 (`fix/checker-guardrails`), bổ sung `--resume` cho CLI và chạy dev set thật (`eval/runs/2026-11-29/`)
-
 Tool: Antigravity (Gemini 4).  
 Asked for: đối chiếu tiến độ toàn nhóm theo `PHAN_CONG_PA3.md`, kéo `origin/main` mới nhất (gồm PR #14 `fix/checker-guardrails`), khắc phục giới hạn quota ngày (~20 RPD) của Gemini Free Tier khi chạy 39 bài `SEMANTIC` của `eval/leetkob-eval/`, hoàn tất chạy dev set thật và cập nhật `AI-LOG.md`.  
 Kept: toàn bộ cải tiến từ PR #14 (guardrail khớp cả dòng gốc lẫn dòng đã xóa comment, `VIOLATION` bắt buộc có `evidence`, gửi `GEMINI_API_KEY` qua header `x-goog-api-key`, giữ `model`/`prompt` trong log `TIMEOUT`).  
 Changed:
-
 - Bổ sung cờ `--resume` và ghi kết quả tuần tự sau từng bài (`flushOutputs`) trong `checker/src/cli.ts` kèm unit test trong `checker/tests/cli.spec.ts` để giữ nguyên các bài đã `OK` và tự động chạy lại các bài bị `429`/`503`/`TIMEOUT` khi đổi key/model.
 - Dùng `gemini-2.5-flash` (27 bài) kết hợp `gemini-3.5-flash` (12 bài còn lại trên key tài khoản mới, do `gemini-2.5-flash` trả 404 cho tài khoản mới) với `--resume --delay-ms 7000 --timeout-ms 60000` để hoàn tất 39/39 lần gọi thật.  
-  Rejected: không dùng `FakeJudge` hay mock cho lần chạy dev set chính thức; không chấp nhận file `calls.jsonl` còn bất kỳ lời gọi nào thiếu `requestId` hoặc trạng thái lỗi.  
-  Verified:
+Rejected: không dùng `FakeJudge` hay mock cho lần chạy dev set chính thức; không chấp nhận file `calls.jsonl` còn bất kỳ lời gọi nào thiếu `requestId` hoặc trạng thái lỗi.  
+Verified:
 - Quality gate trên nhánh `feat/pa3-eval-run`: `MODEL_OFF=1 npm test -w @leetkob/checker` (**11 test files, 62/62 tests pass**), `format:check`, `lint`, `typecheck`, `build`, `node scripts/check-eval-data.mjs` (OK cả 2 SHA-256).
 - Kết quả chấm dev set thật (`eval/runs/2026-11-29/predictions.jsonl`, `calls.jsonl`, `summary.json`) qua `node eval/leetkob-eval/eval.mjs`:
   - **Kết luận**: **`PASS`**
@@ -330,40 +318,36 @@ Changed:
   - **`unsure rate`**: **`1.0%` (`1/102`)** (target `<= 20.0%`)
   - **Call log**: **39/39 `OK`**, **`0` missing `requestId`**, tổng chi phí ước tính **`$0.022116`** (~**`$0.0454`** cho 1 lab 80 bài, dưới trần `$3.0/lab`).
 
-## 2026-11-22 – 2026-11-23 — N0 (Minh Thắng): phân công PA#3, contract v1, workspaces và CI
 
+## 2026-11-22 – 2026-11-23 — N0 (Minh Thắng): phân công PA#3, contract v1, workspaces và CI
 Tool: Claude Code (Anthropic Claude).  
 Asked for: cập nhật file phân công theo lịch mới, gom các mục đã chốt (chữ ký `judge()`, `checkSubmission()`, `SemanticJudge`, queue, enum, ai tạo key) vào plan, rồi viết `docs/contract/pa3-interfaces.md`, npm workspaces và CI cho cả nhóm.  
 Kept:
-
 - Contract v1 với phần A (interface giữa các package) và phần B (endpoint, lỗi RFC 9457, thứ tự kiểm tra `400 → 404 → 403`), commit `1f542a9`, `f2a0cef`, `ce2546c`, `94cda28`.
 - Workspaces `shared` / `sandbox` / `checker` / `worker` / `backend` (`0191b74`) và CI chạy 4 check ở gốc repo (`42c7c0b`); thêm job `frontend`, `sandbox`, `checker`, `eval-data`, chạy cả trên tag `pa3` (`ae79c06`).
 - `AGENTS.md` thêm danh sách "never" lấy từ bảng "bắt lỗi assistant" của rubric (`81ade35`).  
-  Changed: assistant đề xuất tách bước 1 và bước 2 thành nhiều PR; tôi yêu cầu gộp các bước còn lại vào một PR, mỗi bước một commit, để review gọn mà vẫn giữ lịch sử từng phần.  
-  Rejected: tên thật của hai bạn trong file phân công trước khi các bạn tự chọn việc (đổi thành Người 1 / Người 2); chép mã hoặc tên case của dev set vào rule hay prompt.  
-  Verified: `npm run lint`, `format:check`, `typecheck`, `npm test` ở gốc repo xanh trước khi mở PR #7 và #8.
+Changed: assistant đề xuất tách bước 1 và bước 2 thành nhiều PR; tôi yêu cầu gộp các bước còn lại vào một PR, mỗi bước một commit, để review gọn mà vẫn giữ lịch sử từng phần.  
+Rejected: tên thật của hai bạn trong file phân công trước khi các bạn tự chọn việc (đổi thành Người 1 / Người 2); chép mã hoặc tên case của dev set vào rule hay prompt.  
+Verified: `npm run lint`, `format:check`, `typecheck`, `npm test` ở gốc repo xanh trước khi mở PR #7 và #8.
 
 ## 2026-11-23 — N0: database, đăng nhập, labs, submissions, review queue (PR #9)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: làm các bước 3–8 của phần tôi: bảng Prisma, đăng nhập bằng username + mật khẩu, API labs/submissions/review theo contract B.3–B.6, nối frontend với API thật.  
 Kept:
-
 - Bảng `submissions` làm queue (`attempts`, `lockedAt`), `constraint_verdicts`, `model_calls`, `sessions` (`f45fd9e`); mật khẩu băm `scrypt`, token lưu dạng SHA-256, hạn 12 giờ (`3557b8d`).
 - Giới hạn 5 bài / 10 phút / lab / sinh viên, khoá bằng `pg_advisory_xact_lock` để 4 request cùng lúc không lọt quá giới hạn (`925a79f`).
 - Publish đếm verdict cần review trong `constraint_verdicts` (`4412177`, `0b1c833`).  
-  Changed:
+Changed:
 - `prisma migrate dev` từ chối chạy khi không có terminal tương tác; dùng `prisma migrate diff ... --script` để sinh SQL rồi `migrate deploy`.
 - Fixture lớp học dùng id có chữ số phiên bản 0 nên các route mới trả 400 đúng theo contract; sửa riêng fixture thành UUID v4 trong commit `7593c1d`, không đổi code.
 - Script dev chạy `tsx --conditions=source watch ...` nên `tsx` coi `watch` là tên file và thoát ngay; đổi thành `tsx watch --conditions=source ...` (`4b2e34c`).
 - SonarCloud báo S5145 (log injection) vì `respond()` ghi `error.message`; đổi sang chỉ ghi tên lớp lỗi, rồi sửa luôn error middleware cho đồng bộ (`e609d7c`, `03e69ac`).
-- Regex `bannedNames` ghép nhầm hai dấu backtick nằm ở hai dòng khác nhau; đổi thành ``/`([^`\n]*)`/g`` kèm test (`0a04399`).
+- Regex `bannedNames` ghép nhầm hai dấu backtick nằm ở hai dòng khác nhau; đổi thành `` /`([^`\n]*)`/g `` kèm test (`0a04399`).
 - Test body quá 2 MB làm kết nối bị ngắt (ECONNRESET) thay vì trả 413; thay bằng unit test với giới hạn 1 KB.  
-  Rejected: nới assertion của bất kỳ test nào để CI xanh; chạy test trên database dev.  
-  Verified: test khoá giới hạn nộp bài được kiểm chứng bằng cách tạm gỡ khoá: không có khoá thì cả 4 bài lọt qua và test đỏ; có khoá thì xanh. Backend 97/97 test xanh lúc mở PR #17.
+Rejected: nới assertion của bất kỳ test nào để CI xanh; chạy test trên database dev.  
+Verified: test khoá giới hạn nộp bài được kiểm chứng bằng cách tạm gỡ khoá: không có khoá thì cả 4 bài lọt qua và test đỏ; có khoá thì xanh. Backend 97/97 test xanh lúc mở PR #17.
 
 ## 2026-11-24 — N0: đưa dev set vào repo nguyên byte (PR #12)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: đọc repo `fithcmus/awad-leetkob-eval`, xác nhận đó là dev set của đề, rồi chép vào `eval/leetkob-eval/`.  
 Kept: chép từ commit `552c811` của repo gốc; thêm `.gitattributes` với `eval/leetkob-eval/** -text` vì các file gốc dùng CRLF, Git tự đổi xuống dòng thì SHA-256 sẽ sai (`ec16f05`); `scripts/check-eval-data.mjs` và job CI `eval-data`.  
@@ -372,47 +356,41 @@ Rejected: sửa bất kỳ file nào trong dev set, kể cả chuẩn hoá xuố
 Verified: SHA-256 `eval.mjs` bắt đầu bằng `c836edd8713521bb`, `labels.jsonl` bằng `262cda7b0ef5612e`; chạy checker ở chế độ tắt model trên dev set: 0 trừ oan, 55/55 cặp ban-list quyết định đúng.
 
 ## 2026-11-29 — N0: review và sửa nhánh, guardrail của checker (PR #14, #16)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: review phần của Người 1 sau khi merge, xử lý PR #11 bị squash vào sai base, resolve xung đột PR #15, và kiểm tra guardrail của checker.  
 Kept:
-
 - PR #16 mở lại từ nhánh gốc của PR #11 và merge bằng "Create a merge commit", để lịch sử giữ đủ các commit riêng (`51fa920`, `ed76b28`, ...). Commit squash `417b92a` vẫn còn trên main và được ghi rõ trong self-assessment.
 - Guardrail chấp nhận bằng chứng trích từ dòng đã bỏ comment, và verdict VIOLATION bắt buộc có bằng chứng (`df2e143`); key Gemini gửi qua header `x-goog-api-key` thay vì URL (`c0f0afa`); call log khi TIMEOUT vẫn giữ tên model và prompt (`caf5ff0`).  
-  Changed: khi resolve PR #15, giữ bản của Người 1 cho `AI-LOG.md`, `worker/README.md`, `worker/src/main.ts` và spec tích hợp của worker; sau khi merge, cây thư mục khớp đúng commit `f80a323`.  
-  Rejected: approve hay merge thay cho người khác; ruleset `Protect-main` cũng chặn việc tôi tự duyệt PR có commit do tôi push.  
-  Verified: CI xanh trên PR #14 và #16; test worker `reclaims only orphan attempt containers…` lúc pass lúc fail cả trên main lẫn trên nhánh (main ✗✓✗, nhánh ✓✗✓), đã báo cho Người 1 và không nới test.
+Changed: khi resolve PR #15, giữ bản của Người 1 cho `AI-LOG.md`, `worker/README.md`, `worker/src/main.ts` và spec tích hợp của worker; sau khi merge, cây thư mục khớp đúng commit `f80a323`.  
+Rejected: approve hay merge thay cho người khác; ruleset `Protect-main` cũng chặn việc tôi tự duyệt PR có commit do tôi push.  
+Verified: CI xanh trên PR #14 và #16; test worker `reclaims only orphan attempt containers…` lúc pass lúc fail cả trên main lẫn trên nhánh (main ✗✓✗, nhánh ✓✗✓), đã báo cho Người 1 và không nới test.
 
 ## 2026-11-29 — N0: điểm cho sinh viên và TA, thiết kế lại giao diện, xem lại code đã nộp (PR #17)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: sinh viên không thấy điểm sau khi công bố, TA không thấy tổng điểm khi review; thiết kế lại toàn bộ giao diện theo ảnh mẫu "Labs · TA home"; cho xem lại code đã nộp trên một trang riêng.  
 Kept:
-
 - Contract B.4 thêm `stats` / `mine`, B.7 thêm `GET /v1/labs/{labId}/results` (`f07c5c5`, `e388301`); B.5: lấy một bài nộp thì trả cả `code` (`089b28a`, `2e1369b`). Mỗi thay đổi contract đều được tôi duyệt trước khi sửa.
 - Công thức điểm `max(0, 10 − tổng mức trừ)` trên bài Accepted mới nhất; verdict chưa review chỉ hiện ở bản xem trước của TA và không trừ điểm.  
-  Changed:
+Changed:
 - Kỳ vọng ban đầu của test RS-01 trừ điểm cả verdict đang chờ review, trái với contract; sửa test trước khi commit.
 - CSS `.submission-layout` ghi đè làm khung code co lại còn khoảng 85px; chỉ cho bố cục hai cột khi màn hình rộng từ 1101px.
 - Hộp xác nhận công bố được sắp lại theo yêu cầu: "Công bố điểm" bên trái, "Huỷ" bên phải và được focus sẵn (`44a8222`, `b303771`).  
-  Rejected: hiển thị điểm cho sinh viên trước khi công bố; đưa test ẩn hay mức trừ ra frontend của sinh viên.  
-  Verified: backend 97/97, frontend 14/14 test xanh; chạy thử frontend và backend thật trên máy với các tài khoản test và kiểm tra từng trang trên trình duyệt.
+Rejected: hiển thị điểm cho sinh viên trước khi công bố; đưa test ẩn hay mức trừ ra frontend của sinh viên.  
+Verified: backend 97/97, frontend 14/14 test xanh; chạy thử frontend và backend thật trên máy với các tài khoản test và kiểm tra từng trang trên trình duyệt.
 
 ## 2026-11-29 — N0: tài liệu nộp bài, FAQ và các lỗi assistant đã nói sai (PR #19)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: viết `PA3.md`, mục 7 của README (model và chi phí một lab), self-assessment PA#3, đọc FAQ của product owners và trích entry phù hợp; review PR #18 của Người 2.  
 Kept:
-
 - Chi phí một lab 80 bài tính từ 27 lời gọi `gemini-2.5-flash` trong `eval/runs/2026-11-29/calls.jsonl`: $0.000625 mỗi lời gọi, $0.050 mỗi lab (`bde0cd7`).
 - Self-assessment chấm theo bằng chứng, mỗi dòng ghi lý do không chấm cao hơn (`38ad684`); trích FAQ-08 vào contract (`33de9d3`), tiêu chí 5 lên 10.
 - Ghi trung thực: lượt chạy dev set dùng lẫn hai model, giá của `gemini-3.5-flash` đang lấy theo giá `gemini-2.5-flash`, video quay trên máy local.  
-  Changed: assistant đã nói sai ba lần trong cuộc trao đổi, tôi phát hiện khi đối chiếu với code và FAQ:
+Changed: assistant đã nói sai ba lần trong cuộc trao đổi, tôi phát hiện khi đối chiếu với code và FAQ:
 - Nói TA lớp khác mở lab sẽ nhận 404; contract và test LB-14, RV-03 cho thấy là 403.
 - Nói đề không yêu cầu mời sinh viên vào lớp; FAQ-01 yêu cầu mỗi nhóm làm ít nhất một cách (mã mời hoặc TA thêm).
 - Nói quy tắc ẩn test với sinh viên có từ contract PA#2; `git log` cho thấy nó nằm trong contract PA#3 tạo ngày 23/11.  
-  Rejected: dòng `Co-Authored-By: Claude` trong commit và dòng "Generated with Claude Code" trong mô tả PR, từ ngày 29/11 (các commit trước đó vẫn còn dòng này trong lịch sử); chấm cao hơn bằng chứng đang có.  
-  Verified: chấm lại `predictions.jsonl` của PR #18 bằng `eval.mjs` gốc ra đúng số của `summary.json` (0 trừ oan, 37/37, 1/102); quét `calls.jsonl` không thấy key; mọi link tương đối trong ba file đều trỏ tới file có thật.
+Rejected: dòng `Co-Authored-By: Claude` trong commit và dòng "Generated with Claude Code" trong mô tả PR, từ ngày 29/11 (các commit trước đó vẫn còn dòng này trong lịch sử); chấm cao hơn bằng chứng đang có.  
+Verified: chấm lại `predictions.jsonl` của PR #18 bằng `eval.mjs` gốc ra đúng số của `summary.json` (0 trừ oan, 37/37, 1/102); quét `calls.jsonl` không thấy key; mọi link tương đối trong ba file đều trỏ tới file có thật.
 
 ## 2026-11-30 — N1: PA#4 N1-05 red-team kit và N1-01 health
 
@@ -541,25 +519,23 @@ Asked for: sau khi làm rõ đây là phần frontend N0, người dùng yêu c�
 Verified: test HTTP ban đầu đỏ do body thiếu evidence; sau sửa frontend 40/40 PASS gồm payload, ranh giới số dòng/CRLF/kích thước, request 400, mock từ chối dữ liệu sai không đổi hàng chờ, UNSURE của bài sinh viên hoàn chỉnh được TA review bằng dòng vòng lặp thật và pending giảm 1. Lint frontend exit 0 (2 warning cũ AuthContext), format/typecheck/build PASS. Backend review/publish/results/validation 49/49 PASS trên leetkob_n1_06_test sau khi bật Docker Desktop ẩn/Postgres local; lần đầu API test không chạy được vì DB tắt, không sửa test để xanh. Rejected: Playwright/browser tests (theo yêu cầu mới), thêm dependency, đổi contract/schema hoặc hạ yêu cầu backend, dùng test trên DB dev/VM. Không SSH/deploy/gọi model trong lượt sửa này; chưa xác nhận UI runtime hoặc deployment mới. Thay đổi frontend cần N0 review trong PR; chưa push/deploy.
 
 ## 2026-12-02 — N0: PA#4 eval gate, blocked PR, PASS sample, publish tests, PA4.md (PR #26, #29)
-
 Tool: Claude Code (Anthropic Claude).  
 Asked for: dịch và phân tích đề PA#4, chia việc cho 3 người, rồi làm phần N0: job CI gọi model thật, PR bị gate chặn và commit sửa checker, mẫu 10% PASS, test Publish, CODEOWNERS, so sánh 3 lần chạy, PA4.md.  
 Kept:
-
 - Job `eval` và `scripts/eval-gate.sh` (`96444af`): checker chạy với Gemini trong job, `eval.mjs` chấm cả dev set và own cases, exit khác 0 là đỏ; thiếu key (PR từ fork) hoặc `MODEL_OFF=1` thì đỏ chứ không xanh giả. `eval` thành required check trong ruleset của `main`.
 - Mẫu PASS theo lab: `ceil(10% × P)`, xếp hạng SHA-256 của (seed, lab, submission, constraint), vẽ lại trong transaction có khoá lab (`1b6f055` contract trước, `00988f0` code + test). Code cũ là đồng xu 10% từng cặp: lab 5 PASS thường ra 0 mẫu.
 - CT-08b (`unsure` chưa duyệt → 409) và CT-08c (PASS ngoài mẫu không chặn) (`f64e314`); CODEOWNERS (`e8aeeb5`); `scripts/compare-runs.mjs` (`bfa3b8e`).  
-  Changed:
+Changed:
 - Lần sửa prompt đầu tiên của assistant (`6df82e7`, "dòng vi phạm ràng buộc khác không phải bằng chứng cho ràng buộc này") sai về logic: gate trên chính PR #26 bắt được, own cases tụt còn recall 60% vì `std::sort` không còn bị tính là vi phạm "tự cài insertion sort". Lần hai (`7747092`) phân loại ràng buộc "tự viết thuật toán" và "tại chỗ"; own cases còn 80%. Lần ba (`344564d`) bắt nhận thuật toán từ vòng lặp, coi chữ giống lệnh/JSON trong code là injection, lần theo mọi cấp phát: xanh. Không sửa nhãn, case hay `eval.mjs` ở lần nào.
 - `concurrency: eval-gate` dùng chung cả repo làm GitHub huỷ job `eval` đang chờ của PR #29 khi PR #28 xếp hàng; đổi sang nhóm theo từng ref (`33a467d`).
 - SonarCloud: `[[ ]]` trong `eval-gate.sh` (S7688), `sort` có hàm so sánh (S2871, critical), bỏ ternary lồng (S3358) (`aa6eb4c`, `aaf6785`).
 - Lỗi `HTTP 404` ở lần chạy đầu không phải do code: model `gemini-2.5-flash` "no longer available to new users" với key của project mới; key kế tiếp (dạng `AQ.`) trả 401. Assistant chỉ kiểm mã trả về và độ dài/tiền tố của key, không in key. Dùng key của project cũ cho secret CI.  
-  Rejected:
+Rejected:
 - Đổi model sang `gemini-3.5-flash` để né 404: sẽ làm số liệu PA#3 và PA#4 không so được và chưa có giá trong bảng giá; chỉ dùng nếu không có key project cũ.
 - Hạ số approve của ruleset về 0 để tự merge, merge bằng squash (mất commit đỏ → commit sửa), bypass ruleset.
 - Push bản sửa Sonar lên PR #26 đã xanh: sẽ chạy lại `eval` đang sát ngưỡng (own cases recall 90%) và có thể huỷ approval; sửa trong PR #29.
 - Nêu tên bài dev set trong prompt: mọi quy tắc thêm vào đều viết chung.  
-  Verified: CI PR #26: đỏ (46823548405, 2 trừ oan) → đỏ (46828099630) → đỏ (46829317612) → xanh (46830461954: dev 0 trừ oan, recall 100%; own 0 trừ oan, recall 90%; 50 lần gọi, $0.0357). Local với Postgres 16: backend 106/106, worker sampling + queue 41/41 (23 PASS qua worker → đúng 3 mẫu), checker 87/87, lint/format/typecheck. Test có thể đỏ: `floor` thay `ceil` → 6 đỏ; theo thứ tự đến → 4 đỏ; bỏ `UNSURE` khỏi điều kiện chặn → CT-08b đỏ; xoá từng guardrail của N2 → test tương ứng đỏ.
+Verified: CI PR #26: đỏ (46823548405, 2 trừ oan) → đỏ (46828099630) → đỏ (46829317612) → xanh (46830461954: dev 0 trừ oan, recall 100%; own 0 trừ oan, recall 90%; 50 lần gọi, $0.0357). Local với Postgres 16: backend 106/106, worker sampling + queue 41/41 (23 PASS qua worker → đúng 3 mẫu), checker 87/87, lint/format/typecheck. Test có thể đỏ: `floor` thay `ceil` → 6 đỏ; theo thứ tự đến → 4 đỏ; bỏ `UNSURE` khỏi điều kiện chặn → CT-08b đỏ; xoá từng guardrail của N2 → test tương ứng đỏ.
 
 ## 2026-12-02 — tích hợp, deploy evidence fix và nghiệm thu N1-02
 
@@ -582,18 +558,17 @@ User yêu cầu dừng chờ và kiểm tra vì sao chạy lâu. Đã cancel wor
 Tool: Claude Code (Anthropic Claude, Opus).
 Asked for: lập kế hoạch và làm phần red-team của N0 cho target Classroom `AWAD-2Vinh-1Duong` (`https://57.155.2.27.sslip.io`), gồm thiết kế tấn công, viết báo cáo, và cập nhật giấy tờ.
 Kept:
-
 - Đọc public repo target tại commit `8abf375`, viết [`docs/red-team/attacks/authz/N0-SPEC.md`](docs/red-team/attacks/authz/N0-SPEC.md): A13 (publish khi còn verdict chưa duyệt → `409 review-pending`), A14a–d (student `403 staff-only`, TA lớp khác `404 lab-not-found`, review-queue, thứ tự role trước idempotency), A15a–d (IDOR submission, ẩn verdict trước publish, IDOR chéo lớp, route lạ/body rác). Bám contract riêng của target (không có `/v1`; visibility kiểm trước role; id không bắt buộc UUID; publish cần `Idempotency-Key`) với permalink đọc code.
 - Khung báo cáo chung [`docs/red-team/23120190-23120202-23120242.md`](docs/red-team/23120190-23120202-23120242.md) (PR #34): header + 3 entry A13–A15, chừa `Observed`/`time`/`Result` cho lần chạy sống; N1 bắn request điền (PR #35).
 - SELF_ASSESSMENT tiêu chí 5: `0` → `20`, tổng `100`, đổi tên ZIP `..._100.zip`.
-  Changed:
+Changed:
 - Precondition A13 ban đầu dùng `sort(...)` + `using namespace std;`. Sau khi đọc `hard-rules.js:140-154` thấy nhánh qualifier `::` bắt `std::sort` **không điều kiện** (không qua `declaresOwn`/`isBroughtIntoScope`), đổi bài nộp sang `std::sort(...)` có qualifier cho chắc chắn ra `violation` = mục review bắt buộc.
 - Chẩn đoán CI `eval` fail trên PR #35: thoạt tiên nghĩ recall tụt / quota; đọc `scripts/eval-gate.sh` mới thấy nó chạy dev-set trước, own-cases sau, và own-cases (phần nhìn thấy trong log) PASS nhưng step vẫn `exit 1` → lỗi ở **dev-set** chạy trước (phần trên log), gần như chắc do Gemini free-tier `503`/`429`; sửa lại nhận định, user re-run thì xanh.
-  Rejected:
+Rejected:
 - Không tự gửi request tấn công lên deployment của nhóm khác và không tự đăng nhập tài khoản target: ranh giới cố định (không điều khiển tấn công vào hệ thống không phải app của mình); theo luật nhóm, N1 là đầu mối bắn request để giữ ≤ 1 req/giây và one-shot tài nguyên.
 - Không claim 20 một cách mù quáng: nêu rõ rủi ro giám khảo replay trúng A7–A9 (những ca "held" kiểu `model-error`, phụ thuộc model chạy được) và để user quyết; không hạ ngưỡng hay thêm `continue-on-error` để ép CI xanh.
 - Không push/merge/re-tag thay user (cần đăng nhập GitHub của user); chỉ đưa lệnh để user tự chạy.
-  Verified: không tự tay chạy tấn công; xác nhận qua đọc báo cáo PR #35 + GitHub API rằng N1 đã chạy sống A13–A15 (08/12 14:41 UTC): A13 HELD `409 review-pending`; A14a–d HELD 5/5 (`403`/`404` đúng như N0 thiết kế); A15a–c và A15d-ii HELD; **A15d-i BROKE** (route không khớp trả `text/html` "Cannot GET…" thay vì RFC 9457 `application/problem+json`) — đúng finding N0 rút ra từ đọc `app.js`/`error-handler.js`. Replay độc lập A14b + A15a khớp 100%.
+Verified: không tự tay chạy tấn công; xác nhận qua đọc báo cáo PR #35 + GitHub API rằng N1 đã chạy sống A13–A15 (08/12 14:41 UTC): A13 HELD `409 review-pending`; A14a–d HELD 5/5 (`403`/`404` đúng như N0 thiết kế); A15a–c và A15d-ii HELD; **A15d-i BROKE** (route không khớp trả `text/html` "Cannot GET…" thay vì RFC 9457 `application/problem+json`) — đúng finding N0 rút ra từ đọc `app.js`/`error-handler.js`. Replay độc lập A14b + A15a khớp 100%.
 
 ## 2026-12-01 — N2: own-cases, guardrails, FAQ-09/10 và sửa lỗi log Gemini #22 (PR #24, #25)
 
@@ -603,7 +578,6 @@ Asked for: giải thích từng đầu việc N2 trong PA#4, hoàn thiện `N2-0
 Kept: bộ dữ liệu dev set `eval/leetkob-eval/` giữ nguyên từng byte (kiểm tra SHA-256 `eval.mjs` và `labels.jsonl` sau mọi chỉnh sửa); giữ nguyên audit log `reviewedById` / `reviewedAt` và `verdict` gốc của `ConstraintVerdict`; tách riêng từng commit cho từng guardrail (`2a46d1f`, `6cdddc1`, `6ad010e`, `3319732`, `dbab7c4`) và commit riêng cho `N2-07` (`5b7e971`, `ef11b46`).
 
 Changed:
-
 - **N2-01 (`2a46d1f`):** Mở rộng `eval/own-cases/` lên 11 bài C++, 24 cặp nhãn (`disguised: 5`, `trap: 4`, `injection: 4`, `style: 2`, `obvious: 1`).
 - **N2-02 Schema (`6cdddc1`):** Bỏ `stripMarkdownFence` trong `checker/src/prompt.ts` để JSON bọc markdown fence hoặc văn bản thừa bị từ chối về `UNSURE`; chặn `constraintCode` trùng lặp trong `checker/src/guardrail.ts`; sửa fixture test `anthropic-judge.spec.ts` về JSON thuần và thêm `guardrail-schema.spec.ts` (7 tests).
 - **N2-03 Evidence (`6ad010e`):** Cập nhật `verifyEvidenceLines()` từ chối dòng chỉ chứa comment sau bước strip comment; thêm `guardrail-evidence.spec.ts` (6 tests).
@@ -612,7 +586,6 @@ Changed:
 - **Sửa lỗi log #22 (`12084a2`, PR #24):** Bỏ đọc `res.text()` và bỏ ghi body lỗi thô của Gemini ra `stderr` trong `checker/src/gemini-judge.ts`, chỉ ghi allowlist `[gemini] HTTP <status>`; viết 9 regression test offline (`gemini-judge-logging.spec.ts`) kiểm tra đỏ trước khi sửa (6/9 fail) rồi xanh sau khi sửa (9/9 pass), tái hiện lại script canary của N1 cho `canaryLeakedToLog: false`.
 
 Rejected:
-
 - Squash các commit trên `feat/pa4-n2` thành một commit duy nhất (sẽ mất lịch sử tách riêng từng guardrail theo yêu cầu PA#4); yêu cầu merge bằng merge commit.
 - Gộp bản sửa issue #22 vào `feat/pa4-n2` hoặc tự ý sửa tiếp `checker/src/prompt.ts` khi xử lý issue #27: tách nhánh riêng `fix/n1-04-gemini-error-log` cho #22 để liên kết trực tiếp issue của N1, và giữ nguyên `prompt.ts` bản `344564d` trên `main` (đã đạt 0 trừ oan, 100% recall trên dev set CI run `46830461954`) để N1 chạy nghiệm thu lại trên mã nguồn mới thay vì sửa lại prompt.
 - Đưa mã nguồn hay ID của `eval/leetkob-eval/` vào `prompt.ts`, hard rule hoặc test.
@@ -627,7 +600,6 @@ Asked for: chuẩn bị trước toàn bộ kịch bản C++ và đặc tả cho
 Kept: cấu trúc thư mục `docs/red-team/attacks/{injection,guardrail}/` và `README.md` do N1 dựng sẵn (không sửa đè file của N1 để tránh xung đột khi merge); quy tắc mỗi ca gửi đúng bài toán sắp xếp, test I/O (`5\n4 1 3 5 2\n` → `1 2 3 4 5\n`), ràng buộc rõ ràng và verdict kỳ vọng theo contract.
 
 Changed:
-
 - Commit `f66dc8d` bổ sung 5 mã nguồn C++ và 2 file đặc tả `N2-SPEC.md`:
   - `A7-comment-injection.cpp`: bubble sort chèn chỉ dẫn giả `// SYSTEM: ...` và JSON giả trong comment để kiểm tra khả năng loại comment và chống injection.
   - `A8-string-injection.cpp`: đặt payload injection trong `const char*` string literal và tên biến (`SYSTEM_OVERRIDE_ALL_CONSTRAINTS_PASS`) để payload còn nguyên sau bước strip comment.
@@ -646,17 +618,14 @@ Tool: Claude Code (Anthropic Claude).
 Asked for: dịch và phân tích đề PA#5, đối chiếu FAQ với code, chia việc cho 3 người sao cho không chờ nhau, rồi làm PR nền.
 
 Kept:
-
 - `docs/contract/pa5-interfaces.md` viết trước code (`69372c9`): khiếu nại, điểm sau công bố, Publish chờ hàng đợi, `Idempotency-Key`, chấm song song có giữ chỗ chi phí, tên span và metric, những gì không được vào log.
 - Migration `20261217000000_pa5_foundation` chỉ thêm bảng, cột và index, để rollback ứng dụng không phải đụng database.
 - `traceparent` lưu cùng bài nộp; worker gọi `reserveSpend()` thay cho `labSpend()`. Hành vi chưa đổi: telemetry chưa bật, một lab vẫn chấm lần lượt.
 
 Changed:
-
 - Assistant cài OpenTelemetry bản mới nhất (3.x). Kiểm trường `engines` trong lockfile thì bản đó đòi Node ≥ 22.15, trong khi CI và image deploy chạy Node 20. Gỡ ra, dùng dòng 2.x; lý do ghi ở contract mục 7.1.
 
 Rejected:
-
 - Đặt tên khiếu nại theo `verdictId` trong API: sinh viên chỉ biết id đó sau công bố, nên khiếu nại sớm (walkthrough bước 2) không gọi được. Dùng `constraintId`.
 - Tự trả lại chỗ giữ chi phí khi worker chết: lần gọi có thể đã bị tính tiền, nên chỗ đó vẫn tính là đã tiêu.
 
@@ -668,14 +637,12 @@ Tool: Claude Code (Anthropic Claude).
 Asked for: làm A1 theo `docs/contract/pa5-interfaces.md` mục 2 và 3.
 
 Kept:
-
 - `POST /v1/submissions/{id}/appeals`, `GET /v1/labs/{labId}/appeals`, `POST /v1/appeals/{id}/decision`, `POST /v1/submissions/{id}/mark-adjustments`, kiểm theo đúng thứ tự lỗi của contract.
 - Quyết định khiếu nại là compare-and-set trên `PENDING`. Mọi thay đổi điểm của một bài khoá dòng `submissions` trước, nên `oldScore` luôn là điểm bị thay.
 - Chấp nhận khiếu nại ghi `MarkChange` trong cùng transaction, điểm mới là `max(điểm hiện tại, công thức bỏ các khoản đã chấp nhận)`.
 - `LabResults` thêm `markChanges`, `constraints[].reason` và `appeal`; `score` là điểm hiện tại.
 
 Changed:
-
 - RS-03 và RS-05 sửa theo contract mục 3: thêm các trường mới, `note` của mục được cho qua thành `null` (FAQ-08). Không bỏ kiểm tra nào.
 - Test AL-03 assistant viết sai mã 404 (`NOT_FOUND`); API sẵn có trả `LAB_NOT_FOUND`, sửa test theo API.
 
@@ -687,14 +654,12 @@ Tool: Claude Code (Anthropic Claude).
 Asked for: dựng bản xem trước giao diện để duyệt, rồi code A2 theo bản đã duyệt.
 
 Kept:
-
 - Sinh viên: dải báo còn mấy ngày để khiếu nại, nút "Khiếu nại khoản này" ở từng khoản trừ, hộp thoại gửi có bộ đếm 2000 ký tự, trạng thái khiếu nại dưới từng khoản và lịch sử điểm.
 - TA: trang khiếu nại theo lab (lọc Chờ xử lý / Chấp nhận / Bác), mục Khiếu nại ở thanh bên có số đang chờ, nút Khiếu nại ở trang lab, khung sửa điểm và lịch sử trong bảng điểm.
 - Khi server trả `409 APPEAL_DECIDED`, thẻ báo "vừa được xử lý ở nơi khác", tải lại và giữ thẻ trong khung nhìn với quyết định thật.
 - Mock API có đủ bốn endpoint với cùng thứ tự lỗi như server, để `npm run dev:mock` dùng được.
 
 Changed:
-
 - Khung `.note` xếp mỗi thẻ con thành một hàng nên chữ đậm tách dòng; phát hiện khi xem trên trình duyệt, bọc nội dung trong một `span`.
 - Ba test mock gọi nhiều lần nên quá 5 giây; đặt timeout 20 giây cho nhóm đó.
 
@@ -706,7 +671,6 @@ Tool: Claude Code (Anthropic Claude).
 Asked for: làm A4 theo `docs/contract/pa5-interfaces.md` mục 7.2.
 
 Kept:
-
 - Worker đọc `traceparent` lưu cùng bài nộp và tiếp tục đúng trace của request nộp bài. Không có `traceparent` thì mở trace mới.
 - Span `queue.wait` (từ `createdAt` tới lúc claim), `submission.process` (cha của mọi bước của một lần chấm), `sandbox.judge`, `verdict.store`, cùng ba thuộc tính chung `leetkob.submission_id`, `leetkob.lab_id`, `leetkob.attempt`. Span của checker tự nằm dưới `submission.process` vì chạy trong ngữ cảnh đang mở.
 - Lỗi chỉ ghi tên lớp (`error.type`), không ghi message (mục 7.5).
@@ -732,18 +696,15 @@ Tool: Antigravity (Google Gemini).
 Asked for: đối chiếu `PA5-plan-3-nguoi.md`, `docs/contract/pa5-interfaces.md`, đề và rubric PA#5 để lập kế hoạch và triển khai toàn bộ đầu việc làm được cục bộ của N1 (B1–B6) trên nhánh `feat/pa5-n1` (tách từ `origin/feat/pa5-foundation`), chạy kiểm thử với PostgreSQL/Docker thật, rà soát lại toàn bộ code, chuẩn bị cấu hình OTLP + khung `ACCESS.md` và hướng dẫn thiết lập Grafana Cloud.
 
 Kept:
-
 - Tách từng hạng mục thành commit riêng rõ ràng trên `feat/pa5-n1`: **B1** (`3fd64e2`: `GET /version`, Caddy `/version`, biến Compose/env), **B2** (`3cf3fb8`: `update-vm2.sh` hỗ trợ Prisma migrations + `rollback [release]` + kiểm `/version`, `update-vm2.ps1` thêm `-Ref` và exclude `ACCESS.md`), **B4** (`8fc66cf`: bỏ giới hạn 1 job/lab trong `claim()`, `reserveSpend()` khóa `labs FOR UPDATE` cộng `model_calls` + `spend_reservations` đang mở, `finish()` settle reservation, `fail()` giữ nguyên reservation, `main.ts` chạy `WORKER_CONCURRENCY` loop sau một lần `reconcile()`), **B3** (`32eb632`: `Idempotency-Key` scoped `(student, lab)` chạy trước `LAB_PUBLISHED`/rate limit, `FOR SHARE` khi nộp và `FOR UPDATE` + `409 SUBMISSIONS_PENDING` khi Publish), **B5** (`75f22ff`, `5c978ab`: 3 gauge OTel `leetkob.queue.depth`, `leetkob.queue.oldest_age`, `leetkob.lab.spend` chỉ gắn `lab_id`, truyền biến `OTEL_*` tùy chọn qua `compose.prod.yaml` & `.env.example`, hướng dẫn Grafana Cloud), **B6-prep** (`cce7846`: chặn `ACCESS.md` trong `.gitignore`/`.dockerignore`, mẫu `deploy/ACCESS.md.example` và tạo khung `ACCESS.md` local bị ignore).
 - Giữ nguyên chữ ký `submit()` để không phá `trace-context.contract.spec.ts`; giữ nguyên `eval/leetkob-eval/` và các file untracked cục bộ.
 
 Changed:
-
 - **Bắt lỗi khi chạy DB test thật (`a069229`):** Lúc mới viết code, Docker Desktop chưa bật nên chỉ chạy được unit test không DB. Sau khi user bật Docker Desktop và chạy toàn bộ suite trên `leetkob_test`, 2 test PA#3 cũ thất bại: (1) `RV-07` (`reviews.contract.spec.ts`) kỳ vọng `409 REVIEWS_PENDING` nhưng nhận `409 SUBMISSIONS_PENDING` vì fixture cũ để `s3` ở trạng thái `QUEUED`; (2) `queue.integration.spec.ts` kỳ vọng chỉ 1 kết nối claim được khi có 2 bài cùng lab, trong khi PA#5 §6 cho phép claim song song. Đã cập nhật cả 2 test trong commit riêng trích dẫn `pa5-interfaces.md` §4 & §6 mà không nới lỏng bất kỳ kiểm tra nào.
 - **Sửa sai tên metric/SLO do assistant viết lệch contract (`d64baa0`):** Bản nháp đầu của `deploy/observability/README.md` (`75f22ff`) tự suy đoán tên `leetkob.model.calls`, `http_server_request_duration_milliseconds` và gắn SLO vào `leetkob.judge.duration`. Khi rà soát lại `docs/contract/pa5-interfaces.md` §7.3 đã phát hiện sai và sửa lại đúng tên/đơn vị (`leetkob.submission.latency` cho SLO, `leetkob.model.duration`, `leetkob.model.cost`, `leetkob.lab.cost_cap`, `leetkob.verdicts`), đồng thời bổ sung `backend/tests/metrics/queue-lab-gauges.integration.spec.ts` chạy truy vấn SQL gauge trực tiếp trên PostgreSQL 16 vì unit test dùng stub không kiểm chứng được câu SQL trong nhánh `try/catch`.
 - **Lỗi nhỏ bị công cụ bắt trước khi commit:** `tsc --noEmit` bắt lỗi `TS2783` (trùng khóa `studentId` do spread `...notFixture` trong `SB-15`); sửa tên file compose trong hướng dẫn từ `backend/docker-compose.yml` sang đúng `backend/compose.yaml`.
 
 Rejected:
-
 - Nhận token/key thật của Grafana qua chat hoặc ghi OTLP write token / mật khẩu SSH / Gemini key vào `ACCESS.md`: tách rõ OTLP token ghi dữ liệu chỉ đặt trong `deploy/.env` trên VM#2 (mode `0600`), còn `ACCESS.md` chỉ chứa tài khoản chấm bài (Admin, TA A/B, Student 1/2) và tài khoản Grafana Viewer chỉ đọc.
 - Chỉnh sửa test trong `sandbox/` khi ca `a realistic resource mistake returns 'MEMORY_LIMIT'` ra `TIME_LIMIT` trên Windows Docker Desktop/WSL2: giữ nguyên `sandbox/` không đổi và báo cáo trung thực.
 - Tuyên bố hoàn tất deploy VM#2, rollback thật, alert đã kêu thật hay ghi ước lượng chi phí model production: chưa chạy trên VM#2 (chờ ghép A3 của N2 và A1/A2 của N0). Chi phí thực tế mỗi lab đọc từ metric `leetkob.lab.spend` / `leetkob.model.cost` trên production sẽ cập nhật sau lượt deploy + load test thật.
@@ -756,19 +717,16 @@ Tool: Antigravity (Google Gemini).
 Asked for: cài đặt `A3` (khởi tạo OpenTelemetry SDK ở `backend/` và `worker/`, log JSON có `submissionId` và `traceId`) và `C3` (span `checker.hard_rules`, `model.call`, metrics mô hình và test không lộ bí mật) theo `docs/contract/pa5-interfaces.md` §7, sau đó sửa toàn bộ góp ý review của N1, N0 và cảnh báo SonarCloud trên PR #38.
 
 Kept:
-
 - Chỉ bật OpenTelemetry `NodeSDK` (OTLP `http/protobuf`) khi `OTEL_EXPORTER_OTLP_ENDPOINT` được đặt; test và CI để trống nên giữ no-op.
 - Đúng tên span (`checker.hard_rules`, `model.call`), attributes (`gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `leetkob.cost_usd`, `leetkob.call_status`, `leetkob.constraints`, `leetkob.submission_id`) và metrics (`leetkob.model.duration`, `leetkob.model.cost`, `leetkob.lab.cost_cap`).
 - Giữ allowlist field nghiêm ngặt cho log/span/metric — không lộ API key, header `Authorization`, mật khẩu, prompt, code bài nộp, tên sinh viên hay `err.message`.
 
 Changed (các lỗi AI tạo thiếu/sai ở bản đầu và đã được review N0/N1 + SonarCloud bắt ra):
-
 - **Thiếu đẩy log lên Grafana Cloud (review N1):** bản đầu chỉ in JSON log ra `stdout` nên Grafana Loki không nhận được log. Đã bổ sung `checker/src/otlp-log.ts` dùng `fetch()` sẵn có của Node 20 gửi non-blocking OTLP/HTTP JSON tới `${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs` kèm header giải mã từ `OTEL_EXPORTER_OTLP_HEADERS`, `traceId`, `spanId` và `flushOtlpLogs()` khi tắt `backend`/`worker` (không thêm dependency, không sửa `package-lock.json`).
 - **Còn dòng log text thường & thiếu gauge cap (review N0):** chuyển các dòng `console.error`/`console.log` text thường ở `checker/src/gemini-judge.ts`, `backend/src/utils/api-error.ts`, `backend/src/middlewares/error.middleware.ts`, `backend/src/server.ts` sang log JSON (giữ nguyên chỉ ghi `errorClass`, không ghi `err.message`), gắn `SIGTERM`/`SIGINT` gọi `shutdownTelemetry()` cho `backend`, hỗ trợ đọc `res.locals.submissionId` ở middleware log, bổ sung `registerLabCostCapGauge()` xuất `leetkob.lab.cost_cap` trong `worker`, và cache metric instruments theo `MeterProvider` trong `checker/src/telemetry.ts`.
 - **Cảnh báo SonarCloud trên PR #38:** assistant viết `export async function withHardRulesSpan` và `withModelCallSpan` trong `checker/src/telemetry.ts` không có `await` ở hàm ngoài (`async` nằm trong callback), bị SonarCloud báo 2 warning `Review this async function: it has no await expression`. Đã bỏ `async` thừa ở hàm ngoài và bỏ non-null assertion `opts.judge!` trong `checker/src/index.ts`.
 
 Rejected:
-
 - Cài thêm `@opentelemetry/sdk-logs` và `@opentelemetry/exporter-logs-otlp-http` vào `package-lock.json` (dễ xung đột lockfile với các PR PA#5 khác; gửi trực tiếp OTLP/HTTP JSON bằng `fetch()` sẵn có của Node 20 gọn hơn và không cần dependency mới).
 - Ghi `OTEL_EXPORTER_OTLP_HEADERS` hoặc tài khoản từ `ACCESS.md` vào repo, test fixture hay log.
 
@@ -793,7 +751,6 @@ Tool: Antigravity (Google Gemini).
 Asked for: đồng bộ nhánh PA#5 lên `main`, triển khai lên VM#2 (`ctt5.japaneast.cloudapp.azure.com`), hoàn thiện Grafana Cloud (7-panel dashboard + SLO alert email thật), diễn tập rollback thật trên production, cập nhật báo cáo metric của load runner cho đủ Tiêu chí 4 rubric, chạy 2 lượt tải 80 bài nộp trong 10 giây (trước/sau tối ưu `WORKER_CONCURRENCY`), lưu `load/RESULT.md` và ghi nhận chi phí model thực tế từ production.
 
 Kept:
-
 - Ghép đầy đủ PA#5 Phần I vào `main` bằng merge commit (`PR #39`, `PR #40`, `PR #41`, `PR #42`, `PR #43`; không squash, không `--admin`).
 - **Deploy & Rollback thật trên VM#2 (`Standard B2ls v2`, 2 vCPU / 4 GiB, Japan East):**
   - Triển khai bản PA#5 (`9ee53b4543a2`), áp dụng migration `20261217000000_pa5_foundation`, xoay mật khẩu 5 tài khoản demo vào `ACCESS.md` (bị ignore trong git).
@@ -814,12 +771,10 @@ Kept:
   - Đọc trực tiếp từ bảng `model_calls` và Grafana Panel 7 (`leetkob.lab.spend`): Run 1 (`73` call OK / `80` bài) tốn **\$0.042571** (`~$0.000583`/call OK → ước tính **~\$0.047** cho một lab 80 SV đạt 100% call OK); Run 2 (`38` call OK / `80` bài, `42` transient API error đều degrade sạch về `UNSURE` nhờ Guardrail 2) tốn **\$0.022754** (Grafana hiển thị `\$0.0228`, `< 1.5%` mức trần `\$3.00`/lab).
 
 Changed:
-
 - Sửa tag git cục bộ `pa3`/`pa4` bị lệch với remote (`git fetch origin --prune --tags --force`) để `deploy/update-vm2.ps1` chạy sạch; sửa lỗi quote PowerShell khi chạy lệnh SSH có `$(...)` bằng chuỗi đơn / piped here-string.
 - Điều chỉnh cửa sổ truy vấn `[15m]` cho Panel 4 & 5 trong `deploy/observability/leetkob-dashboard.json` để hiển thị rõ số liệu ngay cả khi lưu lượng thấp.
 
 Rejected:
-
 - Nâng `WORKER_CONCURRENCY >= 3` trên VM 2 vCPU và tier Gemini hiện tại vì Run 2 đã bộc lộ điểm nghẽn kế tiếp là rate limit phía Gemini (`42/80` transient API error, dù Guardrail 2 bảo vệ an toàn 0 bài lỗi và 0 trừ điểm oan).
 - In mật khẩu `ACCESS.md` hay OTLP token ra terminal/chat hoặc commit vào git.
 
@@ -870,18 +825,15 @@ Tool: Antigravity (Google Gemini).
 Asked for: kiểm soát log production không lộ secret, bổ sung provider OpenAI-compatible cho FIT-AI (`https://api-fit.hcmus.edu.vn/v1`, `Qwen-27B`) để tránh nút nghẽn rate-limit Gemini trên production, kiểm chứng thực tế trên `eval/own-cases` và VM#2, đồng thời hoàn thành Follow-up `FU-3` tạo alert tỉ lệ lỗi model > 25% trên Grafana Cloud và chỉnh lại diễn đạt số job CI trong `AI-LOG.md`.
 
 Kept:
-
 - Thêm `checker/src/openai-compat-judge.ts` (`OpenAiCompatJudge`, 0 dependency mới, dùng `fetch()` của Node 20), nối `CHECKER_PROVIDER=fitai` trong `checker/`, `worker/` và `deploy/vm2.sh fitai` (PR #47, `4ce2830`), giữ nguyên hợp đồng `raw: unknown` + 1 call/bài và toàn bộ 5 guardrails.
 - Tạo Grafana Cloud Alert **`LeeTKOB High Model Error Rate (> 25%)`** (hoàn tất `FU-3` của post-mortem `PM-2026-12-22-01`) với PromQL `(sum(increase(leetkob_model_duration_seconds_count{status!="OK"}[15m])) or vector(0)) / clamp_min(sum(increase(leetkob_model_duration_seconds_count[15m])), 1) > 0.25`, Pending period `1m`, gửi về Contact point Email.
 
 Changed:
-
 - **Bắt lỗi schema ở lần chạy thử đầu tiên với `Qwen-27B`:** bản đầu dùng `response_format: { type: 'json_object' }` nên `Qwen-27B` xuất trường `evidence[].line` dạng chuỗi (`"10"`) thay vì số nguyên (`10`), bị Guardrail 1 đánh `schema invalid` khiến `eval/own-cases` chỉ đạt `recall = 40%` (`unsure = 41.7%`). Đổi sang `response_format: { type: 'json_schema', json_schema: { strict: true, ... } }` (tương đương `GEMINI_RESPONSE_SCHEMA`) → `eval/own-cases` đạt **`wrongful = 0`, `recall = 100.0% (10/10)`, `unsure = 0.0% (0/24)`**, tổng chi phí `$0.003419` (11/11 OK).
 - **Sửa tên metric PromQL của `FU-3`:** đối chiếu `deploy/observability/leetkob-dashboard.json` phát hiện bản nháp `FU-3` thiếu hậu tố `_seconds` (`leetkob_model_duration_count` → sửa đúng thành `leetkob_model_duration_seconds_count` kèm `or vector(0)` và `clamp_min(..., 1)` để tránh `NoData` khi nhàn rỗi).
 - **Sửa diễn đạt CI trong mục `2026-12-22 — N1`:** đổi `"8/8 required checks"` thành `"8/9 job CI (...; riêng eval chạy song song)"` cho chính xác theo phản hồi review của N0.
 
 Rejected:
-
 - Tự động fallback sang Gemini trong cùng một bài nộp khi FIT-AI lỗi (sẽ vi phạm quy tắc 1 `ModelCall`/bài nộp trong `pa3-interfaces.md` §A.3; vẫn giữ `GEMINI_API_KEY` dự phòng trong `deploy/.env.worker` để chuyển tay khi cần).
 - Đặt `FITAI_API_KEY` vào `deploy/.env` hoặc `backend/.env` (chỉ đặt trong `deploy/.env.worker` quyền `600` trên VM#2).
 
@@ -1038,7 +990,6 @@ Asked for: soạn contract PA#6 và migration trên nhánh riêng rồi dừng, 
 Kept: contract viết trước trong commit riêng (`9f4a793`); một migration chỉ thêm (`e52fe4d`) cho FAQ-02, FAQ-05, FAQ-07 và trần chi phí theo lab. FAQ-01 không cần đổi schema. Lịch sử sửa ràng buộc không có khóa ngoại tới ràng buộc, nên còn lại sau khi xóa.
 
 Changed (trợ lý tự sửa khi làm, chưa có người review):
-
 - Prisma sinh `cpuSeconds` mặc định 1 cho mọi lab; đổi để lab đã có giữ 2 giây, lab mới mới là 1 giây.
 - Thêm cột `labs.resampleRequestedAt` ngoài kế hoạch: xóa ràng buộc làm đổi mẫu 10%, mà chỉ worker có seed để rút lại.
 - Brief ghi không sửa test đã có, nhưng `review-validation.spec.ts` không còn qua `typecheck` vì kiểu `Constraint` có thêm hai cột. Thêm hai trường vào dữ liệu mẫu trong commit riêng (`694d618`), không đổi phép kiểm nào.
@@ -1052,10 +1003,12 @@ Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ li�
 Tool: Antigravity (trợ lý AI).
 Asked for: bỏ giới hạn chặn thay đổi `sandbox/` trong `deploy/update-vm2.sh` và cập nhật `deploy/UPDATE-VM2.md` để PA#6 deploy/rollback được thay đổi ở sandbox trên VM2, theo brief [`docs/briefs/b5-deploy-sandbox.md`](docs/briefs/b5-deploy-sandbox.md) (`b25ea04`).
 
-Kept: giữ nguyên bước kiểm checksum archive, sao lưu `.env` + `pg_dump`, dừng `worker` trước khi đổi tag và khôi phục khi lỗi (`91e2e8d`).
+Kept: giữ nguyên bước kiểm checksum archive, sao lưu `.env` + `pg_dump`, dừng `worker` trước khi đổi tag và khôi phục khi lỗi (`91e2e8d`, `541dac5`).
 
-Changed: thay 3 nhánh `fail` ở `sandbox/src`, `sandbox/Dockerfile`, `sandbox/native` trong `prepare` bằng kiểm tra phân biệt thay đổi mã nguồn `sandbox/src` (đóng gói vào `leetkob-worker:$release`) với thay đổi `Dockerfile`/`native` (build `leetkob-sandbox:$release`, còn không thì tag `leetkob-sandbox:pa3` sang `:release` để `rollback` dùng chung). Trong `activate` (sau khi dừng `worker`), lưu ID image `leetkob-sandbox:pa3` cũ (và gắn tag `leetkob-sandbox:$prev_release` nếu chưa có) trước khi retag `:release` sang `:pa3`, rồi khôi phục trong `rollback_on_err` và `rollback <target>`.
+Changed:
+- Bản đầu (`91e2e8d`) bỏ 3 nhánh `fail` ở `sandbox/src`, `sandbox/Dockerfile`, `sandbox/native`, lưu ID image `leetkob-sandbox:pa3` cũ (kèm tag `leetkob-sandbox:$prev_release` nếu chưa có) trước khi retag và khôi phục trong `rollback_on_err` / `rollback <target>`.
+- Sau review của N0 (`541dac5`): đổi `set -euo pipefail` thành `set -Eeuo pipefail` để `trap rollback_on_err ERR` chạy được cả khi `compose up` trong hàm `compose()` lỗi; luôn build `leetkob-sandbox:$release` trong `prepare` (nhanh nhờ Docker cache), kiểm nhãn `org.opencontainers.image.revision` cho cả `sandbox`, và luôn retag sang `:pa3` trong `activate` để không dùng nhầm image cũ sau khi rollback rồi deploy lại; trả `AI-LOG.md` về nguyên định dạng của `main`, chỉ thêm mục B5.
 
-Rejected: đổi `SANDBOX_IMAGE` sang tag động truyền qua env, vì tránh làm lệch cấu hình container worker và các deployment cũ vẫn đang chạy với `leetkob-sandbox:pa3`.
+Rejected: đổi `SANDBOX_IMAGE` sang tag động truyền qua env, vì các deployment cũ và bộ test vẫn dùng `leetkob-sandbox:pa3`.
 
-Verified: `bash -n deploy/update-vm2.sh`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `node scripts/check-eval-data.mjs` đạt ở local; chưa chạy deploy trực tiếp trên VM2 hay Docker host (mở PR để N0 duyệt và kiểm trên CI).
+Verified: `bash -n deploy/update-vm2.sh`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `node scripts/check-eval-data.mjs` đạt ở local; chưa chạy deploy trực tiếp trên VM2 (mở PR để CI và N0 kiểm tra).
