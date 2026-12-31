@@ -291,4 +291,48 @@ describe('nine bounded security attacks against the real sandbox', () => {
       DEFAULT_LIMITS.outputBytes
     );
   });
+
+  it('allows custom cpuSeconds and enforces custom memoryMb while compiling with fixed budget', async () => {
+    const allocate96Mb = [
+      '#include <cstdlib>',
+      '#include <iostream>',
+      'int main() {',
+      '  const size_t bytes = 96ULL * 1024 * 1024;',
+      '  volatile unsigned char* data = static_cast<unsigned char*>(std::malloc(bytes));',
+      '  if (!data) return 1;',
+      '  unsigned long long checksum = 0;',
+      '  for (size_t i = 0; i < bytes; i += 4096) {',
+      '    data[i] = static_cast<unsigned char>(i % 251 + 1);',
+      '    checksum += data[i];',
+      '  }',
+      '  std::cout << checksum << "\\n";',
+      '  std::free(const_cast<unsigned char*>(data));',
+      '}'
+    ].join('\n');
+
+    // Compiles C++ under fixed 256 MB compile budget, then enforces 64 MB during run.
+    const smallMem = await judge(allocate96Mb, [{ input: '', expectedOutput: '0\n' }], {
+      memoryMb: 64
+    });
+    expect(smallMem.result).toBe('MEMORY_LIMIT');
+
+    const okWith64Mb = await judge(
+      '#include <iostream>\n#include <vector>\nint main(){ std::vector<int> v{1,2,3}; std::cout << v.size() << "\\n"; }',
+      [{ input: '', expectedOutput: '3\n' }],
+      { memoryMb: 64 }
+    );
+    expect(okWith64Mb.result).toBe('ACCEPTED');
+
+    // wallSeconds = 3 * cpuSeconds: 4s sleep times out at default 1s (3s wall), passes at 2s (6s wall).
+    const slow = await attack('wall');
+    const timedOut = await judge(slow, [{ input: '4\n', expectedOutput: 'finished\n' }]);
+    expect(timedOut.result).toBe('TIME_LIMIT');
+
+    const withinExtended = await judge(
+      slow,
+      [{ input: '4\n', expectedOutput: 'finished\n' }],
+      { cpuSeconds: 2 }
+    );
+    expect(withinExtended.result).toBe('ACCEPTED');
+  });
 });

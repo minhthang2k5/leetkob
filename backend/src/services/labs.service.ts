@@ -37,6 +37,12 @@ export function toLab(
   return {
     ...toLabSummary(lab),
     statement: lab.statement,
+    limits: {
+      cpuSeconds: lab.cpuSeconds,
+      wallSeconds: lab.cpuSeconds * 3,
+      memoryMb: lab.memoryMb
+    },
+    ...(isStaff ? { costCapUsd: lab.costCapUsd } : {}),
     tests: isStaff
       ? lab.tests.map((t) => ({ input: t.input, expectedOutput: t.expectedOutput }))
       : [],
@@ -131,6 +137,9 @@ export async function createLab(user: AuthenticatedUser, classId: string, input:
       title: input.title,
       statement: input.statement,
       dueAt: input.dueAt,
+      cpuSeconds: input.limits.cpuSeconds,
+      memoryMb: input.limits.memoryMb,
+      costCapUsd: input.costCapUsd,
       tests: {
         create: input.tests.map((t, position) => ({ position, ...t }))
       },

@@ -617,4 +617,26 @@ describe('worker orchestration and persistence', () => {
       await db.submission.findUniqueOrThrow({ where: { id: second.id } })
     ).toMatchObject({ status: 'QUEUED', attempts: 0 });
   });
+
+  it('passes the lab configured cpuSeconds, wallSeconds and memoryMb to judge() (PA#6 section 3)', async () => {
+    const fixture = await graph(db);
+    await db.lab.update({
+      where: { id: fixture.lab.id },
+      data: { cpuSeconds: 4, memoryMb: 128 }
+    });
+    const row = await submission(db, fixture, 'int main() { return 0; }');
+    const judgeSpy = vi.fn(async () => accepted);
+    const worker = createWorker(
+      store,
+      { judge: judgeSpy, checkSubmission: fakeChecker },
+      options
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    expect(judgeSpy).toHaveBeenCalledTimes(1);
+    expect(judgeSpy).toHaveBeenCalledWith(row.code, expect.any(Array), {
+      cpuSeconds: 4,
+      wallSeconds: 12,
+      memoryMb: 128
+    });
+  });
 });

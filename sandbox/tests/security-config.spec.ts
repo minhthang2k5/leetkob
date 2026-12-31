@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LIMITS } from '../src';
-import { containerArguments, dockerCommand, dockerExecutable } from '../src/docker';
+import {
+  COMPILATION_BUDGET,
+  containerArguments,
+  dockerCommand,
+  dockerExecutable
+} from '../src/docker';
 import { isAbsolute } from 'node:path';
 
 describe('sandbox launch policy', () => {
@@ -24,7 +29,7 @@ describe('sandbox launch policy', () => {
       ['--user', '1000:1000'],
       ['--memory', '256m'],
       ['--memory-swap', '256m'],
-      ['--pids-limit', '64'],
+      ['--pids-limit', '16'],
       ['--cap-drop', 'ALL'],
       ['--security-opt', 'no-new-privileges'],
       ['--log-driver', 'none']
@@ -46,5 +51,22 @@ describe('sandbox launch policy', () => {
     expect(args[args.indexOf('--tmpfs') + 1]).toContain(
       '/work:rw,exec,nosuid,nodev,size=64m'
     );
+  });
+
+  it('keeps compile at 256 MB and 64 processes even when lab run limits are tighter', () => {
+    const labLimits = { ...DEFAULT_LIMITS, cpuSeconds: 5, wallSeconds: 15, memoryMb: 64 };
+    const compileArgs = containerArguments(
+      'compile-c',
+      { ...labLimits, ...COMPILATION_BUDGET },
+      'compile'
+    );
+    const runArgs = containerArguments('run-c', labLimits, 'run');
+
+    expect(compileArgs[compileArgs.indexOf('--memory') + 1]).toBe('256m');
+    expect(compileArgs[compileArgs.indexOf('--memory-swap') + 1]).toBe('256m');
+    expect(compileArgs[compileArgs.indexOf('--pids-limit') + 1]).toBe('64');
+    expect(runArgs[runArgs.indexOf('--memory') + 1]).toBe('64m');
+    expect(runArgs[runArgs.indexOf('--memory-swap') + 1]).toBe('64m');
+    expect(runArgs[runArgs.indexOf('--pids-limit') + 1]).toBe('16');
   });
 });
