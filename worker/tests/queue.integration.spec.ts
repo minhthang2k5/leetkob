@@ -650,4 +650,54 @@ describe('worker orchestration and persistence', () => {
       memoryMb: 128
     });
   });
+
+  it('persists ordered testResults on judged submissions including mixed failures and compile errors (PA#6 section 4)', async () => {
+    const fixture = await graph(db);
+    const mixedRow = await submission(db, fixture, 'int main() { return 0; }');
+    const compileRow = await submission(db, fixture, 'int main( {');
+    const outcomes: JudgeOutcome[] = [
+      {
+        result: 'WRONG_ANSWER',
+        testsPassed: 2,
+        testsTotal: 3,
+        testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED'],
+        compileOutput: null,
+        durationMs: 35
+      },
+      {
+        result: 'COMPILE_ERROR',
+        testsPassed: 0,
+        testsTotal: 3,
+        testResults: [],
+        compileOutput: 'error: expected )',
+        durationMs: 12
+      }
+    ];
+    const worker = createWorker(
+      store,
+      { judge: async () => outcomes.shift()!, checkSubmission: fakeChecker },
+      options
+    );
+    expect((await worker.runOnce()).kind).toBe('judged');
+    expect((await worker.runOnce()).kind).toBe('judged');
+
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: mixedRow.id } })
+    ).toMatchObject({
+      status: 'JUDGED',
+      result: 'WRONG_ANSWER',
+      testsPassed: 2,
+      testsTotal: 3,
+      testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED']
+    });
+    expect(
+      await db.submission.findUniqueOrThrow({ where: { id: compileRow.id } })
+    ).toMatchObject({
+      status: 'JUDGED',
+      result: 'COMPILE_ERROR',
+      testsPassed: 0,
+      testsTotal: 3,
+      testResults: []
+    });
+  });
 });
