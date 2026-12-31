@@ -1010,3 +1010,19 @@ Changed: cập nhật hai test kiểm tra giá trị mặc định cũ ở `sand
 Rejected: để `reserveSpend` tự chia nhỏ `reservationUsd` khi `labCapUsd` quá nhỏ, vì `pa6-interfaces.md` mục 6 quy định phần đặt chỗ/tính trần ngoài `labCapUsd` giữ nguyên như PA#5.
 
 Verified (local với Docker Desktop + Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `@leetkob/worker` (84/84 gồm Docker thật & Postgres), `backend` (189/189), `frontend` (`lint`, `format:check`, `typecheck`, 70/70, `vite build`), `node scripts/check-eval-data.mjs`. Tiếp tục xác nhận trên GitHub Actions CI sau khi push.
+
+## 2026-12-30 — N1: B2, kết quả từng test cho mỗi bài nộp (`FAQ-02`)
+
+Tool: Antigravity (trợ lý AI).
+Asked for: cho sandbox chạy hết mọi test (trừ `COMPILE_ERROR`) và lưu/trả `testResults: TestResult[] | null` có thứ tự từ sandbox → worker → backend → frontend theo [`docs/contract/pa6-interfaces.md`](docs/contract/pa6-interfaces.md) mục 4 (`FAQ-02`), bám brief [`docs/briefs/b2-per-test-results.md`](docs/briefs/b2-per-test-results.md) (`873660f`).
+
+Kept: giữ nguyên hành vi ném lỗi hạ tầng không lưu DB khi sandbox lỗi, không lộ `input`/`expectedOutput`/output ra ngoài, giữ cơ chế suy diễn fallback cho bài nộp trước PA#6 (`testResults === null`), và giữ nguyên kết quả tổng `result` là lỗi đầu tiên gặp phải.
+
+Changed:
+- Cập nhật hai test cũ chịu ảnh hưởng trực tiếp bởi mục 4 contract (`sandbox/tests/judge.integration.spec.ts` và `SUBMISSION_KEYS` trong `submissions.contract.spec.ts`) trong commit riêng (`daba7b7`).
+- Triển khai xuyên suốt 5 lớp (`af6781b`, `9cdb36b`, `1fec38b`, `f51c4a7`): thêm `TestResult` và `JudgeOutcome.testResults` ở `shared`; sửa `classifyExit`/`judge()` chạy hết test và đếm mọi test `ACCEPTED` (`COMPILE_ERROR` trả `testResults: []`); worker lưu `testResults` xuống DB; API trả `testResults` cho cả sinh viên và staff; frontend `testOutcomes()` render theo `testResults` khi khác `null` và giữ fallback khi `null`.
+- Sau review của N0 (`aeeb3a8`): đổi nhãn ở `frontend/src/pages/student/StudentSubmit.tsx` từ `"dừng ở test N"` sang `"sai từ test N"` (giữ nguyên chú thích `"dừng ở test đầu tiên"` trong `SubmissionPage.tsx` vì chỉ hiện khi có `NOT_RUN` ở bài trước PA#6); bổ sung test trong `worker/tests/queue.integration.spec.ts` xác nhận worker lưu đúng `submissions.testResults` (cả ca trộn lỗi và `COMPILE_ERROR`); đồng bộ lại toàn bộ mã commit trong `AI-LOG.md` sau rebase.
+
+Rejected: bỏ logic fallback cũ trong `testOutcomes.ts` vì bài đã chấm từ PA#5 trở về trước có `testResults = null` theo contract mục 4/mục 7.
+
+Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/shared` (4/4), `worker/tests/queue.integration.spec.ts` (29/29), `backend/tests/contract/submissions.contract.spec.ts`, `frontend` (`lint`, `format:check`, `typecheck`, 71/71, `vite build`). PR #60 đang stacked lên nhánh PR #59 nên chưa tự chạy CI `pull_request` (cần merge #59 trước rồi đổi base của #60 sang `main` để chạy CI chính thức; có chạy kiểm tra thêm qua `workflow_dispatch`).
