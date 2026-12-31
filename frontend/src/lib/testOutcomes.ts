@@ -13,8 +13,15 @@ export interface TestOutcome {
  * one ended with `result`, the rest never ran. Empty when no test ran.
  */
 export function testOutcomes(s: Submission): TestOutcome[] {
-  const { status, result, testsPassed, testsTotal } = s;
+  const { status, result, testsPassed, testsTotal, testResults } = s;
   if (status !== 'JUDGED' || result === null || result === 'COMPILE_ERROR') return [];
+  if (testResults !== null && testResults !== undefined) {
+    return testResults.map((r, i) => ({
+      number: i + 1,
+      state: r === 'ACCEPTED' ? 'PASSED' : 'FAILED',
+      label: r === 'ACCEPTED' ? 'Đạt' : resultLabel[r]
+    }));
+  }
   if (testsPassed === null || testsTotal === null) return [];
   return Array.from({ length: testsTotal }, (_, i) => {
     const number = i + 1;

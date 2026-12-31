@@ -37,6 +37,7 @@ const SUBMISSION_KEYS = [
   'labId',
   'result',
   'status',
+  'testResults',
   'testsPassed',
   'testsTotal'
 ];
@@ -437,6 +438,59 @@ describe('Submissions contract (B.5)', () => {
           where: { labId, studentId: users.student.id, idempotencyKey: key }
         })
       ).toBe(1);
+    });
+  });
+
+  describe('per-test results (PA#6 section 4)', () => {
+    it('SB-17: returns null while queued/pre-PA#6 and ordered testResults once judged without leaking test data', async () => {
+      const queued = await submit(TEST_TOKENS.STUDENT);
+      expect(queued.status).toBe(202);
+      expect(queued.body.testResults).toBeNull();
+
+      await aMinuteLater();
+      const judged = await submit(TEST_TOKENS.STUDENT);
+      expect(judged.status).toBe(202);
+
+      // Simulate PA#6 judged row vs pre-PA#6 judged row (testResults = null).
+      await prisma.submission.update({
+        where: { id: judged.body.id },
+        data: {
+          status: 'JUDGED',
+          result: 'WRONG_ANSWER',
+          testsPassed: 2,
+          testsTotal: 3,
+          testResults: ['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED'],
+          judgedAt: new Date()
+        }
+      });
+      await prisma.submission.update({
+        where: { id: queued.body.id },
+        data: {
+          status: 'JUDGED',
+          result: 'WRONG_ANSWER',
+          testsPassed: 1,
+          testsTotal: 3,
+          judgedAt: new Date()
+        }
+      });
+
+      for (const token of [TEST_TOKENS.STUDENT, TEST_TOKENS.TA_CLASS_A]) {
+        const list = await request(app)
+          .get(`/v1/labs/${labId}/submissions`)
+          .set(as(token));
+        expect(list.status).toBe(200);
+        const pa6Row = list.body.find((s: { id: string }) => s.id === judged.body.id);
+        const legacyRow = list.body.find((s: { id: string }) => s.id === queued.body.id);
+        expect(pa6Row.testResults).toEqual(['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED']);
+        expect(legacyRow.testResults).toBeNull();
+
+        const detail = await request(app)
+          .get(`/v1/submissions/${judged.body.id}`)
+          .set(as(token));
+        expect(detail.status).toBe(200);
+        expect(detail.body.testResults).toEqual(['ACCEPTED', 'WRONG_ANSWER', 'ACCEPTED']);
+        expect(JSON.stringify(detail.body)).not.toContain('expectedOutput');
+      }
     });
   });
 });

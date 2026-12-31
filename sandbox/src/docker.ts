@@ -140,11 +140,16 @@ function classifyExit(
   state: { OOMKilled: boolean; ExitCode: number }
 ): JudgeResult {
   if (outputExceeded) return mode === 'compile' ? 'COMPILE_ERROR' : 'OUTPUT_LIMIT';
-  if (wallExpired) return 'TIME_LIMIT';
-  if (state.OOMKilled || state.ExitCode === 12) return 'MEMORY_LIMIT';
-  if (state.ExitCode === 11) return 'TIME_LIMIT';
-  if (state.ExitCode === 10) return 'COMPILE_ERROR';
-  if (state.ExitCode === 13 || state.ExitCode >= 128) return 'RUNTIME_ERROR';
+  if (wallExpired) return mode === 'compile' ? 'COMPILE_ERROR' : 'TIME_LIMIT';
+  if (state.OOMKilled || state.ExitCode === 12) {
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'MEMORY_LIMIT';
+  }
+  if (state.ExitCode === 11) return mode === 'compile' ? 'COMPILE_ERROR' : 'TIME_LIMIT';
+  if (state.ExitCode === 10)
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'RUNTIME_ERROR';
+  if (state.ExitCode === 13 || state.ExitCode >= 128) {
+    return mode === 'compile' ? 'COMPILE_ERROR' : 'RUNTIME_ERROR';
+  }
   if (state.ExitCode === 0) return 'ACCEPTED';
   throw new SandboxInfrastructureError('Trusted sandbox runner failed');
 }
