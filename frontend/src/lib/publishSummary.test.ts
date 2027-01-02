@@ -3,8 +3,24 @@ import type { Constraint, ResultConstraint, StudentResult } from '../api';
 import { publishSummary } from './publishSummary';
 
 const constraints: Constraint[] = [
-  { id: 'k1', code: 'C1', text: 'No std::sort.', deduction: 3, kind: 'BAN_LIST' },
-  { id: 'k2', code: 'C2', text: 'Use recursion.', deduction: 2, kind: 'SEMANTIC' }
+  {
+    id: 'k1',
+    code: 'C1',
+    text: 'No std::sort.',
+    deduction: 3,
+    kind: 'BAN_LIST',
+    revision: 1,
+    updatedAt: null
+  },
+  {
+    id: 'k2',
+    code: 'C2',
+    text: 'Use recursion.',
+    deduction: 2,
+    kind: 'SEMANTIC',
+    revision: 1,
+    updatedAt: null
+  }
 ];
 
 const row = (

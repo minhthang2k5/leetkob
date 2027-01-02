@@ -13,7 +13,7 @@ import { AuthenticatedUser } from '../types/auth';
 import { Decision, ReviewEvidenceLine } from '../validation/lab.validation';
 import { getClassAccess, requireLabAccess } from './access.service';
 import { countedSubmissionIds } from './counted.service';
-import { pendingReviewWhere } from './lab.service';
+import { pendingReviewWhere, UNFINISHED_RECHECK } from './lab.service';
 import { toSubmission } from './submissions.service';
 
 type VerdictWithConstraint = ConstraintVerdict & {
@@ -30,7 +30,7 @@ const verdictDetails = {
 } as const;
 
 /** The verdict in force: what the TA decided, else the automatic one. */
-function verdictInForce(v: {
+export function verdictInForce(v: {
   verdict: ReviewVerdict;
   decision: ReviewDecision | null;
 }): ReviewVerdict {
@@ -44,7 +44,7 @@ export function requiresReview(v: ConstraintVerdict): boolean {
   return v.verdict !== ReviewVerdict.PASS || v.isSampled;
 }
 
-export function toVerdict(v: VerdictWithConstraint) {
+export function toVerdict(v: VerdictWithConstraint, isRechecking = false) {
   return {
     id: v.id,
     constraintId: v.constraintId,
@@ -58,6 +58,7 @@ export function toVerdict(v: VerdictWithConstraint) {
     requiresReview: requiresReview(v),
     isSampled: v.isSampled,
     isReviewed: v.isReviewed,
+    isRechecking,
     decision: v.decision,
     reviewNote: v.reviewNote,
     changes: v.changes.map((c) => ({
@@ -84,7 +85,7 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
   }
 
   const counted = await countedSubmissionIds(prisma, labId);
-  const [submissions, pendingCount, modelCallGroups, reachedModelRows] =
+  const [submissions, rechecks, pendingCount, modelCallGroups, reachedModelRows] =
     await Promise.all([
       prisma.submission.findMany({
         where: { id: { in: counted } },
@@ -93,6 +94,10 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
           student: { select: { name: true } },
           verdicts: { include: verdictDetails }
         }
+      }),
+      prisma.constraintRecheck.findMany({
+        where: { submissionId: { in: counted }, status: { in: UNFINISHED_RECHECK } },
+        select: { submissionId: true, constraintId: true }
       }),
       prisma.constraintVerdict.count({ where: pendingReviewWhere(counted) }),
       prisma.modelCall.groupBy({
@@ -108,6 +113,7 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
       })
     ]);
 
+  const rechecking = new Set(rechecks.map((r) => `${r.submissionId}:${r.constraintId}`));
   let callsCount = 0;
   let okCalls = 0;
   let errorCalls = 0;
@@ -138,7 +144,9 @@ export async function getReviewQueue(user: AuthenticatedUser, labId: string) {
       submission: toSubmission(s, true),
       // As submitted, comments included: the TA reads what the student wrote.
       code: s.code,
-      verdicts: [...s.verdicts].sort(byConstraintCode).map(toVerdict)
+      verdicts: [...s.verdicts]
+        .sort(byConstraintCode)
+        .map((v) => toVerdict(v, rechecking.has(`${s.id}:${v.constraintId}`)))
     }))
   };
 }
@@ -152,7 +160,8 @@ export async function reviewVerdict(
   const found = await prisma.constraintVerdict.findUnique({
     where: { id: verdictId },
     select: {
-      verdict: true,
+      submissionId: true,
+      constraintId: true,
       submission: { select: { code: true, lab: { select: { classId: true } } } }
     }
   });
@@ -163,18 +172,6 @@ export async function reviewVerdict(
   const access = await getClassAccess(user, found.submission.lab.classId);
   if (!access.isStaff) {
     throw new ApiError('FORBIDDEN', 'Only a TA of this class or an admin can review.');
-  }
-
-  // FAQ-09: an UNSURE is not a proposal, so there is nothing to confirm. The TA says which.
-  if (found.verdict === ReviewVerdict.UNSURE && input.decision === 'CONFIRMED') {
-    throw new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
-      errors: [
-        {
-          pointer: '/decision',
-          detail: 'An UNSURE verdict needs OVERRIDDEN_PASS or OVERRIDDEN_VIOLATION.'
-        }
-      ]
-    });
   }
 
   if (input.evidence && input.evidence.length > 0) {
@@ -221,6 +218,35 @@ export async function reviewVerdict(
     });
     if (count === 0) {
       throw new ApiError('LAB_PUBLISHED', 'The lab is published; its reviews are final.');
+    }
+
+    // PA#6 section 5.5: the constraint changed, so what the TA read is no longer a proposal.
+    // Throwing takes back the write above.
+    const unfinished = await tx.constraintRecheck.count({
+      where: {
+        submissionId: found.submissionId,
+        constraintId: found.constraintId,
+        status: { in: UNFINISHED_RECHECK }
+      }
+    });
+    if (unfinished > 0) {
+      throw new ApiError(
+        'RECHECKS_PENDING',
+        'This constraint was changed; the verdict can be reviewed after the recheck.'
+      );
+    }
+
+    // FAQ-09: an UNSURE is not a proposal, so there is nothing to confirm. The TA says which.
+    // Checked on the held row: a recheck may have replaced the verdict the TA was looking at.
+    if (before.verdict === ReviewVerdict.UNSURE && input.decision === 'CONFIRMED') {
+      throw new ApiError('INVALID_REQUEST', 'The request payload failed validation.', {
+        errors: [
+          {
+            pointer: '/decision',
+            detail: 'An UNSURE verdict needs OVERRIDDEN_PASS or OVERRIDDEN_VIOLATION.'
+          }
+        ]
+      });
     }
 
     // FAQ-10: who changed it, when, from what, to what. Keeping a verdict changes nothing.

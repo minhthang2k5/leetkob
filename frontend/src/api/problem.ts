@@ -76,7 +76,7 @@ export function describeProblem(err: unknown): string {
     case 'VERDICT_NOT_FOUND':
       return 'Verdict này không còn nữa. Tải lại hàng đợi review.';
     case 'LAB_PUBLISHED':
-      return 'Lab đã công bố điểm: không nộp thêm và không sửa review được nữa.';
+      return 'Lab đã công bố điểm: không nộp thêm, không sửa review hay ràng buộc được nữa.';
     case 'RESULTS_NOT_PUBLISHED':
       return 'Điểm của lab này chưa được công bố. Khi trợ giảng công bố, điểm sẽ hiện ở đây.';
     case 'RATE_LIMITED':
@@ -97,6 +97,13 @@ export function describeProblem(err: unknown): string {
         ? first.detail
         : (err.problem.detail ?? 'Kiểm tra lại các ô đang báo lỗi.');
     }
+    // docs/contract/pa6-interfaces.md, section 5.
+    case 'CONSTRAINT_NOT_FOUND':
+      return 'Ràng buộc này không còn nữa. Tải lại trang.';
+    case 'DEDUCTION_INCREASE':
+      return 'Mức trừ chỉ được giảm, không được tăng khi lab đã mở.';
+    case 'RECHECKS_PENDING':
+      return 'Ràng buộc vừa thay đổi nên hệ thống đang soát lại. Đợi xong rồi thử lại.';
     // docs/contract/pa5-interfaces.md, sections 1–3.
     case 'APPEAL_WINDOW_CLOSED':
       return 'Đã quá 7 ngày kể từ lúc công bố điểm, không nhận khiếu nại nữa.';

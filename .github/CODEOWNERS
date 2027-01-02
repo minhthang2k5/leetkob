@@ -9,6 +9,7 @@
 
 # CI and repository settings
 /.github/                 @minhthang2k5 @vhthawng
+/scripts/test-guard*      @minhthang2k5 @vhthawng
 
 # Eval data: the published dev set, our own cases, committed runs, and the gate script
 /eval/                    @tvquang0511 @minhthang2k5

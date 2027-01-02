@@ -8,7 +8,10 @@ import {
 import { publishLabHandler } from '../controllers/lab.controller';
 import {
   closeLabHandler,
+  constraintRevisionsHandler,
   createLabHandler,
+  deleteConstraintHandler,
+  editConstraintHandler,
   getLabHandler,
   getSubmissionHandler,
   listLabsHandler,
@@ -31,6 +34,7 @@ const labId = validateLabIdMiddleware;
 const submissionId = validateUuidParam('submissionId');
 const verdictId = validateUuidParam('verdictId');
 const appealId = validateUuidParam('appealId');
+const constraintId = validateUuidParam('constraintId');
 
 // PA#2 (docs/contract/publish.md): unchanged.
 router.post('/labs/:labId/publish', authMiddleware, labId, publishLabHandler);
@@ -99,6 +103,29 @@ router.post(
   submissionId,
   jsonBody('16kb'),
   adjustMarkHandler
+);
+
+// PA#6 section 5 (docs/contract/pa6-interfaces.md): edit or delete a constraint before publish.
+router.patch(
+  '/labs/:labId/constraints/:constraintId',
+  authMiddleware,
+  labId,
+  constraintId,
+  jsonBody('16kb'),
+  editConstraintHandler
+);
+router.delete(
+  '/labs/:labId/constraints/:constraintId',
+  authMiddleware,
+  labId,
+  constraintId,
+  deleteConstraintHandler
+);
+router.get(
+  '/labs/:labId/constraint-revisions',
+  authMiddleware,
+  labId,
+  constraintRevisionsHandler
 );
 
 export default router;

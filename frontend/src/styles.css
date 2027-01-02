@@ -931,6 +931,20 @@ fieldset.panel {
   color: var(--muted);
 }
 
+.constraint-changed {
+  margin-top: 4px;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+.constraint-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+  font-size: var(--t-sm);
+}
+
 .hint {
   color: var(--muted);
   font-size: var(--t-sm);

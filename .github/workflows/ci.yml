@@ -8,10 +8,14 @@ name: CI
 # PA#4 adds the `eval` job: the only job that gets the model key (FITAI_API_KEY, a repository
 # secret). It runs the checker with the real model on the dev set and our own cases, inside
 # the job, then scores the predictions with the published eval.mjs.
+# PA#6: every push to `main` runs too, so the commit we demo has its own run (rubric W2.1). When
+# merges follow each other quickly GitHub may cancel a waiting `eval` of an older commit (see its
+# concurrency group); the newest commit always gets a full run.
 on:
   pull_request:
     branches: [main]
   push:
+    branches: [main]
     tags: [pa2, pa3, pa4, pa5]
   workflow_dispatch:
 

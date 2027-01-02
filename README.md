@@ -6,196 +6,124 @@
 [![RFC 9457](https://img.shields.io/badge/RFC%209457-Problem%20Details-orange.svg)](https://datatracker.ietf.org/doc/html/rfc9457)
 
 Course: CSC13114 · Class 2609-AWAD-23/3  
-Milestone: PA#2 — Harness and Quality Gate  
+Milestone: PA#6 — Final build  
+Deployment: <https://ctt5.japaneast.cloudapp.azure.com> ([`/version`](https://ctt5.japaneast.cloudapp.azure.com/version) shows the running commit)  
 Authors: Team LeeTKOB — Tran Vu Quang (23120346), Trinh Ho Minh Thang (23120354), Vo Huu Thang (23120355)
 
 ---
 
 ## 1. About the Project
 
-LeeTKOB is an automated grading and semantic constraint review platform for introductory C++ programming labs. It eliminates wrongful deductions by combining deterministic AST-level hard rules with an LLM judge, protected by a strict Human Gate:
+LeeTKOB grades introductory C++ labs. It runs each submission against hidden tests in a sandbox, then checks the lab's constraints ("do not call `std::sort`", "implement merge sort recursively") and proposes verdicts with the lines of code that prove them. A teaching assistant decides.
 
-- Accepted C++ submissions undergo automated constraint checks returning pass, violation, or unsure.
-- The Human Gate: Marks are never published automatically. 100% of violation verdicts, 100% of unsure verdicts, and a random 10% audit sample of pass verdicts are queued for Teaching Assistant (TA) review.
-- Publication Endpoint: Marks can only be released when an authorized TA verifies all required reviews and triggers `POST /v1/labs/{labId}/publish`.
+- **Hard rules first.** Ban-list constraints are decided by syntax-aware code; the model is never called for them.
+- **A model for the rest**, which answers `pass`, `violation` or `unsure` with evidence lines and never sets a deduction.
+- **The human gate.** Every violation, every unsure and a random 10% of the passes go to a TA. Marks appear only when a TA presses Publish, and the API refuses that while anything is still open.
+- **Appeals.** After publish a student may appeal a deduction for seven days.
 
 ---
 
-## 2. Repository Architecture (N2 Package 2)
-
-All application source code, tests, and database management are encapsulated inside the `backend/` directory:
+## 2. Architecture
 
 ```text
-leetkob/
-├── docs/
-│   └── contract/
-│       ├── publish.md           # API Ground Truth Contract (RFC 9457, idempotency, RBAC)
-│       └── publish-test-cases.md# Detailed Contract Test Specifications (CT-01 -> CT-15)
-├── backend/                     # Backend application workspace (N2)
-│   ├── compose.yaml             # Docker Compose service for PostgreSQL 16
-│   ├── .env.example             # Variable names only, no values (npm run init:env fills .env)
-│   ├── .eslintrc.json           # ESLint TypeScript configuration
-│   ├── .prettierrc              # Prettier formatting configuration
-│   ├── package.json             # Scripts & dependencies
-│   ├── tsconfig.json            # Strict TypeScript compiler options
-│   ├── vitest.config.ts         # Vitest test runner configuration
-│   ├── README.md                # Dedicated backend documentation
-│   ├── postman/                 # Postman collection + local environment
-│   ├── docker/initdb/           # Creates the isolated leetkob_test database
-│   ├── scripts/                 # db-test-setup.js (migrations for the test DB)
-│   ├── prisma/
-│   │   ├── schema.prisma        # Models: users, classes, labs, tests, constraints, submissions, verdicts, sessions, model calls
-│   │   └── seed.ts              # Canonical test fixtures for the contract tests
-│   ├── src/                     # Express application source code
-│   │   ├── app.ts               # In-memory Express instance (imported by Supertest)
-│   │   ├── server.ts            # Standalone HTTP listener
-│   │   ├── types/               # RFC 9457 & Auth TypeScript interfaces
-│   │   ├── utils/               # Prisma singleton & RFC 9457 problem creators
-│   │   ├── middlewares/         # Bearer auth, UUID v4 validation, and 500 error handler
-│   │   ├── routes/              # Modular routing mounted under /v1
-│   │   ├── controllers/         # Request handling & HTTP response mapping
-│   │   └── services/            # Core business invariants & atomic transactions
-│   └── tests/                   # Automated test suite
-│       ├── helpers/             # Database resets & mock auth token fixtures
-│       └── contract/            # Contract Tests (Vitest + Supertest)
-├── AI-LOG.md                    # Auditable AI usage log
-├── ROADMAP.md                   # N2 Internal development roadmap
-└── README.md                    # Project root documentation
+browser ── frontend (React) ── /v1 ── backend (Express) ── PostgreSQL ── worker ── sandbox (Docker)
+                                                              queue        └────── checker (hard rules, model)
 ```
 
+The API only stores a submission as `QUEUED`; the worker claims it from PostgreSQL, so a submission survives a restart of either.
+
+| Folder      | What it is                                                                        |
+| ----------- | --------------------------------------------------------------------------------- |
+| `backend/`  | REST API, database schema and migrations (Prisma)                                 |
+| `frontend/` | Screens for students, TAs and the admin; its own lockfile, not an npm workspace   |
+| `worker/`   | Takes submissions and constraint rechecks from the queue, stores the verdicts     |
+| `sandbox/`  | Compiles and runs C++ in a locked-down container; attack submissions in `attacks/` |
+| `checker/`  | Hard rules, model adapters and guardrails; also a command line                    |
+| `shared/`   | Types used by the packages above                                                  |
+| `eval/`     | The published dev set (never edited), our own cases and committed runs            |
+| `load/`     | Load test of 80 submissions and its results                                       |
+| `deploy/`   | Images, Compose files and scripts for the VM                                      |
+| `docs/`     | Contracts, task briefs, red-team report and post-mortem                           |
+
+The specification is in [`docs/contract/`](docs/contract/): `publish.md`, `pa3-interfaces.md`, `pa5-interfaces.md`, `pa6-interfaces.md`.
+
 ---
 
-## 3. The 4 Deterministic Quality Gate Checks
+## 3. Running It Locally
 
-Per project rules and rubric requirements, each quality gate is triggered via a single, non-interactive command from the repo root (it runs in every npm workspace: `shared`, `sandbox`, `checker`, `worker`, `backend`):
-
-| Check            | Command                | Description                                                   |
-| ---------------- | ---------------------- | ------------------------------------------------------------- |
-| Linting          | `npm run lint`         | Runs `eslint src tests --ext .ts` without hanging.            |
-| Formatting       | `npm run format:check` | Verifies style compliance with `prettier --check`.            |
-| Type Checking    | `npm run typecheck`    | Validates strict static typing with `tsc --noEmit`.           |
-| Contract Testing | `npm test`             | Executes all contract tests via `vitest run` (exit code 0/1). |
-
----
-
-## 4. Getting Started (Local Setup)
-
-### Prerequisites
-
-- Node.js v20+ LTS
-- Docker & Docker Compose (or managed cloud PostgreSQL)
-- Git
-
-### Step 1: Clone the repository
+You need Node.js 20 or later, Docker and Git. Commands are for Bash; on Windows use Git Bash.
 
 ```bash
 git clone https://github.com/minhthang2k5/leetkob.git
 cd leetkob
-```
-
-### Step 2: Install dependencies
-
-One lockfile at the repo root installs every workspace. The later steps run inside `backend/`.
-
-```bash
 npm ci
-cd backend
+npm run init:env -w backend                  # creates backend/.env, never overwrites one
 ```
 
-### Step 3: Setup environment variables
-
-`.env.example` lists every variable and holds no values. Create your local `.env` (it fills in the local development defaults and never overwrites an existing `.env`):
+Open `backend/.env` and set the five `SEED_PASSWORD_*` values (at least 12 characters each). Then:
 
 ```bash
-npm run init:env
+(cd backend && docker compose up -d)         # PostgreSQL on port 5432
+npm run prisma:generate -w backend
+npm run db:migrate -w backend
+npm run db:seed:accounts -w backend          # admin, ta.a, ta.b, sv.an, sv.binh
+docker build -t leetkob-sandbox:pa3 sandbox
+npm run build:libs && npm run build -w @leetkob/worker
 ```
 
-### Step 4: Start PostgreSQL with Docker Compose
+Start the three parts, each in its own terminal, from the repo root:
 
 ```bash
-docker compose up -d
+npm run dev -w backend                       # API: http://localhost:3000
 ```
-
-Verify the container is healthy:
 
 ```bash
-docker compose ps
+MODEL_OFF=1 WORKER_SAMPLE_SEED=dev node --env-file=backend/.env worker/dist/main.js
 ```
-
-### Step 5: Run Prisma Migrations and Seed Database
 
 ```bash
-npm run db:migrate        # applies prisma/migrations to the dev database
-npx prisma db seed        # optional: sample data in the dev database
+cd frontend && npm ci && npm run dev         # http://localhost:5173
 ```
 
-### Step 6: Start the Development Server
-
-```bash
-npm run dev
-```
-
-The server will start at `http://localhost:3000`. Test the health check endpoint:
-
-```bash
-curl http://localhost:3000/health
-```
+With `MODEL_OFF=1` no model is called and every semantic constraint is `unsure`. To see only the screens, `npm run dev:mock` in `frontend/` needs no backend.
 
 ---
 
-## 5. Running Contract Tests
+## 4. Quality Gate
 
-Run all contract tests (covering Happy path, Admin role, Student 403, Ownership 403, UUID 400, Reviews Pending 409, Idempotency Replay, Concurrency, and Extensibility):
+Each check is one command from the repo root and runs in every npm workspace:
 
-The tests use their own database, `leetkob_test` (from `TEST_DATABASE_URL`), and never touch the dev database. The helper refuses to reset any database whose name does not end in `_test`. With PostgreSQL running (`docker compose up -d`) and `.env` created, prepare the test database once and run the tests:
+| Check           | Command                | What it does                                  |
+| --------------- | ---------------------- | --------------------------------------------- |
+| Linting         | `npm run lint`         | ESLint                                        |
+| Formatting      | `npm run format:check` | Prettier                                      |
+| Type checking   | `npm run typecheck`    | `tsc --noEmit`, strict                        |
+| Automated tests | `npm test`             | Vitest: unit, contract and integration tests  |
 
-```bash
-cd backend
-npm run db:test:setup   # once: applies migrations to leetkob_test
-npm test
-```
+The backend and worker tests use their own database, `leetkob_test` (`TEST_DATABASE_URL`), and refuse any database whose name does not end in `_test`. Prepare it once with `npm run db:test:setup -w backend`. The sandbox and worker tests need Docker.
 
-If your Docker volume was created before `leetkob_test` existed, create it once: `docker compose exec postgres psql -U postgres -c "CREATE DATABASE leetkob_test;"`.
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs these on every pull request and every push to `main`, and adds:
 
-Expected result:
+- `frontend`: the same checks and the build of `frontend/`;
+- `sandbox`: the attack submissions against the real sandbox;
+- `checker` and `eval-data`: the checker with the model off, and the SHA-256 of the dev set;
+- `eval`: the checker with the real model on the dev set and our own cases, scored by `eval.mjs`.
 
-```text
-Test Files  1 passed (1)
-     Tests  20 passed (20)
-```
-
----
-
-## 6. Postman Collection
-
-A complete Postman test suite is provided under `backend/postman/`:
-
-1. Open Postman -> Click Import.
-2. Select `backend/postman/LeeTKOB_PA2_Publish.postman_collection.json`.
-3. Select `backend/postman/LeeTKOB_Local.postman_environment.json`.
-4. Run the collection. All 10 requests include automated test assertions verifying status codes, RFC 9457 problem schemas, and the `Idempotent-Replayed: true` header.
+[`test-guard`](.github/workflows/test-guard.yml) is red when a pull request changes or removes existing tests, fixtures or labels, until a reviewer other than the author approves that with a label.
 
 ---
 
-## 7. AI and model usage
+## 5. AI and model usage
 
-**Model.** Google `gemini-2.5-flash` through the Gemini REST API (adapter: `checker/src/gemini-judge.ts`). The deployed worker uses this model (`deploy/README.md`). An Anthropic adapter exists, but it is not used.
+**Model.** `Qwen-27B` on the school's FIT-AI endpoint, which has an OpenAI-compatible API (adapter: `checker/src/openai-compat-judge.ts`), in production since 2026-12-23. Before that, `gemini-2.5-flash`; its adapter and an Anthropic one are still in the code.
 
-**When the model is called.** Only for an Accepted submission, only for its semantic constraints, and once per submission for all of them. Ban-list constraints (`Do not use` / `Do not call` + names in backticks) are decided by the AST hard rules and never reach the model. The prompt holds the lab statement, the semantic constraints and the code with comments stripped. It holds no student name, no student id and no deduction. The model returns `pass` / `violation` / `unsure` with evidence lines. A TA sets every deduction.
+**When the model is called.** Only for an Accepted submission, only for its semantic constraints, and once per submission for all of them. After a TA edits a semantic constraint, each counted submission is checked again for that constraint only, one more call each. Ban-list constraints (`Do not use` / `Do not call` + names in backticks) never reach the model. The prompt holds the lab statement, the semantic constraints and the code with comments stripped. It holds no student name, no student id and no deduction.
 
-**Cost of one lab of 80 submissions.** Measured on the 27 `gemini-2.5-flash` calls of the committed dev-set run (`eval/runs/2026-11-29/calls.jsonl`): 21,615 input and 4,157 output tokens, so on average 800.6 input and 154.0 output tokens per call. At $0.30 per million input tokens and $2.50 per million output tokens:
+**Cost of one lab of 80 submissions.** $0.0224, measured in production: 80 calls, all answered ([`load/RESULT.md`](load/RESULT.md), Run 4). That is $0.00028 per submission. Each Accepted resubmission is one more call.
 
-```text
-one call   = 800.6 × 0.30 / 1,000,000 + 154.0 × 2.50 / 1,000,000
-           = 0.000240 + 0.000385 = $0.000625
-one lab    = 80 Accepted submissions × 1 call × $0.000625 = $0.050
-```
+**Limits.** Each call has a timeout, and its output is validated against a schema. Evidence must match a line of the submitted code. A timeout, a schema failure or evidence that does not match turns the verdict into `unsure`. The checker stops calling the model for a lab once its spend reaches the cap: $3 (`CHECKER_LAB_COST_CAP_USD`), or a lower one the TA set for the lab. The remaining verdicts become `unsure` for the TA.
 
-A student may resubmit, and each Accepted resubmission is one more call. A lab where every one of the 80 students resubmits once costs about $0.10. A longer statement or longer code costs more; the live call on the deployment used 722 + 114 tokens ($0.0005).
-
-**Limits.** Each call has a timeout, and its output is validated against a schema. Evidence must match a line of the submitted code. A timeout, a schema failure or evidence that does not match turns the verdict into `unsure`. The checker stops calling the model for a lab once its recorded spend reaches $3 (`CHECKER_LAB_COST_CAP_USD`); the remaining verdicts become `unsure` for the TA. The key has a budget set at the provider.
-
-**Keys.** The key lives only in the git-ignored `checker/.env` (local runs) and `deploy/.env.worker` on the VM (worker). It is never in the repository, CI, the frontend, the sandbox or a log; `checker/.env.example` lists the variable names without values. Unit and contract tests use a fake model and never call the provider; `MODEL_OFF=1` turns every model call off.
+**Keys.** A key lives only in git-ignored files (`checker/.env` for local runs, `deploy/.env.worker` for the worker) and, for the CI job `eval`, in a repository secret. It is never in the repository, the frontend, the sandbox or a log; the `.env.example` files list names without values. Unit and contract tests use a fake model and never call the provider; `MODEL_OFF=1` turns every model call off.
 
 **Checker command.** From the repository root, after `npm ci` and `npm run build:libs`:
 
@@ -209,7 +137,17 @@ The commands with Docker and the model on are in `PA3.md` and `checker/README.md
 
 ---
 
-## 8. Handover Reference
+## 6. Where to Find Things
+
+| Topic                                                   | File                                                                                    |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Deploy, update and roll back                            | [`deploy/README.md`](deploy/README.md), [`deploy/UPDATE-VM2.md`](deploy/UPDATE-VM2.md)   |
+| Logs, metrics, traces, SLO and alert                    | [`PA5.md`](PA5.md), [`deploy/observability/`](deploy/observability/)                     |
+| Load test                                               | [`load/RESULT.md`](load/RESULT.md)                                                      |
+| Incident of 22 Dec 2026                                 | [post-mortem](docs/postmortem/2026-12-22-load-test-queue-saturation.md)                  |
+| Rules for AI assistants, task briefs, log of AI use     | [`AGENTS.md`](AGENTS.md), [`docs/briefs/`](docs/briefs/), [`AI-LOG.md`](AI-LOG.md)       |
+| Postman collection for publish                          | `backend/postman/`                                                                      |
+| PA#2 handover                                           | [`HANDOVER.md`](HANDOVER.md)                                                            |
 
 ### PA4 held-out (N1-07)
 
@@ -220,6 +158,3 @@ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --pi
 ```
 
 Model host: `generativelanguage.googleapis.com:443`; hỗ trợ `HTTPS_PROXY` HTTP(S) CONNECT. Không commit/nén `marking.env`; nộp riêng cạnh ZIP. Đầu ra và nghiệm thu: [hướng dẫn N1-07](deploy/heldout/README.md). Phần đã kiểm và việc chờ tích hợp được ghi trong [NOTES.md](NOTES.md); chưa khẳng định nghiệm thu Gemini thật.
-
-- API Contract Specification: Refer to `docs/contract/publish.md`.
-- Handover Details & Deliberate Break Recipe for N1: Refer to `backend/HANDOVER.md`.

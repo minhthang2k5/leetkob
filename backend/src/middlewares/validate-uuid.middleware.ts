@@ -6,7 +6,7 @@ export const UUID_V4_REGEX =
 
 /** 400 invalid-request unless the path parameter is a canonical UUID v4 (contract B.1). */
 export function validateUuidParam(
-  name: 'classId' | 'submissionId' | 'labId' | 'verdictId' | 'appealId'
+  name: 'classId' | 'submissionId' | 'labId' | 'verdictId' | 'appealId' | 'constraintId'
 ) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const value = req.params[name];

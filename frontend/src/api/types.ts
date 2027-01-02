@@ -71,6 +71,26 @@ export interface Constraint {
   /** Marks lost when a TA confirms the violation; students see it too (FAQ-06). */
   deduction: number;
   kind: ConstraintKind;
+  /** 1 when created, one more for each edit (PA#6 section 5). */
+  revision: number;
+  /** Null until edited. */
+  updatedAt: string | null;
+}
+
+/** One edit or deletion of a constraint before publish (FAQ-07). */
+export interface ConstraintRevision {
+  id: string;
+  constraintId: string;
+  constraintCode: string;
+  action: 'EDITED' | 'DELETED';
+  oldText: string;
+  /** Null when deleted, like `newDeduction`. */
+  newText: string | null;
+  oldDeduction: number;
+  newDeduction: number | null;
+  createdAt: string;
+  /** Staff only. */
+  changedBy?: string | null;
 }
 
 export interface LabLimits {
@@ -86,6 +106,8 @@ export interface Lab extends LabSummary {
   costCapUsd?: number | null;
   tests: TestCase[];
   constraints: Constraint[];
+  /** The latest edit or deletion of a constraint, or null. */
+  constraintsChangedAt: string | null;
 }
 
 export interface NewLab {
@@ -163,6 +185,8 @@ export interface Verdict {
   requiresReview: boolean;
   isSampled: boolean;
   isReviewed: boolean;
+  /** Its constraint changed and the worker has not checked it again yet (PA#6 section 5.5). */
+  isRechecking: boolean;
   decision: ReviewDecision | null;
   reviewNote: string | null;
   /** Oldest first. */
@@ -271,6 +295,15 @@ export interface Api {
   listLabs(classId: string): Promise<LabSummary[]>;
   createLab(classId: string, lab: NewLab): Promise<Lab>;
   getLab(labId: string): Promise<Lab>;
+  /** PA#6 section 5: reword, or lower the deduction, before publish. */
+  editConstraint(
+    labId: string,
+    constraintId: string,
+    edit: { text?: string; deduction?: number }
+  ): Promise<Constraint>;
+  deleteConstraint(labId: string, constraintId: string): Promise<void>;
+  /** Newest first. */
+  listConstraintRevisions(labId: string): Promise<ConstraintRevision[]>;
   submit(labId: string, code: string): Promise<Submission>;
   listSubmissions(labId: string): Promise<Submission[]>;
   getSubmission(submissionId: string): Promise<SubmissionDetail>;

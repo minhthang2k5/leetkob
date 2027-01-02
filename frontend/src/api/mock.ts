@@ -14,6 +14,7 @@ import type {
   MarkChange,
   ClassSummary,
   Constraint,
+  ConstraintRevision,
   EvidenceLine,
   FinalOutcome,
   JudgeResult,
@@ -69,6 +70,8 @@ interface StoredChange {
 
 const QUEUED_MS = 1200;
 const RUNNING_MS = 3200;
+/** How long a changed constraint stays "being rechecked". */
+const RECHECK_MS = 3000;
 
 let seq = 0;
 function uid(): string {
@@ -95,7 +98,11 @@ function fail(status: number, code: string, detail: string, instance: string): n
     APPEAL_EXISTS: 'appeal-exists',
     APPEAL_NOT_FOUND: 'appeal-not-found',
     APPEAL_DECIDED: 'appeal-decided',
-    SUBMISSION_NOT_COUNTED: 'submission-not-counted'
+    SUBMISSION_NOT_COUNTED: 'submission-not-counted',
+    LAB_PUBLISHED: 'lab-published',
+    CONSTRAINT_NOT_FOUND: 'constraint-not-found',
+    DEDUCTION_INCREASE: 'deduction-increase',
+    RECHECKS_PENDING: 'rechecks-pending'
   };
   throw new ApiError({
     type: `https://leetkob.example/problems/${slug[code] ?? 'internal'}`,
@@ -245,6 +252,8 @@ export function createMockApi(getToken: () => string | null): Api {
   const submissions: StoredSubmission[] = [];
   const appeals: StoredAppeal[] = [];
   const changes: StoredChange[] = [];
+  /** Oldest first. */
+  const revisions: (ConstraintRevision & { labId: string })[] = [];
   const reviews = new Map<
     string,
     Pick<Verdict, 'isReviewed' | 'decision' | 'reviewNote' | 'changes'> & {
@@ -272,8 +281,11 @@ export function createMockApi(getToken: () => string | null): Api {
         code: c.code,
         text: c.text,
         deduction: c.deduction,
-        kind: kindOf(c.text)
+        kind: kindOf(c.text),
+        revision: 1,
+        updatedAt: null
       })),
+      constraintsChangedAt: null,
       status: 'DRAFT',
       publishedAt: null,
       createdAt: new Date(createdAt).toISOString(),
@@ -466,6 +478,14 @@ export function createMockApi(getToken: () => string | null): Api {
         evidence = picks.map(at);
       }
 
+      const isRechecking = recheckingUntil(c) > Date.now();
+      if (isRechecking) {
+        verdict = 'UNSURE';
+        source = 'GUARDRAIL';
+        evidence = [];
+        reason = 'constraint changed';
+      }
+
       const isSampled = verdict === 'PASS' && hash(key) % 10 === 0;
       const stored = reviews.get(key);
       return {
@@ -481,11 +501,30 @@ export function createMockApi(getToken: () => string | null): Api {
         requiresReview: verdict !== 'PASS' || isSampled,
         isSampled,
         isReviewed: stored?.isReviewed ?? false,
+        isRechecking,
         decision: stored?.decision ?? null,
         reviewNote: stored?.reviewNote ?? null,
         changes: stored?.changes ?? []
       };
     });
+  }
+
+  /** The server rechecks the counted submissions after each edit (PA#6 section 5). */
+  function recheckingUntil(c: Constraint): number {
+    return c.updatedAt ? Date.parse(c.updatedAt) + RECHECK_MS : 0;
+  }
+
+  /** The lab and constraint a TA may change now, refused in the order of the contract. */
+  function editable(labId: string, constraintId: string, instance: string) {
+    const u = currentUser(instance);
+    const lab = labFor(labId, u, instance);
+    requireStaff(u, instance);
+    const constraint = lab.constraints.find((c) => c.id === constraintId);
+    if (!constraint) fail(404, 'CONSTRAINT_NOT_FOUND', 'No such constraint.', instance);
+    if (lab.status === 'PUBLISHED') {
+      fail(409, 'LAB_PUBLISHED', 'Marks are already published.', instance);
+    }
+    return { u, lab, constraint };
   }
 
   function queueFor(lab: Lab) {
@@ -759,11 +798,104 @@ export function createMockApi(getToken: () => string | null): Api {
       const lab = labFor(labId, u, instance);
       // Same as the server (contract B.4 / PA#6 §6): no hidden tests or cost cap for a student.
       if (u.role === 'STUDENT') {
-        const { costCapUsd: _hidden, ...studentLab } = lab;
+        const { costCapUsd: _hidden, ...studentLab } = structuredClone(lab);
         void _hidden;
         return delay({ ...studentLab, tests: [] });
       }
-      return delay(lab);
+      // A copy, like a response: the page would not notice a change to the same object.
+      return delay(structuredClone(lab));
+    },
+
+    async editConstraint(labId, constraintId, edit) {
+      const instance = `/v1/labs/${labId}/constraints/${constraintId}`;
+      const { u, lab, constraint: c } = editable(labId, constraintId, instance);
+      const text = edit.text ?? c.text;
+      const deduction = edit.deduction ?? c.deduction;
+      if (deduction > c.deduction) {
+        fail(409, 'DEDUCTION_INCREASE', 'A deduction can only be lowered.', instance);
+      }
+      if (text === c.text && deduction === c.deduction) return delay({ ...c });
+      const at = new Date().toISOString();
+      revisions.push({
+        labId,
+        id: uid(),
+        constraintId,
+        constraintCode: c.code,
+        action: 'EDITED',
+        oldText: c.text,
+        newText: text,
+        oldDeduction: c.deduction,
+        newDeduction: deduction,
+        createdAt: at,
+        changedBy: u.name
+      });
+      // Reviews of the old wording are undone, and the record keeps what they said (FAQ-10).
+      for (const { verdicts } of queueFor(lab).items) {
+        const v = verdicts.find((x) => x.constraintId === constraintId);
+        if (!v || !v.decision) continue;
+        reviews.set(v.id, {
+          isReviewed: false,
+          decision: null,
+          reviewNote: null,
+          changes: [
+            ...v.changes,
+            {
+              id: uid(),
+              from: verdictInForce(v),
+              to: 'UNSURE',
+              note: 'constraint changed',
+              createdAt: at,
+              changedBy: u.name
+            }
+          ]
+        });
+      }
+      Object.assign(c, {
+        text,
+        deduction,
+        kind: kindOf(text),
+        revision: c.revision + 1,
+        updatedAt: at
+      });
+      lab.constraintsChangedAt = at;
+      return delay({ ...c });
+    },
+
+    async deleteConstraint(labId, constraintId) {
+      const instance = `/v1/labs/${labId}/constraints/${constraintId}`;
+      const { u, lab, constraint: c } = editable(labId, constraintId, instance);
+      const at = new Date().toISOString();
+      revisions.push({
+        labId,
+        id: uid(),
+        constraintId,
+        constraintCode: c.code,
+        action: 'DELETED',
+        oldText: c.text,
+        newText: null,
+        oldDeduction: c.deduction,
+        newDeduction: null,
+        createdAt: at,
+        changedBy: u.name
+      });
+      lab.constraints = lab.constraints.filter((x) => x.id !== constraintId);
+      lab.constraintsChangedAt = at;
+      return delay(undefined);
+    },
+
+    async listConstraintRevisions(labId) {
+      const instance = `/v1/labs/${labId}/constraint-revisions`;
+      const u = currentUser(instance);
+      labFor(labId, u, instance);
+      return delay(
+        revisions
+          .filter((r) => r.labId === labId)
+          .reverse()
+          .map(({ labId: _lab, changedBy, ...r }) => {
+            void _lab;
+            return u.role === 'STUDENT' ? r : { ...r, changedBy };
+          })
+      );
     },
 
     async submit(labId, code) {
@@ -864,6 +996,9 @@ export function createMockApi(getToken: () => string | null): Api {
           instance
         );
       }
+      if (original.isRechecking) {
+        fail(409, 'RECHECKS_PENDING', 'The constraint is being rechecked.', instance);
+      }
       const from = verdictInForce(original);
       const to = verdictInForce({ verdict: original.verdict, decision });
       reviews.set(verdictId, {
@@ -914,6 +1049,9 @@ export function createMockApi(getToken: () => string | null): Api {
       }
       if (lab.isOpen) fail(409, 'LAB_OPEN', 'The lab still takes submissions.', instance);
       const { pendingCount } = queueFor(lab);
+      if (lab.constraints.some((c) => recheckingUntil(c) > Date.now())) {
+        fail(409, 'RECHECKS_PENDING', 'Constraints are being rechecked.', instance);
+      }
       if (pendingCount > 0) {
         fail(
           409,

@@ -1,0 +1,37 @@
+name: test-guard
+
+# PA#6 rubric W2.3: a pull request that changes or removes existing tests, fixtures or labels is
+# red until a person other than its author approves that with the label `test-change-approved`.
+# A file of its own, because a label event would otherwise run all of ci.yml again, and its
+# `eval` job calls the model.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test-guard:
+    name: test-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The merge commit of the pull request and its two parents; the first parent is `main`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --test scripts/test-guard.test.mjs
+      # No `if:` on the job or on this step: GitHub counts a skipped required check as passed.
+      # Only the event of adding the label approves, so a later push needs a new approval.
+      - run: node scripts/test-guard.mjs HEAD^1
+        env:
+          TEST_CHANGE_APPROVED: ${{ (github.event.action == 'labeled' && github.event.label.name == 'test-change-approved' && github.event.sender.login != github.event.pull_request.user.login) && '1' || '0' }}

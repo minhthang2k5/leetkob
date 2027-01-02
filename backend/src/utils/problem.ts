@@ -124,6 +124,22 @@ export function sendReviewsPending(
   });
 }
 
+export function sendRechecksPending(
+  res: Response,
+  instance: string,
+  detail = 'The lab still has constraints being rechecked.'
+): Response {
+  const meta = PROBLEM_TYPES.RECHECKS_PENDING;
+  return sendProblem(res, {
+    type: `${PROBLEM_BASE_URI}${meta.slug}`,
+    title: meta.title,
+    status: meta.status,
+    detail,
+    instance,
+    code: meta.code
+  });
+}
+
 export function sendLabOpen(
   res: Response,
   instance: string,

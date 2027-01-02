@@ -154,6 +154,25 @@ export const PROBLEM_TYPES = {
     code: 'LAB_OPEN',
     title: 'Lab still takes submissions'
   },
+  // PA#6: docs/contract/pa6-interfaces.md, section 1 (the types of section 5).
+  CONSTRAINT_NOT_FOUND: {
+    slug: 'constraint-not-found',
+    status: 404,
+    code: 'CONSTRAINT_NOT_FOUND',
+    title: 'Constraint not found'
+  },
+  DEDUCTION_INCREASE: {
+    slug: 'deduction-increase',
+    status: 409,
+    code: 'DEDUCTION_INCREASE',
+    title: 'A deduction can only be lowered'
+  },
+  RECHECKS_PENDING: {
+    slug: 'rechecks-pending',
+    status: 409,
+    code: 'RECHECKS_PENDING',
+    title: 'Constraints are being rechecked'
+  },
   INTERNAL: {
     slug: 'internal',
     status: 500,

@@ -994,7 +994,7 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 - Thêm cột `labs.resampleRequestedAt` ngoài kế hoạch: xóa ràng buộc làm đổi mẫu 10%, mà chỉ worker có seed để rút lại.
 - Brief ghi không sửa test đã có, nhưng `review-validation.spec.ts` không còn qua `typecheck` vì kiểu `Constraint` có thêm hai cột. Thêm hai trường vào dữ liệu mẫu trong commit riêng (`694d618`), không đổi phép kiểm nào.
 
-Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệt migration.
+Rejected: không có. Hữu Thắng và Quang duyệt PR #57 ngày 2026-12-30, không yêu cầu sửa.
 
 Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
 
@@ -1058,3 +1058,50 @@ Changed (`27a08e6`, `8e5d37c`, `d8272b4`):
 Rejected: khóa `submissions` rồi mới khóa `labs` ở `finish()`, đóng khoản giữ chỗ khi recheck lỗi, và gộp mã nguồn B1/B3 của nhánh khác vào nhánh B4, để tránh deadlock với API sửa/xóa ràng buộc của N0, không để lỗi lặp lại vượt trần chi phí, và giữ PR B4 độc lập hoàn toàn với các PR còn lại.
 
 Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `worker/tests/recheck.integration.spec.ts` (8/8), `worker/tests/queue.integration.spec.ts` (27/27), `worker/tests/parallel-spend.integration.spec.ts` (3/3), `node scripts/check-eval-data.mjs`. Tiếp tục xác nhận trên GitHub Actions CI sau khi push.
+
+## 2027-01-02 — N0: A3, CI trên `main` và job `test-guard`
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: cho CI chạy khi push vào `main` và thêm job `test-guard` rồi dừng, theo brief [`docs/briefs/a3-ci-test-guard.md`](docs/briefs/a3-ci-test-guard.md) (`9904099`, cũng do trợ lý soạn từ kế hoạch nhóm chọn).
+
+Kept: script `scripts/test-guard.mjs` và test của nó (`b1adf3c`); workflow riêng `test-guard.yml`, `ci.yml` chỉ thêm `branches: [main]`, hai người giữ script trong `CODEOWNERS` (`3dc1d5b`). Tách workflow riêng vì sự kiện gắn nhãn sẽ chạy lại cả `ci.yml`, trong đó job `eval` gọi model.
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Bản đầu báo đỏ khi thêm một script sau `"test"` trong `package.json`, vì dòng đó thêm dấu phẩy; đã bỏ qua dấu phẩy.
+- Cố ý làm hỏng script thì có một lần test không bắt được: bỏ nhánh "file bị xóa" vẫn qua 22/22. Thêm một ca kiểm đúng thông báo.
+
+Rejected (trợ lý cân nhắc rồi bỏ): để chính tác giả PR gắn nhãn duyệt, và để nhãn cũ còn hiệu lực sau khi push thêm. Chỉ tính khi người khác tác giả gắn nhãn, và phải gắn lại sau mỗi lần push.
+
+Verified (máy local): `node --test scripts/test-guard.test.mjs` 23/23; `lint`, `format:check`, `typecheck` đạt. Chạy trên 10 PR đã gộp: đỏ ở #48, #51, #56, #57, #59, #60 (đều có sửa dòng test cũ), đạt ở #47, #49, #58, #61. Chưa chạy trên GitHub Actions, nên bước gắn nhãn và CI khi push vào `main` chưa được kiểm thật. Không chạy lại test backend, worker, sandbox vì không đổi code của chúng. Giới hạn: job không biết sửa đúng hay sai, và không bắt được dòng mới thêm vào làm test yếu đi, trừ `.skip`, `.only` và các dạng tương tự.
+
+## 2027-01-02 — N0: A2, sửa và xóa ràng buộc khi lab chưa công bố (`FAQ-07`)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: API và giao diện của `pa6-interfaces.md` mục 5, 5.1, 5.4, 5.5, trên cùng nhánh với A3, theo brief [`docs/briefs/a2-constraint-edits.md`](docs/briefs/a2-constraint-edits.md) (`1d6ff72`, do trợ lý soạn).
+
+Kept: `constraints.service.ts` cùng ba đường `PATCH`, `DELETE`, `GET constraint-revisions` (`ac84138`); mọi thao tác khóa hàng `labs` trước, như worker và publish, nên không có bản sửa nào lọt sau khi công bố. Giao diện sửa, xóa, lịch sử cho sinh viên, trạng thái "Đang soát lại" ở hàng đợi review và trang công bố (`13d3587`).
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Brief ghi không sửa kỳ vọng test cũ, nhưng hai test liệt kê đủ trường của `Constraint` và `Verdict`, mà contract thêm `revision`, `updatedAt`, `isRechecking`. Thêm đúng các trường đó trong commit riêng, trước code (`651ce8b`); dữ liệu mẫu ở frontend thêm hai trường (`ebae621`).
+- Chuyển luật "không giữ nguyên một `UNSURE`" (FAQ-09) vào trong transaction của review: nếu worker vừa soát lại xong, verdict có thể khác cái TA đang nhìn. Hệ quả: lab đã công bố trả `409 LAB_PUBLISHED` trước lỗi `400` này.
+- Xem trên giao diện thật mới thấy danh sách bài hiện hai nhãn bị rớt hàng; sửa ở `0918164`.
+
+Rejected (trợ lý cân nhắc rồi bỏ): soát lại mọi bài nộp thay vì chỉ bài được tính, vì tốn lượt gọi model cho bài không mang điểm; xóa dòng verdict khi sửa, vì mất nhật ký của FAQ-10.
+
+Verified (máy local, Postgres 16 tạm): backend 211/211 (thêm 21), worker 93/93 với sandbox thật, frontend 83/83; `lint`, `format:check`, `typecheck`, `vite build` đạt. Cố ý làm hỏng code 5 cách (bỏ khóa lab, bỏ khóa verdict, bỏ chặn review, bỏ chờ rút mẫu, soát cả bài cũ): test đều đỏ. Chạy API, worker, sandbox thật với `MODEL_OFF=1`: sửa C1 và xóa C2 khi một bài đang chấm, bài đó được soát theo câu chữ mới; sau đó review, công bố. Chạy lại ở máy local với Qwen-27B thật (FIT-AI): sửa một ràng buộc do model chấm của lab có 2 bài, worker gọi đúng 2 lượt soát lại, tổng 4 lượt cả lần chấm đầu hết `$0.00114`; bài merge sort dùng vòng lặp đổi từ `VIOLATION` sang `PASS` khi câu chữ nói rõ cách đó được chấp nhận. Chưa chạy CI, chưa chạy trên VM.
+
+## 2027-01-02 — N0: A4, `AGENTS.md` và `README.md`; A5, bản nháp tự đánh giá
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: cập nhật hai file theo brief [`docs/briefs/a4-agents-readme.md`](docs/briefs/a4-agents-readme.md) (`ddd7315`, do trợ lý soạn), rồi dựng bản nháp tự đánh giá PA#6 theo mẫu của thầy (A5 không có brief riêng).
+
+Kept: `AGENTS.md` (`be99fa4`) có contract PA#5, PA#6, model, cổng, luật nghiệp vụ, quy trình brief và `test-guard`, cùng ba luật rút từ lỗi thật của PA#6. `README.md` (`b0de17e`) viết lại cho cả hệ thống. Bản nháp [`docs/pa6/self-assessment.md`](docs/pa6/self-assessment.md), chỗ chưa có bằng chứng ghi `[TODO ai: việc gì]`.
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Luật về khóa model ghi khóa không được có ở CI, trong khi job `eval` đọc khóa từ repository secret từ PA#4. Sửa cho đúng sự thật; không nới luật nào khác.
+- Bản nháp đầu ghi brief B4 có nêu test không được sửa, và dẫn nhầm lượt CI đỏ của PR #26. Mở brief và log CI ra đối chiếu thì thấy sai; đã sửa cả hai.
+- Dòng Rejected của mục A1 còn ghi "chờ duyệt" dù PR #57 đã được duyệt; cập nhật.
+
+Rejected (trợ lý cân nhắc rồi bỏ): tự điền tỉ lệ đóng góp, điểm F1–F11 và tổng điểm. Cả nhóm phải chốt sau buổi tập demo.
+
+Verified: mọi đường dẫn và mã commit trong ba file đều tồn tại. Làm theo README trên bản clone mới với database riêng: cài đặt, migrate, tạo tài khoản, build, API và worker đều chạy; bước `docker compose up` bỏ qua vì cổng 5432 đang có Postgres. Xuất thử PDF, các bảng còn nguyên.
