@@ -1073,3 +1073,19 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 Rejected (trợ lý cân nhắc rồi bỏ): để chính tác giả PR gắn nhãn duyệt, và để nhãn cũ còn hiệu lực sau khi push thêm. Chỉ tính khi người khác tác giả gắn nhãn, và phải gắn lại sau mỗi lần push.
 
 Verified (máy local): `node --test scripts/test-guard.test.mjs` 23/23; `lint`, `format:check`, `typecheck` đạt. Chạy trên 10 PR đã gộp: đỏ ở #48, #51, #56, #57, #59, #60 (đều có sửa dòng test cũ), đạt ở #47, #49, #58, #61. Chưa chạy trên GitHub Actions, nên bước gắn nhãn và CI khi push vào `main` chưa được kiểm thật. Không chạy lại test backend, worker, sandbox vì không đổi code của chúng. Giới hạn: job không biết sửa đúng hay sai, và không bắt được dòng mới thêm vào làm test yếu đi, trừ `.skip`, `.only` và các dạng tương tự.
+
+## 2027-01-02 — N0: A2, sửa và xóa ràng buộc khi lab chưa công bố (`FAQ-07`)
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: API và giao diện của `pa6-interfaces.md` mục 5, 5.1, 5.4, 5.5, trên cùng nhánh với A3, theo brief [`docs/briefs/a2-constraint-edits.md`](docs/briefs/a2-constraint-edits.md) (`1d6ff72`, do trợ lý soạn).
+
+Kept: `constraints.service.ts` cùng ba đường `PATCH`, `DELETE`, `GET constraint-revisions` (`ac84138`); mọi thao tác khóa hàng `labs` trước, như worker và publish, nên không có bản sửa nào lọt sau khi công bố. Giao diện sửa, xóa, lịch sử cho sinh viên, trạng thái "Đang soát lại" ở hàng đợi review và trang công bố (`13d3587`).
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Brief ghi không sửa kỳ vọng test cũ, nhưng hai test liệt kê đủ trường của `Constraint` và `Verdict`, mà contract thêm `revision`, `updatedAt`, `isRechecking`. Thêm đúng các trường đó trong commit riêng, trước code (`651ce8b`); dữ liệu mẫu ở frontend thêm hai trường (`ebae621`).
+- Chuyển luật "không giữ nguyên một `UNSURE`" (FAQ-09) vào trong transaction của review: nếu worker vừa soát lại xong, verdict có thể khác cái TA đang nhìn. Hệ quả: lab đã công bố trả `409 LAB_PUBLISHED` trước lỗi `400` này.
+- Xem trên giao diện thật mới thấy danh sách bài hiện hai nhãn bị rớt hàng; sửa ở `0918164`.
+
+Rejected (trợ lý cân nhắc rồi bỏ): soát lại mọi bài nộp thay vì chỉ bài được tính, vì tốn lượt gọi model cho bài không mang điểm; xóa dòng verdict khi sửa, vì mất nhật ký của FAQ-10.
+
+Verified (máy local, Postgres 16 tạm): backend 211/211 (thêm 21), worker 93/93 với sandbox thật, frontend 83/83; `lint`, `format:check`, `typecheck`, `vite build` đạt. Cố ý làm hỏng code 5 cách (bỏ khóa lab, bỏ khóa verdict, bỏ chặn review, bỏ chờ rút mẫu, soát cả bài cũ): test đều đỏ. Chạy API, worker, sandbox thật với `MODEL_OFF=1`: sửa C1 và xóa C2 khi một bài đang chấm, bài đó được soát theo câu chữ mới; sau đó review, công bố. Chưa thử với model thật, chưa chạy CI, chưa chạy trên VM.
