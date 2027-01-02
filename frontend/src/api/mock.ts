@@ -102,7 +102,11 @@ function fail(status: number, code: string, detail: string, instance: string): n
     LAB_PUBLISHED: 'lab-published',
     CONSTRAINT_NOT_FOUND: 'constraint-not-found',
     DEDUCTION_INCREASE: 'deduction-increase',
-    RECHECKS_PENDING: 'rechecks-pending'
+    RECHECKS_PENDING: 'rechecks-pending',
+    CLASS_NOT_FOUND: 'class-not-found',
+    CLASS_CODE_EXISTS: 'class-code-exists',
+    USER_NOT_FOUND: 'user-not-found',
+    USER_ROLE_MISMATCH: 'user-role-mismatch'
   };
   throw new ApiError({
     type: `https://leetkob.example/problems/${slug[code] ?? 'internal'}`,
@@ -737,8 +741,114 @@ export function createMockApi(getToken: () => string | null): Api {
       const u = currentUser('/v1/me');
       return delay({
         user: { id: u.id, name: u.name, role: u.role, username: u.username },
-        classes: classes.filter((c) => u.classIds.includes(c.id))
+        classes:
+          u.role === 'ADMIN'
+            ? [...classes]
+            : classes.filter((c) => u.classIds.includes(c.id))
       });
+    },
+
+    async createClass(input) {
+      const instance = '/v1/classes';
+      const u = currentUser(instance);
+      const code = input.code.trim();
+      const name = input.name.trim();
+      if (!code || code.length > 32 || !name || name.length > 200) {
+        fail(400, 'INVALID_REQUEST', 'Code and name are required.', instance);
+      }
+      if (u.role !== 'ADMIN') {
+        fail(403, 'FORBIDDEN', 'Only an admin can create a class.', instance);
+      }
+      if (classes.some((c) => c.code === code)) {
+        fail(409, 'CLASS_CODE_EXISTS', 'Class code already used.', instance);
+      }
+      const created = { id: uid(), code, name };
+      classes.push(created);
+      if (!u.classIds.includes(created.id)) u.classIds.push(created.id);
+      return delay({ ...created });
+    },
+
+    async getClassMembers(classId) {
+      const instance = `/v1/classes/${classId}/members`;
+      const u = currentUser(instance);
+      const cls = classes.find((c) => c.id === classId);
+      if (!cls) fail(404, 'CLASS_NOT_FOUND', 'Class not found.', instance);
+      if (u.role !== 'ADMIN' && (u.role !== 'TA' || !u.classIds.includes(classId))) {
+        fail(403, 'FORBIDDEN', 'Only a TA of this class or an admin can view.', instance);
+      }
+      const byName = (a: { name: string }, b: { name: string }) =>
+        a.name.localeCompare(b.name);
+      return delay({
+        class: { ...cls },
+        tas: users
+          .filter((x) => x.role === 'TA' && x.classIds.includes(classId))
+          .map(({ id, name, username }) => ({ id, name, username }))
+          .sort(byName),
+        students: users
+          .filter((x) => x.role === 'STUDENT' && x.classIds.includes(classId))
+          .map(({ id, name, username }) => ({ id, name, username }))
+          .sort(byName)
+      });
+    },
+
+    async assignClassTa(classId, username) {
+      const instance = `/v1/classes/${classId}/tas`;
+      const u = currentUser(instance);
+      const trimmed = username.trim();
+      if (!trimmed || trimmed.length > 100) {
+        fail(400, 'INVALID_REQUEST', 'Username is required.', instance);
+      }
+      if (!classes.some((c) => c.id === classId)) {
+        fail(404, 'CLASS_NOT_FOUND', 'Class not found.', instance);
+      }
+      if (u.role !== 'ADMIN') {
+        fail(403, 'FORBIDDEN', 'Only an admin can assign TAs.', instance);
+      }
+      const target = users.find((x) => x.username === trimmed);
+      if (!target) fail(404, 'USER_NOT_FOUND', 'User not found.', instance);
+      if (target.role !== 'TA') {
+        fail(409, 'USER_ROLE_MISMATCH', 'Account is not a TA.', instance);
+      }
+      if (!target.classIds.includes(classId)) target.classIds.push(classId);
+      return delay({ id: target.id, name: target.name, username: target.username });
+    },
+
+    async removeClassTa(classId, userId) {
+      const instance = `/v1/classes/${classId}/tas/${userId}`;
+      const u = currentUser(instance);
+      if (!classes.some((c) => c.id === classId)) {
+        fail(404, 'CLASS_NOT_FOUND', 'Class not found.', instance);
+      }
+      if (u.role !== 'ADMIN') {
+        fail(403, 'FORBIDDEN', 'Only an admin can remove TAs.', instance);
+      }
+      const target = users.find((x) => x.id === userId && x.role === 'TA');
+      if (target) {
+        target.classIds = target.classIds.filter((id) => id !== classId);
+      }
+      return delay(undefined);
+    },
+
+    async enrollClassStudent(classId, username) {
+      const instance = `/v1/classes/${classId}/students`;
+      const u = currentUser(instance);
+      const trimmed = username.trim();
+      if (!trimmed || trimmed.length > 100) {
+        fail(400, 'INVALID_REQUEST', 'Username is required.', instance);
+      }
+      if (!classes.some((c) => c.id === classId)) {
+        fail(404, 'CLASS_NOT_FOUND', 'Class not found.', instance);
+      }
+      if (u.role !== 'ADMIN' && (u.role !== 'TA' || !u.classIds.includes(classId))) {
+        fail(403, 'FORBIDDEN', 'Only a TA of this class or an admin can add.', instance);
+      }
+      const target = users.find((x) => x.username === trimmed);
+      if (!target) fail(404, 'USER_NOT_FOUND', 'User not found.', instance);
+      if (target.role !== 'STUDENT') {
+        fail(409, 'USER_ROLE_MISMATCH', 'Account is not a student.', instance);
+      }
+      if (!target.classIds.includes(classId)) target.classIds.push(classId);
+      return delay({ id: target.id, name: target.name, username: target.username });
     },
 
     async listLabs(classId) {

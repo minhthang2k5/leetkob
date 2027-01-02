@@ -97,7 +97,9 @@ const PATHS: Record<string, string> = {
   back: 'M15 6l-6 6 6 6',
   appeal: 'M5 5h14v10H9l-4 4zM9 9h6M9 12h4',
   calendar: 'M5 6h14v13H5zM5 10h14M9 4v3M15 4v3',
-  publish: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5'
+  publish: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5',
+  users:
+    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
 };
 
 /** Simple stroke icons; decorative, so hidden from assistive tech. */

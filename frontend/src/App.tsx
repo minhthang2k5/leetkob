@@ -6,6 +6,7 @@ import { Layout } from './components/Layout';
 import { Loading } from './components/Feedback';
 import { LoginPage } from './pages/LoginPage';
 import { LabsPage } from './pages/LabsPage';
+import { ClassesPage } from './pages/ClassesPage';
 import {
   AppealsOverviewPage,
   MarksOverviewPage,
@@ -51,6 +52,7 @@ export function App() {
         }
       >
         <Route index element={<LabsPage />} />
+        <Route path="classes" element={staffOnly(<ClassesPage />)} />
         <Route path="classes/:classId" element={<LabsPage />} />
         <Route path="review" element={staffOnly(<ReviewOverviewPage />)} />
         <Route path="publish" element={staffOnly(<PublishOverviewPage />)} />

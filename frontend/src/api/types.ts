@@ -16,6 +16,18 @@ export interface ClassSummary {
   name: string;
 }
 
+export interface Member {
+  id: string;
+  name: string;
+  username: string;
+}
+
+export interface ClassMembers {
+  class: ClassSummary;
+  tas: Member[];
+  students: Member[];
+}
+
 export interface Me {
   user: User;
   classes: ClassSummary[];
@@ -292,6 +304,12 @@ export interface PublishReceipt {
 export interface Api {
   login(username: string, password: string): Promise<{ token: string; user: User }>;
   me(): Promise<Me>;
+  /** PA#6 section 2: classes and members (FAQ-01). */
+  createClass(input: { code: string; name: string }): Promise<ClassSummary>;
+  getClassMembers(classId: string): Promise<ClassMembers>;
+  assignClassTa(classId: string, username: string): Promise<Member>;
+  removeClassTa(classId: string, userId: string): Promise<void>;
+  enrollClassStudent(classId: string, username: string): Promise<Member>;
   listLabs(classId: string): Promise<LabSummary[]>;
   createLab(classId: string, lab: NewLab): Promise<Lab>;
   getLab(labId: string): Promise<Lab>;
