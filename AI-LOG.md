@@ -1150,3 +1150,16 @@ Changed (trợ lý tự kiểm khi làm, chưa có người review):
 Rejected: thêm API xóa sinh viên khỏi lớp hay sinh mã mời lớp học (trái phạm vi `pa6-interfaces.md` mục 2); sửa các file test contract/mock cũ (toàn bộ test mới đặt ở file mới để `test-guard` xanh).
 
 Verified (máy local): root `npm run format:check`, `npm run lint`, `npm run typecheck` (đủ 5 workspace); frontend `lint` (0 errors), `typecheck`, `vitest run` 12/12 file (85/85 tests), `vite build`; `node scripts/check-eval-data.mjs` và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy `backend/tests/contract/classes.contract.spec.ts` trên Postgres test DB local (sẽ chạy trên GitHub Actions CI khi mở PR).
+
+## 2027-01-02 — N2: C3, tự viết và gán nhãn tay bộ ca kiểm thử mới (`eval/own-cases/`)
+
+Tool: none.
+Asked for: không dùng trợ lý AI. Tự viết 2 bài giải C++ mới (`custom-insertion/s10.cpp` — bẫy lambda cục bộ trùng tên `sort` trong phạm vi `using namespace std`, và `custom-insertion/s11.cpp` — vi phạm ngữ nghĩa cài đặt selection sort thay vì insertion sort) và tự gán 4 nhãn tương ứng ở cuối `eval/own-cases/labels.jsonl` (`4a95d05`).
+
+Kept: toàn bộ 2 file `.cpp`, 4 dòng nhãn mới trong `eval/own-cases/labels.jsonl` và 2 dòng mô tả trong `eval/own-cases/README.md` (`4a95d05`).
+
+Changed: không sửa bất kỳ dòng nhãn cũ nào (chỉ nối thêm 4 dòng ở cuối file) để giữ nguyên tập nhãn gốc và để `test-guard` xanh.
+
+Rejected: dùng LLM sinh bài mẫu hoặc gán nhãn cho `eval/own-cases/labels.jsonl`. Lý do: nhãn đánh giá là thước đo độc lập để chấm chính trợ lý AI và bộ kiểm tra; nếu để trợ lý tự viết đáp án thì phép đo không còn khách quan (`W4.3`).
+
+Verified (máy local): kiểm tra cú pháp JSONL (28/28 dòng hợp lệ), chạy CLI `MODEL_OFF=1 node checker/dist/cli.js eval/own-cases` ra đủ 28 predictions (`s10` và `s11` đều `C1 = pass`, `C2 = unsure` chờ model thật ở CI `eval`), `node scripts/check-eval-data.mjs` và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt.
