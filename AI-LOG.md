@@ -1135,3 +1135,18 @@ Changed (trợ lý tự kiểm khi làm, chưa có người review):
 Rejected: retry trên mã lỗi phía client như `400`, `401`, `422` (vì không phải lỗi tạm thời, thử lại vô ích và chậm hàng đợi) hoặc chờ `setTimeout` không gắn `AbortSignal` (sẽ kéo dài vượt `timeoutMs`).
 
 Verified (máy local): `MODEL_OFF=1 npm test -w @leetkob/checker` 21/21 file (114/114 tests, thêm 5 test mới), `worker/tests/config.spec.ts` + `config-retry.spec.ts` 15/15 tests, `format:check`, `lint`, `typecheck` của `@leetkob/checker` và `@leetkob/worker`, và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy integration tests cần Docker/Postgres và chưa chạy CI.
+
+## 2027-01-02 — N2: C2, quản lý lớp học và thành viên (`FAQ-01`)
+
+Tool: Antigravity (Google Gemini).
+Asked for: triển khai 5 endpoint quản lý lớp học và thành viên ở `backend/` cùng màn hình `ClassesPage` ở `frontend/` theo brief [`docs/briefs/c2-classes-members.md`](docs/briefs/c2-classes-members.md) (`0e8cf23`) và `docs/contract/pa6-interfaces.md` mục 1–2.
+
+Kept: backend API + 3 mã lỗi RFC 9457 (`CLASS_CODE_EXISTS`, `USER_NOT_FOUND`, `USER_ROLE_MISMATCH`) + file test contract mới `backend/tests/contract/classes.contract.spec.ts` (`e19259b`); frontend client (`types.ts`, `http.ts`, `mock.ts`, `problem.ts`), `AuthContext.refreshMe()`, trang `ClassesPage.tsx` và file test mới `frontend/src/api/classes.test.ts` (`565fa6a`).
+
+Changed (trợ lý tự kiểm khi làm, chưa có người review):
+- Sửa chữ ký gọi `expectProblem` trong `backend/tests/contract/classes.contract.spec.ts` sang đúng 5 tham số theo `backend/tests/helpers/problem.ts` sau khi `tsc --noEmit` báo lỗi.
+- Sửa test mock trong `frontend/src/api/classes.test.ts` dùng `MOCK_PASSWORD` thay vì `'admin'` và bổ sung 4 slug lỗi lớp/tài khoản vào bảng `slug` của `frontend/src/api/mock.ts` sau lần chạy `vitest` đầu tiên bị đỏ.
+
+Rejected: thêm API xóa sinh viên khỏi lớp hay sinh mã mời lớp học (trái phạm vi `pa6-interfaces.md` mục 2); sửa các file test contract/mock cũ (toàn bộ test mới đặt ở file mới để `test-guard` xanh).
+
+Verified (máy local): root `npm run format:check`, `npm run lint`, `npm run typecheck` (đủ 5 workspace); frontend `lint` (0 errors), `typecheck`, `vitest run` 12/12 file (85/85 tests), `vite build`; `node scripts/check-eval-data.mjs` và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy `backend/tests/contract/classes.contract.spec.ts` trên Postgres test DB local (sẽ chạy trên GitHub Actions CI khi mở PR).
