@@ -5,6 +5,7 @@ import {
   sendForbidden,
   sendLabOpen,
   sendNotFound,
+  sendRechecksPending,
   sendReviewsPending,
   sendSubmissionsPending,
   sendInternalError
@@ -44,6 +45,9 @@ export async function publishLabHandler(
           return;
         case 'SUBMISSIONS_PENDING':
           sendSubmissionsPending(res, instance, error.message);
+          return;
+        case 'RECHECKS_PENDING':
+          sendRechecksPending(res, instance, error.message);
           return;
         case 'REVIEWS_PENDING':
           sendReviewsPending(res, instance, error.message);

@@ -1,4 +1,11 @@
-import { LabStatus, Prisma, ReviewVerdict, Role, SubmissionStatus } from '@prisma/client';
+import {
+  LabStatus,
+  Prisma,
+  RecheckStatus,
+  ReviewVerdict,
+  Role,
+  SubmissionStatus
+} from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { AuthenticatedUser } from '../types/auth';
 import { countedSubmissionIds, isOpen } from './counted.service';
@@ -22,6 +29,12 @@ export function pendingReviewWhere(
   };
 }
 
+/** A recheck the worker still has to do; until then the verdict only says "waiting". */
+export const UNFINISHED_RECHECK: RecheckStatus[] = [
+  RecheckStatus.QUEUED,
+  RecheckStatus.RUNNING
+];
+
 export interface PublishResult {
   receipt: {
     labId: string;
@@ -37,6 +50,7 @@ export type PublishErrorType =
   | 'FORBIDDEN_CLASS'
   | 'LAB_OPEN'
   | 'SUBMISSIONS_PENDING'
+  | 'RECHECKS_PENDING'
   | 'REVIEWS_PENDING';
 
 export class PublishError extends Error {
@@ -102,9 +116,10 @@ export async function publishLab(
         publishedAt: Date | null;
         dueAt: Date | null;
         closedAt: Date | null;
+        resampleRequestedAt: Date | null;
       }>
     >`
-      SELECT status::text AS status, "publishedAt", "dueAt", "closedAt"
+      SELECT status::text AS status, "publishedAt", "dueAt", "closedAt", "resampleRequestedAt"
       FROM labs
       WHERE id = ${labId}
       FOR UPDATE
@@ -145,6 +160,19 @@ export async function publishLab(
         'SUBMISSIONS_PENDING',
         `Lab ${labId} has ${pendingSubmissionsCount} queued or running submissions.`,
         { pendingSubmissionsCount }
+      );
+    }
+
+    // Step 7a': Wait for rechecks and the PASS sample (pa6-interfaces.md section 5.5)
+    const pendingRechecks = await tx.constraintRecheck.count({
+      where: { submission: { labId }, status: { in: UNFINISHED_RECHECK } }
+    });
+    if (pendingRechecks > 0 || locked[0].resampleRequestedAt) {
+      throw new PublishError(
+        'RECHECKS_PENDING',
+        pendingRechecks > 0
+          ? `Lab ${labId} has ${pendingRechecks} verdicts being rechecked after a constraint changed.`
+          : `Lab ${labId} is redrawing its review sample after a constraint was deleted.`
       );
     }
 

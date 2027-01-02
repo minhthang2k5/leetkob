@@ -3,11 +3,17 @@ import { AuthenticatedRequest } from '../types/auth';
 import { ProblemErrorDetail } from '../types/problem';
 import { ApiError, respond } from '../utils/api-error';
 import {
+  validateConstraintEdit,
   validateNewLab,
   validateNewSubmission,
   validateReview
 } from '../validation/lab.validation';
 import { closeLab, createLab, getLab, listLabs } from '../services/labs.service';
+import {
+  deleteConstraint,
+  editConstraint,
+  listConstraintRevisions
+} from '../services/constraints.service';
 import {
   getSubmission,
   listSubmissions,
@@ -52,6 +58,25 @@ export const getLabHandler = (req: AuthenticatedRequest, res: Response) =>
 
 export const closeLabHandler = (req: AuthenticatedRequest, res: Response) =>
   respond(res, req.originalUrl, 200, () => closeLab(req.user!, req.params.labId));
+
+// PA#6 section 5: constraints of a lab that is not published.
+export const editConstraintHandler = (req: AuthenticatedRequest, res: Response) =>
+  respond(res, req.originalUrl, 200, async () => {
+    const parsed = validateConstraintEdit(req.body);
+    if (!parsed.ok) throw invalid(parsed.errors);
+    const { labId, constraintId } = req.params;
+    return editConstraint(req.user!, labId, constraintId, parsed.value);
+  });
+
+export const deleteConstraintHandler = (req: AuthenticatedRequest, res: Response) =>
+  respond(res, req.originalUrl, 204, () =>
+    deleteConstraint(req.user!, req.params.labId, req.params.constraintId)
+  );
+
+export const constraintRevisionsHandler = (req: AuthenticatedRequest, res: Response) =>
+  respond(res, req.originalUrl, 200, () =>
+    listConstraintRevisions(req.user!, req.params.labId)
+  );
 
 export const submitHandler = (req: AuthenticatedRequest, res: Response) =>
   respond(res, req.originalUrl, 202, async () => {

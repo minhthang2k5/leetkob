@@ -31,7 +31,11 @@ export function toLabSummary(lab: Lab, now: Date = new Date()) {
  * could not read beforehand (FAQ-06).
  */
 export function toLab(
-  lab: Lab & { tests: TestCase[]; constraints: Constraint[] },
+  lab: Lab & {
+    tests: TestCase[];
+    constraints: Constraint[];
+    constraintRevisions: { createdAt: Date }[];
+  },
   isStaff: boolean
 ) {
   return {
@@ -47,13 +51,21 @@ export function toLab(
       ? lab.tests.map((t) => ({ input: t.input, expectedOutput: t.expectedOutput }))
       : [],
     // C1, C2, ..., C10: numeric order, not string order.
-    constraints: [...lab.constraints].sort(byCode).map((c) => ({
-      id: c.id,
-      code: c.code,
-      text: c.text,
-      kind: c.kind,
-      deduction: c.deduction
-    }))
+    constraints: [...lab.constraints].sort(byCode).map(toConstraint),
+    constraintsChangedAt: lab.constraintRevisions[0]?.createdAt.toISOString() ?? null
+  };
+}
+
+/** With `revision` and `updatedAt`, students see that a rule changed (PA#6, section 5). */
+export function toConstraint(c: Constraint) {
+  return {
+    id: c.id,
+    code: c.code,
+    text: c.text,
+    kind: c.kind,
+    deduction: c.deduction,
+    revision: c.revision,
+    updatedAt: c.updatedAt?.toISOString() ?? null
   };
 }
 
@@ -63,7 +75,13 @@ function byCode(a: Constraint, b: Constraint): number {
 
 const withDetails = {
   tests: { orderBy: { position: 'asc' } },
-  constraints: true
+  constraints: true,
+  // The latest edit or deletion only.
+  constraintRevisions: {
+    orderBy: { seq: 'desc' },
+    take: 1,
+    select: { createdAt: true }
+  }
 } as const;
 
 /** Contract B.4 `stats`: the numbers on a TA's lab card. */

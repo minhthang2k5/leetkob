@@ -104,6 +104,45 @@ function deadline(errors: ProblemErrorDetail[], value: unknown, now: Date): Date
   return at;
 }
 
+function deduction(
+  errors: ProblemErrorDetail[],
+  pointer: string,
+  value: unknown
+): number {
+  const max = LAB_LIMITS.deduction;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
+    errors.push({ pointer, detail: `Must be an integer from 0 to ${max}.` });
+  }
+  return typeof value === 'number' ? value : 0;
+}
+
+export interface ConstraintEdit {
+  text?: string;
+  deduction?: number;
+}
+
+/** PA#6 section 5: at least one of `text` and `deduction`, with the limits of a new lab. */
+export function validateConstraintEdit(body: unknown): Result<ConstraintEdit> {
+  if (!isObject(body)) {
+    return {
+      ok: false,
+      errors: [{ pointer: '', detail: 'Body must be a JSON object.' }]
+    };
+  }
+  const errors: ProblemErrorDetail[] = [];
+  const value: ConstraintEdit = {};
+  if (body.text !== undefined) {
+    value.text = text(errors, '/text', body.text, 1, LAB_LIMITS.constraintText);
+  }
+  if (body.deduction !== undefined) {
+    value.deduction = deduction(errors, '/deduction', body.deduction);
+  }
+  if (body.text === undefined && body.deduction === undefined) {
+    errors.push({ pointer: '', detail: 'Send text, deduction or both.' });
+  }
+  return errors.length ? { ok: false, errors } : { ok: true, value };
+}
+
 export function validateNewLab(body: unknown, now: Date = new Date()): Result<NewLab> {
   if (!isObject(body)) {
     return {
@@ -147,17 +186,10 @@ export function validateNewLab(body: unknown, now: Date = new Date()): Result<Ne
         errors.push({ pointer: `${p}/code`, detail: `Code "${code}" is used twice.` });
       }
       seen.add(code);
-      const d = c.deduction;
-      if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > L.deduction) {
-        errors.push({
-          pointer: `${p}/deduction`,
-          detail: `Must be an integer from 0 to ${L.deduction}.`
-        });
-      }
       return {
         code,
-        text: text(errors, `${p}/text`, c.text, 1, L.constraintText),
-        deduction: typeof d === 'number' ? d : 0
+        deduction: deduction(errors, `${p}/deduction`, c.deduction),
+        text: text(errors, `${p}/text`, c.text, 1, L.constraintText)
       };
     }
   );
