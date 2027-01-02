@@ -1120,3 +1120,18 @@ Changed (trợ lý tự kiểm khi làm, chưa có người review):
 Rejected: sửa các file test cũ trong `checker/tests/hard-rules.spec.ts` hoặc mở rộng `isLocallyShadowed` sang khai báo toàn cục tùy ý vì có thể gây bắt sót; toàn bộ ca mới được đặt trong file `hard-rules-pa6.spec.ts`.
 
 Verified (máy local): `MODEL_OFF=1 npm test -w @leetkob/checker` 20/20 file (109/109 tests, thêm 9 test mới), `format:check`, `lint`, `typecheck` của `@leetkob/checker` và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy CI và chưa chạy lại `eval` với model thật.
+
+## 2027-01-02 — N2: C4, retry ngắn có giới hạn và nhận biết timeout khi gọi model (`FU-4`)
+
+Tool: Antigravity (Google Gemini).
+Asked for: hoàn tất hạng mục `FU-4` của post-mortem `2026-12-22` theo brief [`docs/briefs/c4-model-retry.md`](docs/briefs/c4-model-retry.md) (`b5ad6ce`): bổ sung retry ngắn có jitter và hủy chờ ngay khi `AbortSignal` nổ cho các lỗi HTTP tạm thời (`429`, `502`, `503`, `504`) trong `OpenAiCompatJudge` và `GeminiJudge`, bật mặc định retry ngắn ở `worker/src/config.ts`.
+
+Kept: `checker/src/openai-compat-judge.ts`, `checker/src/gemini-judge.ts`, `worker/src/config.ts`, cập nhật `FU-4` sang `Done` trong `docs/postmortem/2026-12-22-load-test-queue-saturation.md`, kèm 2 file test mới `checker/tests/model-retry.spec.ts` và `worker/tests/config-retry.spec.ts` (`430e99c`).
+
+Changed (trợ lý tự kiểm khi làm, chưa có người review):
+- Giữ mặc định constructor `opts.maxRetries ?? 0` khi khởi tạo trực tiếp `GeminiJudge` / `OpenAiCompatJudge`, chỉ bật `maxRetries = 2, retryDelayMs = 500, maxRetryDelayMs = 4000` ở `worker/src/config.ts` để giữ nguyên hành vi kỳ vọng của `gemini-judge-logging.spec.ts` (không sửa test cũ).
+- Sửa lỗi strict null check `opts.checkOptions?.judge` trong `worker/tests/config-retry.spec.ts` và chạy `prisma:generate` + `build:libs` để khớp schema PA#6 trước khi typecheck worker.
+
+Rejected: retry trên mã lỗi phía client như `400`, `401`, `422` (vì không phải lỗi tạm thời, thử lại vô ích và chậm hàng đợi) hoặc chờ `setTimeout` không gắn `AbortSignal` (sẽ kéo dài vượt `timeoutMs`).
+
+Verified (máy local): `MODEL_OFF=1 npm test -w @leetkob/checker` 21/21 file (114/114 tests, thêm 5 test mới), `worker/tests/config.spec.ts` + `config-retry.spec.ts` 15/15 tests, `format:check`, `lint`, `typecheck` của `@leetkob/checker` và `@leetkob/worker`, và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy integration tests cần Docker/Postgres và chưa chạy CI.
