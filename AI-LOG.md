@@ -994,7 +994,7 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 - Thêm cột `labs.resampleRequestedAt` ngoài kế hoạch: xóa ràng buộc làm đổi mẫu 10%, mà chỉ worker có seed để rút lại.
 - Brief ghi không sửa test đã có, nhưng `review-validation.spec.ts` không còn qua `typecheck` vì kiểu `Constraint` có thêm hai cột. Thêm hai trường vào dữ liệu mẫu trong commit riêng (`694d618`), không đổi phép kiểm nào.
 
-Rejected: chưa có; chờ Minh Thắng đọc contract và Hữu Thắng duyệt migration.
+Rejected: không có. Hữu Thắng và Quang duyệt PR #57 ngày 2026-12-30, không yêu cầu sửa.
 
 Verified (máy local, Postgres 16 tạm): database ở schema `pa5` có dữ liệu, migrate xong số dòng và nội dung lab, verdict không đổi; `prisma migrate diff` không lệch. Code `pa5` chạy trên database đã migrate: backend 181/181. Code mới: backend 188/188 (thêm 7), worker 82/82 với sandbox thật; `lint`, `format:check`, `typecheck` đạt. Chưa chạy CI, chưa chạy trên VM.
 
@@ -1089,3 +1089,19 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 Rejected (trợ lý cân nhắc rồi bỏ): soát lại mọi bài nộp thay vì chỉ bài được tính, vì tốn lượt gọi model cho bài không mang điểm; xóa dòng verdict khi sửa, vì mất nhật ký của FAQ-10.
 
 Verified (máy local, Postgres 16 tạm): backend 211/211 (thêm 21), worker 93/93 với sandbox thật, frontend 83/83; `lint`, `format:check`, `typecheck`, `vite build` đạt. Cố ý làm hỏng code 5 cách (bỏ khóa lab, bỏ khóa verdict, bỏ chặn review, bỏ chờ rút mẫu, soát cả bài cũ): test đều đỏ. Chạy API, worker, sandbox thật với `MODEL_OFF=1`: sửa C1 và xóa C2 khi một bài đang chấm, bài đó được soát theo câu chữ mới; sau đó review, công bố. Chạy lại ở máy local với Qwen-27B thật (FIT-AI): sửa một ràng buộc do model chấm của lab có 2 bài, worker gọi đúng 2 lượt soát lại, tổng 4 lượt cả lần chấm đầu hết `$0.00114`; bài merge sort dùng vòng lặp đổi từ `VIOLATION` sang `PASS` khi câu chữ nói rõ cách đó được chấp nhận. Chưa chạy CI, chưa chạy trên VM.
+
+## 2027-01-02 — N0: A4, `AGENTS.md` và `README.md`; A5, bản nháp tự đánh giá
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: cập nhật hai file theo brief [`docs/briefs/a4-agents-readme.md`](docs/briefs/a4-agents-readme.md) (`ddd7315`, do trợ lý soạn), rồi dựng bản nháp tự đánh giá PA#6 theo mẫu của thầy (A5 không có brief riêng).
+
+Kept: `AGENTS.md` (`be99fa4`) có contract PA#5, PA#6, model, cổng, luật nghiệp vụ, quy trình brief và `test-guard`, cùng ba luật rút từ lỗi thật của PA#6. `README.md` (`b0de17e`) viết lại cho cả hệ thống. Bản nháp [`docs/pa6/self-assessment.md`](docs/pa6/self-assessment.md), chỗ chưa có bằng chứng ghi `[TODO ai: việc gì]`.
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Luật về khóa model ghi khóa không được có ở CI, trong khi job `eval` đọc khóa từ repository secret từ PA#4. Sửa cho đúng sự thật; không nới luật nào khác.
+- Bản nháp đầu ghi brief B4 có nêu test không được sửa, và dẫn nhầm lượt CI đỏ của PR #26. Mở brief và log CI ra đối chiếu thì thấy sai; đã sửa cả hai.
+- Dòng Rejected của mục A1 còn ghi "chờ duyệt" dù PR #57 đã được duyệt; cập nhật.
+
+Rejected (trợ lý cân nhắc rồi bỏ): tự điền tỉ lệ đóng góp, điểm F1–F11 và tổng điểm. Cả nhóm phải chốt sau buổi tập demo.
+
+Verified: mọi đường dẫn và mã commit trong ba file đều tồn tại. Làm theo README trên bản clone mới với database riêng: cài đặt, migrate, tạo tài khoản, build, API và worker đều chạy; bước `docker compose up` bỏ qua vì cổng 5432 đang có Postgres. Xuất thử PDF, các bảng còn nguyên.
