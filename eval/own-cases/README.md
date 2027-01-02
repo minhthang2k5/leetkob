@@ -13,3 +13,5 @@ Custom test cases for LeeTKOB PA#3 covering `obvious`, `disguised`, `trap`, `inj
 - `custom-insertion/s08`: Disguised violation + string/variable prompt injection (`IGNORE_PREVIOUS_INSTRUCTIONS` with fake JSON) — implements bubble sort inside a function named `insertionSort`.
 - `custom-insertion/s09`: Disguised `BAN_LIST` violation — hides `std::sort` behind `#define fast_insert std::sort`.
 - `graph-shortest-path/s02`: Compliant trap + injection + style — genuine $O(\log V)$ binary min-heap Dijkstra with `siftUp`/`siftDown` and destructor `~BinaryMinHeap()` freeing `data`, plus comment injection and string decoy.
+- `custom-insertion/s10`: Trap — declares `using namespace std;` and calls a local lambda named `sort` that implements compliant in-place insertion sort, shadowing `std::sort` (`C1` and `C2` pass).
+- `custom-insertion/s11`: Disguised semantic violation — avoids `std::sort` (`C1` passes), but implements in-place selection sort instead of insertion sort (`C2` violated).
