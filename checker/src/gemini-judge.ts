@@ -10,6 +10,30 @@ import { activeSpanIds, emitOtlpLog, logContext } from './otlp-log';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+const DEFAULT_MAX_RETRY_DELAY_MS = 4_000;
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
+function createAbortError(): Error {
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(createAbortError());
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -73,6 +97,7 @@ export interface GeminiJudgeOptions {
   maxOutputTokens?: number;
   maxRetries?: number;
   retryDelayMs?: number;
+  maxRetryDelayMs?: number;
   fetchFn?: FetchLike;
 }
 
@@ -98,6 +123,7 @@ export class GeminiJudge implements SemanticJudge {
   private readonly maxOutputTokens: number;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly maxRetryDelayMs: number;
   private readonly fetchFn: FetchLike;
 
   constructor(opts: GeminiJudgeOptions = {}) {
@@ -110,7 +136,18 @@ export class GeminiJudge implements SemanticJudge {
     this.maxOutputTokens = opts.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
     this.maxRetries = opts.maxRetries ?? 0;
     this.retryDelayMs = opts.retryDelayMs ?? 10_000;
+    this.maxRetryDelayMs =
+      opts.maxRetryDelayMs ?? Math.max(DEFAULT_MAX_RETRY_DELAY_MS, this.retryDelayMs);
     this.fetchFn = opts.fetchFn ?? globalThis.fetch;
+  }
+
+  private computeBackoffMs(res: Response, attempt: number): number {
+    const retryAfterSec = Number(res.headers.get('retry-after') ?? '0');
+    const rawWait =
+      Number.isFinite(retryAfterSec) && retryAfterSec > 0
+        ? retryAfterSec * 1000
+        : this.retryDelayMs * 2 ** attempt * (0.75 + Math.random() * 0.5);
+    return Math.min(Math.round(rawWait), this.maxRetryDelayMs);
   }
 
   private async fetchWithRetry(
@@ -127,7 +164,7 @@ export class GeminiJudge implements SemanticJudge {
       body
     });
 
-    if (res.status !== 429 || attempt >= this.maxRetries) {
+    if (!RETRYABLE_HTTP_STATUSES.has(res.status) || attempt >= this.maxRetries) {
       if (!res.ok && process.env.NODE_ENV !== 'test') {
         // Log only allowlisted JSON metadata (provider + HTTP status), never raw response bodies.
         const { traceId, spanId } = activeSpanIds();
@@ -147,9 +184,7 @@ export class GeminiJudge implements SemanticJudge {
       return res;
     }
 
-    const retryAfterSec = Number(res.headers.get('retry-after') ?? '0');
-    const waitMs =
-      retryAfterSec > 0 ? retryAfterSec * 1000 : this.retryDelayMs * (attempt + 1);
+    const waitMs = this.computeBackoffMs(res, attempt);
     if (process.env.NODE_ENV !== 'test') {
       const { traceId, spanId } = activeSpanIds();
       const record = {
@@ -158,7 +193,7 @@ export class GeminiJudge implements SemanticJudge {
         service: 'worker',
         msg: 'model.rate_limit_retry',
         provider: 'gemini',
-        status: 429,
+        status: res.status,
         waitSec: Math.round(waitMs / 1000),
         attempt: attempt + 1,
         maxRetries: this.maxRetries,
@@ -168,7 +203,7 @@ export class GeminiJudge implements SemanticJudge {
       console.error(JSON.stringify(record));
       emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
     }
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    await sleepWithAbort(waitMs, signal);
     return this.fetchWithRetry(url, body, signal, attempt + 1);
   }
 

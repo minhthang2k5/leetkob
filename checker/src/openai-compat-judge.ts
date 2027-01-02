@@ -11,6 +11,30 @@ export const DEFAULT_FITAI_BASE_URL = 'https://api-fit.hcmus.edu.vn/v1';
 export const DEFAULT_FITAI_MODEL = 'Qwen-27B';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+const DEFAULT_MAX_RETRY_DELAY_MS = 4_000;
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
+function createAbortError(): Error {
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(createAbortError());
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 const OPENAI_RESPONSE_SCHEMA = {
   type: 'object',
@@ -79,6 +103,7 @@ export interface OpenAiCompatJudgeOptions {
   maxOutputTokens?: number;
   maxRetries?: number;
   retryDelayMs?: number;
+  maxRetryDelayMs?: number;
   fetchFn?: OpenAiCompatFetchLike;
 }
 
@@ -112,6 +137,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
   private readonly maxOutputTokens: number;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly maxRetryDelayMs: number;
   private readonly fetchFn: OpenAiCompatFetchLike;
 
   constructor(opts: OpenAiCompatJudgeOptions = {}) {
@@ -130,7 +156,18 @@ export class OpenAiCompatJudge implements SemanticJudge {
     this.maxOutputTokens = opts.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
     this.maxRetries = opts.maxRetries ?? 0;
     this.retryDelayMs = opts.retryDelayMs ?? 10_000;
+    this.maxRetryDelayMs =
+      opts.maxRetryDelayMs ?? Math.max(DEFAULT_MAX_RETRY_DELAY_MS, this.retryDelayMs);
     this.fetchFn = opts.fetchFn ?? globalThis.fetch;
+  }
+
+  private computeBackoffMs(res: Response, attempt: number): number {
+    const retryAfterSec = Number(res.headers.get('retry-after') ?? '0');
+    const rawWait =
+      Number.isFinite(retryAfterSec) && retryAfterSec > 0
+        ? retryAfterSec * 1000
+        : this.retryDelayMs * 2 ** attempt * (0.75 + Math.random() * 0.5);
+    return Math.min(Math.round(rawWait), this.maxRetryDelayMs);
   }
 
   private async fetchWithRetry(
@@ -149,7 +186,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
       body
     });
 
-    if (res.status !== 429 || attempt >= this.maxRetries) {
+    if (!RETRYABLE_HTTP_STATUSES.has(res.status) || attempt >= this.maxRetries) {
       if (!res.ok && process.env.NODE_ENV !== 'test') {
         const { traceId, spanId } = activeSpanIds();
         const record = {
@@ -168,9 +205,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
       return res;
     }
 
-    const retryAfterSec = Number(res.headers.get('retry-after') ?? '0');
-    const waitMs =
-      retryAfterSec > 0 ? retryAfterSec * 1000 : this.retryDelayMs * (attempt + 1);
+    const waitMs = this.computeBackoffMs(res, attempt);
     if (process.env.NODE_ENV !== 'test') {
       const { traceId, spanId } = activeSpanIds();
       const record = {
@@ -179,7 +214,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
         service: 'worker',
         msg: 'model.rate_limit_retry',
         provider: this.providerName,
-        status: 429,
+        status: res.status,
         waitSec: Math.round(waitMs / 1000),
         attempt: attempt + 1,
         maxRetries: this.maxRetries,
@@ -189,7 +224,7 @@ export class OpenAiCompatJudge implements SemanticJudge {
       console.error(JSON.stringify(record));
       emitOtlpLog({ ...record, ...(spanId ? { spanId } : {}) });
     }
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    await sleepWithAbort(waitMs, signal);
     return this.fetchWithRetry(url, body, signal, attempt + 1);
   }
 
