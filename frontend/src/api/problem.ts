@@ -97,6 +97,13 @@ export function describeProblem(err: unknown): string {
         ? first.detail
         : (err.problem.detail ?? 'Kiểm tra lại các ô đang báo lỗi.');
     }
+    // docs/contract/pa6-interfaces.md, section 2 (FAQ-01).
+    case 'CLASS_CODE_EXISTS':
+      return 'Mã lớp này đã được sử dụng. Chọn mã lớp khác.';
+    case 'USER_NOT_FOUND':
+      return 'Không tìm thấy tài khoản với tên đăng nhập này.';
+    case 'USER_ROLE_MISMATCH':
+      return 'Tài khoản này không đúng vai trò (TA hoặc Sinh viên) cho thao tác này.';
     // docs/contract/pa6-interfaces.md, section 5.
     case 'CONSTRAINT_NOT_FOUND':
       return 'Ràng buộc này không còn nữa. Tải lại trang.';

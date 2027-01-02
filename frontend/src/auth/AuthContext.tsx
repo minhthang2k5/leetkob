@@ -15,6 +15,7 @@ interface AuthState {
   me: Me | null;
   loading: boolean;
   signIn(username: string, password: string): Promise<void>;
+  refreshMe(): Promise<void>;
   signOut(): void;
 }
 
@@ -57,9 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshMe = useCallback(async () => {
+    if (!session.get()) return;
+    setMe(await api.me());
+  }, []);
+
   const value = useMemo(
-    () => ({ me, loading, signIn, signOut }),
-    [me, loading, signIn, signOut]
+    () => ({ me, loading, signIn, refreshMe, signOut }),
+    [me, loading, signIn, refreshMe, signOut]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

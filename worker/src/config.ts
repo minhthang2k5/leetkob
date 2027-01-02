@@ -27,13 +27,31 @@ function resolveProvider(env: NodeJS.ProcessEnv): 'anthropic' | 'gemini' | 'fita
   return 'anthropic';
 }
 
+const DEFAULT_WORKER_MODEL_RETRIES = 2;
+const DEFAULT_WORKER_RETRY_DELAY_MS = 500;
+const DEFAULT_WORKER_MAX_RETRY_DELAY_MS = 4_000;
+
 /** Explicit opt-in to provider calls; never infer permission from a key's presence. */
 export function workerModelOptions(
   env: NodeJS.ProcessEnv = process.env,
   makeJudge: JudgeFactory = (apiKey, model) => new AnthropicJudge({ apiKey, model }),
-  makeGeminiJudge: JudgeFactory = (apiKey, model) => new GeminiJudge({ apiKey, model }),
+  makeGeminiJudge: JudgeFactory = (apiKey, model) =>
+    new GeminiJudge({
+      apiKey,
+      model,
+      maxRetries: DEFAULT_WORKER_MODEL_RETRIES,
+      retryDelayMs: DEFAULT_WORKER_RETRY_DELAY_MS,
+      maxRetryDelayMs: DEFAULT_WORKER_MAX_RETRY_DELAY_MS
+    }),
   makeFitAiJudge: FitAiJudgeFactory = (apiKey, model, baseUrl) =>
-    new OpenAiCompatJudge({ apiKey, model, baseUrl })
+    new OpenAiCompatJudge({
+      apiKey,
+      model,
+      baseUrl,
+      maxRetries: DEFAULT_WORKER_MODEL_RETRIES,
+      retryDelayMs: DEFAULT_WORKER_RETRY_DELAY_MS,
+      maxRetryDelayMs: DEFAULT_WORKER_MAX_RETRY_DELAY_MS
+    })
 ): Pick<WorkerOptions, 'checkOptions' | 'labCapUsd'> {
   const mode = env.MODEL_OFF ?? '1';
   if (mode !== '0' && mode !== '1') throw new Error('MODEL_OFF must be 0 or 1');

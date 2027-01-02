@@ -2,6 +2,8 @@ import { ApiError, toProblem } from './problem';
 import type {
   Api,
   Appeal,
+  ClassMembers,
+  ClassSummary,
   Constraint,
   ConstraintRevision,
   MarkChange,
@@ -10,6 +12,7 @@ import type {
   LabResults,
   LabSummary,
   Me,
+  Member,
   NewLab,
   PublishReceipt,
   ReviewDecision,
@@ -72,6 +75,15 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
     login: (username, password) =>
       call<{ token: string; user: User }>('POST', '/auth/login', { username, password }),
     me: () => call<Me>('GET', '/me'),
+    createClass: (input) => call<ClassSummary>('POST', '/classes', input),
+    getClassMembers: (classId) =>
+      call<ClassMembers>('GET', `/classes/${id(classId)}/members`),
+    assignClassTa: (classId, username) =>
+      call<Member>('POST', `/classes/${id(classId)}/tas`, { username }),
+    removeClassTa: (classId, userId) =>
+      call<void>('DELETE', `/classes/${id(classId)}/tas/${id(userId)}`),
+    enrollClassStudent: (classId, username) =>
+      call<Member>('POST', `/classes/${id(classId)}/students`, { username }),
     listLabs: (classId) => call<LabSummary[]>('GET', `/classes/${id(classId)}/labs`),
     createLab: (classId, lab: NewLab) =>
       call<Lab>('POST', `/classes/${id(classId)}/labs`, lab),

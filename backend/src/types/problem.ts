@@ -154,6 +154,25 @@ export const PROBLEM_TYPES = {
     code: 'LAB_OPEN',
     title: 'Lab still takes submissions'
   },
+  // PA#6: docs/contract/pa6-interfaces.md, section 1 (section 2: classes and members).
+  CLASS_CODE_EXISTS: {
+    slug: 'class-code-exists',
+    status: 409,
+    code: 'CLASS_CODE_EXISTS',
+    title: 'Class code already used'
+  },
+  USER_NOT_FOUND: {
+    slug: 'user-not-found',
+    status: 404,
+    code: 'USER_NOT_FOUND',
+    title: 'User not found'
+  },
+  USER_ROLE_MISMATCH: {
+    slug: 'user-role-mismatch',
+    status: 409,
+    code: 'USER_ROLE_MISMATCH',
+    title: 'Account has another role'
+  },
   // PA#6: docs/contract/pa6-interfaces.md, section 1 (the types of section 5).
   CONSTRAINT_NOT_FOUND: {
     slug: 'constraint-not-found',

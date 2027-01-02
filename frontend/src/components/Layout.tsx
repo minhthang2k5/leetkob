@@ -36,6 +36,12 @@ export function Layout() {
             <span>Labs</span>
           </NavLink>
           {staff && (
+            <NavLink to="/classes" className="nav-item">
+              <Icon name="users" />
+              <span>Lớp học</span>
+            </NavLink>
+          )}
+          {staff && (
             <NavLink to="/review" className="nav-item">
               <Icon name="review" />
               <span>Hàng đợi review</span>
