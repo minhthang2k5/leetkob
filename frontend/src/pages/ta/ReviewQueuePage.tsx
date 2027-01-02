@@ -212,11 +212,11 @@ function QueueRow({
             </span>
           ))}
         </span>
-        {rechecking && <span className="queue-changed">Đang soát lại</span>}
         {open > 0 ? (
           <span className="queue-open">{open} cần review</span>
+        ) : rechecking ? (
+          <span className="queue-changed">Đang soát lại</span>
         ) : (
-          !rechecking &&
           item.verdicts.some((v) => v.changes.length > 0) && (
             <span className="queue-changed">Đã đổi</span>
           )
