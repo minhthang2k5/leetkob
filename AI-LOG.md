@@ -1058,3 +1058,18 @@ Changed (`27a08e6`, `8e5d37c`, `d8272b4`):
 Rejected: khóa `submissions` rồi mới khóa `labs` ở `finish()`, đóng khoản giữ chỗ khi recheck lỗi, và gộp mã nguồn B1/B3 của nhánh khác vào nhánh B4, để tránh deadlock với API sửa/xóa ràng buộc của N0, không để lỗi lặp lại vượt trần chi phí, và giữ PR B4 độc lập hoàn toàn với các PR còn lại.
 
 Verified (local với Postgres 16 test DB): `npm run format:check`, `npm run lint`, `npm run typecheck`, `@leetkob/checker` (100/100 với `MODEL_OFF=1`), `worker/tests/recheck.integration.spec.ts` (8/8), `worker/tests/queue.integration.spec.ts` (27/27), `worker/tests/parallel-spend.integration.spec.ts` (3/3), `node scripts/check-eval-data.mjs`. Tiếp tục xác nhận trên GitHub Actions CI sau khi push.
+
+## 2027-01-02 — N0: A3, CI trên `main` và job `test-guard`
+
+Tool: Claude Code (Anthropic Claude).
+Asked for: cho CI chạy khi push vào `main` và thêm job `test-guard` rồi dừng, theo brief [`docs/briefs/a3-ci-test-guard.md`](docs/briefs/a3-ci-test-guard.md) (`9904099`, cũng do trợ lý soạn từ kế hoạch nhóm chọn).
+
+Kept: script `scripts/test-guard.mjs` và test của nó (`b1adf3c`); workflow riêng `test-guard.yml`, `ci.yml` chỉ thêm `branches: [main]`, hai người giữ script trong `CODEOWNERS` (`3dc1d5b`). Tách workflow riêng vì sự kiện gắn nhãn sẽ chạy lại cả `ci.yml`, trong đó job `eval` gọi model.
+
+Changed (trợ lý tự sửa khi làm, chưa có người review):
+- Bản đầu báo đỏ khi thêm một script sau `"test"` trong `package.json`, vì dòng đó thêm dấu phẩy; đã bỏ qua dấu phẩy.
+- Cố ý làm hỏng script thì có một lần test không bắt được: bỏ nhánh "file bị xóa" vẫn qua 22/22. Thêm một ca kiểm đúng thông báo.
+
+Rejected (trợ lý cân nhắc rồi bỏ): để chính tác giả PR gắn nhãn duyệt, và để nhãn cũ còn hiệu lực sau khi push thêm. Chỉ tính khi người khác tác giả gắn nhãn, và phải gắn lại sau mỗi lần push.
+
+Verified (máy local): `node --test scripts/test-guard.test.mjs` 23/23; `lint`, `format:check`, `typecheck` đạt. Chạy trên 10 PR đã gộp: đỏ ở #48, #51, #56, #57, #59, #60 (đều có sửa dòng test cũ), đạt ở #47, #49, #58, #61. Chưa chạy trên GitHub Actions, nên bước gắn nhãn và CI khi push vào `main` chưa được kiểm thật. Không chạy lại test backend, worker, sandbox vì không đổi code của chúng. Giới hạn: job không biết sửa đúng hay sai, và không bắt được dòng mới thêm vào làm test yếu đi, trừ `.skip`, `.only` và các dạng tương tự.
