@@ -273,7 +273,9 @@ describe('Labs contract (B.4)', () => {
           'deduction',
           'id',
           'kind',
-          'text'
+          'revision',
+          'text',
+          'updatedAt'
         ]);
       }
       expect(res.body.constraints.map((c: { deduction: number }) => c.deduction)).toEqual(

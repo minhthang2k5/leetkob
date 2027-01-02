@@ -198,6 +198,7 @@ describe('Review queue contract (B.6)', () => {
         requiresReview: true,
         isSampled: false,
         isReviewed: false,
+        isRechecking: false,
         decision: null,
         reviewNote: null,
         changes: []
