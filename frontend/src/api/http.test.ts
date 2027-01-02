@@ -71,3 +71,26 @@ describe('review HTTP contract B.6', () => {
     });
   });
 });
+
+describe('constraint edits HTTP contract (pa6-interfaces.md section 5)', () => {
+  it('sends PATCH with only the given fields, and DELETE, which answers 204', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{"revision":2}', { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const client = createHttpApi(
+      () => null,
+      () => {}
+    );
+    await expect(
+      client.editConstraint('lab-id', 'c-id', { deduction: 1 })
+    ).resolves.toEqual({ revision: 2 });
+    await client.deleteConstraint('lab-id', 'c-id');
+    const calls = fetchMock.mock.calls as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [init.method, url, init.body])).toEqual([
+      ['PATCH', '/v1/labs/lab-id/constraints/c-id', '{"deduction":1}'],
+      ['DELETE', '/v1/labs/lab-id/constraints/c-id', undefined]
+    ]);
+  });
+});

@@ -2,6 +2,8 @@ import { ApiError, toProblem } from './problem';
 import type {
   Api,
   Appeal,
+  Constraint,
+  ConstraintRevision,
   MarkChange,
   EvidenceLine,
   Lab,
@@ -74,6 +76,16 @@ export function createHttpApi(getToken: TokenSource, onUnauthorized: () => void)
     createLab: (classId, lab: NewLab) =>
       call<Lab>('POST', `/classes/${id(classId)}/labs`, lab),
     getLab: (labId) => call<Lab>('GET', `/labs/${id(labId)}`),
+    editConstraint: (labId, constraintId, edit) =>
+      call<Constraint>(
+        'PATCH',
+        `/labs/${id(labId)}/constraints/${id(constraintId)}`,
+        edit
+      ),
+    deleteConstraint: (labId, constraintId) =>
+      call<void>('DELETE', `/labs/${id(labId)}/constraints/${id(constraintId)}`),
+    listConstraintRevisions: (labId) =>
+      call<ConstraintRevision[]>('GET', `/labs/${id(labId)}/constraint-revisions`),
     submit: (labId, code) =>
       call<Submission>('POST', `/labs/${id(labId)}/submissions`, { code }),
     listSubmissions: (labId) =>

@@ -5,6 +5,7 @@ import type { Lab, Submission } from '../api';
 import { useMe } from '../auth/AuthContext';
 import { ErrorNote, Loading } from '../components/Feedback';
 import { SubmissionState } from '../components/Badges';
+import { Constraints } from '../components/Constraints';
 import { DueLine } from '../components/DueLine';
 import { Icon, PageHead, Progress, StateBadge } from '../components/ui';
 import { pollWhileOpen } from '../lib/deadline';
@@ -172,20 +173,7 @@ function ConstraintsAside({ lab, staff }: { lab: Lab; staff: boolean }) {
     <aside className="col-side">
       <section className="panel" aria-labelledby="constraints-h">
         <h2 id="constraints-h">Ràng buộc</h2>
-        <ol className="constraint-list">
-          {lab.constraints.map((c) => (
-            <li key={c.id}>
-              <span className="code-chip">{c.code}</span>
-              <div>
-                <p>{c.text}</p>
-                <p className="constraint-meta">
-                  Trừ <strong className="num">{c.deduction}</strong> điểm nếu vi phạm,{' '}
-                  {c.kind === 'BAN_LIST' ? 'luật cứng kiểm tra' : 'model đánh giá'}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Constraints lab={lab} staff={staff} />
         <p className="hint">
           {lab.status === 'PUBLISHED'
             ? 'Điểm đã công bố; lab không nhận thêm bài.'

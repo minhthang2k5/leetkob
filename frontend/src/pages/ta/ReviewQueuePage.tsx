@@ -189,7 +189,8 @@ function QueueRow({
   active: boolean;
   onSelect: () => void;
 }) {
-  const open = item.verdicts.filter(needsReview).length;
+  const open = item.verdicts.filter((v) => needsReview(v) && !v.isRechecking).length;
+  const rechecking = item.verdicts.some((v) => v.isRechecking);
   return (
     <li>
       <button
@@ -211,9 +212,11 @@ function QueueRow({
             </span>
           ))}
         </span>
+        {rechecking && <span className="queue-changed">Đang soát lại</span>}
         {open > 0 ? (
           <span className="queue-open">{open} cần review</span>
         ) : (
+          !rechecking &&
           item.verdicts.some((v) => v.changes.length > 0) && (
             <span className="queue-changed">Đã đổi</span>
           )
@@ -272,7 +275,8 @@ function SubmissionReview({
         <ul className="verdicts">
           {item.verdicts.map((v) => (
             <VerdictCard
-              key={v.id}
+              // A recheck starts the card over: a note typed for the old rule is not kept.
+              key={`${v.id}:${v.isRechecking}:${v.changes.length}`}
               v={v}
               labId={labId}
               locked={locked}
@@ -331,7 +335,8 @@ function VerdictCard({
   const unsure = v.verdict === 'UNSURE';
   // FAQ-10: the queue is what a TA must look at, not all a TA may change.
   const optional = !v.requiresReview && !v.isReviewed;
-  const showActions = !locked && (editing || (v.requiresReview && !v.isReviewed));
+  const showActions =
+    !locked && !v.isRechecking && (editing || (v.requiresReview && !v.isReviewed));
   const current = verdictInForce(v);
 
   const jump = (line: number) => {
@@ -355,14 +360,25 @@ function VerdictCard({
           {v.constraintCode}
         </button>
         <p className="verdict-text">{v.constraintText}</p>
-        <VerdictMark v={current} />
+        {v.isRechecking ? (
+          <span className="verdict tone-unsure">Đang soát lại</span>
+        ) : (
+          <VerdictMark v={current} />
+        )}
       </div>
       <p className="verdict-meta">
         {sourceLabel[v.source]}
         {current !== v.verdict && ` đề xuất: ${verdictLabel[v.verdict]}`}
         {v.isSampled && ', mẫu ngẫu nhiên 10%'}, trừ {v.deduction} điểm nếu vi phạm
       </p>
-      {v.reason && <p className="verdict-reason">{v.reason}</p>}
+      {v.isRechecking ? (
+        <p className="hint">
+          Ràng buộc vừa thay đổi nên kết quả cũ bị huỷ. Hệ thống soát xong thì bạn review
+          được.
+        </p>
+      ) : (
+        v.reason && <p className="verdict-reason">{v.reason}</p>
+      )}
       {v.evidence.length > 0 ? (
         <ul className="evidence">
           {v.evidence.map((e) => (
@@ -379,7 +395,8 @@ function VerdictCard({
           ))}
         </ul>
       ) : (
-        current !== 'PASS' && <p className="hint">Không có dòng bằng chứng.</p>
+        current !== 'PASS' &&
+        !v.isRechecking && <p className="hint">Không có dòng bằng chứng.</p>
       )}
 
       {optional && (

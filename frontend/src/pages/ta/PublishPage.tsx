@@ -87,6 +87,9 @@ export function PublishPage() {
   const items = results.data.items;
   const summary = publishSummary(items, lab.data.constraints);
   const pending = queue.data.pendingCount;
+  const rechecking = queue.data.items
+    .flatMap((i) => i.verdicts)
+    .filter((v) => v.isRechecking).length;
   const stats = listed?.stats;
   const { isOpen, dueAt } = lab.data;
 
@@ -157,9 +160,14 @@ export function PublishPage() {
             </ul>
           </>
         )}
-        {pending > 0 && (
+        {rechecking > 0 && (
           <p className="publish-blocked">
-            Còn {pending} verdict cần review nên chưa công bố được.
+            Ràng buộc vừa thay đổi: đang soát lại {rechecking} verdict.
+          </p>
+        )}
+        {pending > rechecking && (
+          <p className="publish-blocked">
+            Còn {pending - rechecking} verdict cần review nên chưa công bố được.
           </p>
         )}
         <div className="publish-actions">
