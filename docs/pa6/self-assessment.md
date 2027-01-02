@@ -8,7 +8,7 @@ LeeTKOB · class 2609-AWAD-23/3 · repository <https://github.com/minhthang2k5/l
 
 | Student ID | Full name | Share (%) | What this member did (commits, files, log entries) |
 | --- | --- | ---: | --- |
-| 23120346 | Trần Vũ Quang | [TODO team] | Checker: hard rules, model adapters, guardrails, command line (`checker/`). Own cases and eval runs (`eval/`). First version of the API (PA#2). Telemetry of the checker, post-mortem of 22 Dec 2026 (PR #45). PA#6: [TODO Quang: C1 hard rules, C2 classes, C3 own cases, C4 retry; PRs and `AI-LOG.md` entries]. |
+| 23120346 | Trần Vũ Quang | [TODO team] | Checker: hard rules, model adapters, guardrails, command line (`checker/`). Own cases and eval runs (`eval/`). First version of the API (PA#2). Telemetry of the checker, post-mortem of 22 Dec 2026 (PR #45). PA#6: C1 hard rules (`d6eea69`, `68e3a52`), C4 bounded abort-aware model retry / FU-4 (`b5ad6ce`, `430e99c`), C2 classes & members API + UI (`0e8cf23`, `e19259b`, `565fa6a`), [TODO Quang: C3 own cases commit + PR number]. `AI-LOG.md` entries N2. |
 | 23120354 | Trịnh Hồ Minh Thắng | [TODO team] | Contracts, database, API, screens and CI (`docs/contract/`, `backend/`, `frontend/`, `.github/`). PA#5: appeals, deadline, publish page (PRs #40, #48, #51, #53). PA#6: contract and migration (PR #57), editing constraints with FAQ-07 (`ac84138`, `13d3587`), CI on `main` and `test-guard` (`b1adf3c`, `3dc1d5b`), `AGENTS.md`; reviewed PRs #58 to #61. `AI-LOG.md` entries N0. |
 | 23120355 | Võ Hữu Thắng | [TODO team] | Sandbox and its attack submissions, worker and queue, deployment, Grafana, load test (`sandbox/`, `worker/`, `deploy/`, `load/`). PA#6: limits and cost cap per lab (PR #59), a result for each test (PR #60), rechecks (PR #61), rolling out sandbox changes (PR #58). `AI-LOG.md` entries N1. |
 
@@ -81,6 +81,4 @@ The change we present: **rechecking submissions after a TA edits a constraint (F
 - With 80 submissions in 10 seconds, the slowest 5% waited 100.5 s, above our target of 60 s ([`load/RESULT.md`](../../load/RESULT.md), Run 4).
 - The server blocks adding a constraint or raising a deduction on an open lab, but cannot tell when new wording changes the meaning. The history of every edit is there so that a student can object.
 - A lab cannot be deleted or reopened.
-- [TODO Quang: remove or keep] No screen to manage classes and members (FAQ-01).
-- [TODO Quang: remove or keep] The worker does not retry a failed model call (FU-4 of the post-mortem); the verdict becomes `unsure` and a TA decides.
 - [TODO team: anything that failed in the rehearsal of 4 Jan]
