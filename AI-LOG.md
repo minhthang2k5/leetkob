@@ -1105,3 +1105,18 @@ Changed (trợ lý tự sửa khi làm, chưa có người review):
 Rejected (trợ lý cân nhắc rồi bỏ): tự điền tỉ lệ đóng góp, điểm F1–F11 và tổng điểm. Cả nhóm phải chốt sau buổi tập demo.
 
 Verified: mọi đường dẫn và mã commit trong ba file đều tồn tại. Làm theo README trên bản clone mới với database riêng: cài đặt, migrate, tạo tài khoản, build, API và worker đều chạy; bước `docker compose up` bỏ qua vì cổng 5432 đang có Postgres. Xuất thử PDF, các bảng còn nguyên.
+
+## 2027-01-02 — N2: C1, nâng cấp AST hard rules chống bắt oan cục bộ, cấm header/từ khóa và alias namespace
+
+Tool: Antigravity (Google Gemini).
+Asked for: nâng cấp `checker/src/hard-rules.ts` theo brief [`docs/briefs/c1-hard-rules.md`](docs/briefs/c1-hard-rules.md) (`d6eea69`) để giảm bắt oan khi sinh viên khai báo biến/lambda hoặc tham số cục bộ trùng tên trong phạm vi `using namespace std`, đồng thời bổ sung bắt từ khóa (`new`, `delete`, `switch`), cấm nạp header (`<algorithm>`) và alias namespace nhiều cấp (`namespace rg = std::ranges`).
+
+Kept: `checker/src/hard-rules.ts` và file test mới `checker/tests/hard-rules-pa6.spec.ts` (`68e3a52`). Tách hàm `getQualifiedParts` làm phẳng chuỗi `qualified_identifier` lồng nhau, `resolveNamespace` mở rộng alias nhiều cấp có chặn vòng lặp, `checkIncludeNode` kiểm tra `preproc_include` và `isLocallyShadowed` kiểm tra khai báo/tham số cục bộ trước vị trí gọi.
+
+Changed (trợ lý tự kiểm khi làm, chưa có người review):
+- Giữ kiểm tra `qualified_identifier` ở node ngoài cùng (`node.parent?.type === 'qualified_identifier'` trả `null`) để `std::ranges::sort` không bị khớp trùng hoặc mất phần scope `std::ranges`.
+- Giữ việc bắt `std::sort` trên dòng khởi tạo con trỏ hàm (`void (*sort)(...) = std::sort<int*>`) dù dòng gọi phía sau bị che cục bộ, tránh lọt ca lách luật bằng con trỏ hàm.
+
+Rejected: sửa các file test cũ trong `checker/tests/hard-rules.spec.ts` hoặc mở rộng `isLocallyShadowed` sang khai báo toàn cục tùy ý vì có thể gây bắt sót; toàn bộ ca mới được đặt trong file `hard-rules-pa6.spec.ts`.
+
+Verified (máy local): `MODEL_OFF=1 npm test -w @leetkob/checker` 20/20 file (109/109 tests, thêm 9 test mới), `format:check`, `lint`, `typecheck` của `@leetkob/checker` và `node scripts/test-guard.mjs origin/feat/pa6-n0` đều đạt. Chưa chạy CI và chưa chạy lại `eval` với model thật.
